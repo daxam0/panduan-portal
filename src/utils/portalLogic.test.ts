@@ -49,6 +49,7 @@ import {
   sanitizeRichHtml,
   stripRichTextTags,
 } from './richText';
+import { buildDocumentPdf } from './exportPdf';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
@@ -1025,5 +1026,32 @@ test('richHtmlToRenderBlocks builds AST-driven styled runs with hanging-indent l
   assert.equal(blocks[4].marker, '•');
   assert.equal(blocks[4].indentLevel, 1);
 });
+
+test('buildDocumentPdf builds shared A4 Portrait and Landscape PDF instances identically', () => {
+  const bundle = createSampleSaSyllabusBundle('2027-01-01');
+  const db: PortalDatabase = {
+    Master_Dokumen: [bundle.doc],
+    Struktur_Bagian: bundle.sections,
+    Isi_Jobdesk: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: bundle.silabusItems,
+    Log_Perubahan: [bundle.log],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+  };
+
+  const portrait = buildDocumentPdf(bundle.doc, db, 'portrait');
+  assert.equal(Math.round(portrait.pdf.internal.pageSize.getWidth()), 210);
+  assert.equal(Math.round(portrait.pdf.internal.pageSize.getHeight()), 297);
+  assert.equal(portrait.filename.endsWith('.pdf'), true);
+  assert.equal(portrait.pdf.getNumberOfPages() >= 1, true);
+
+  const landscape = buildDocumentPdf(bundle.doc, db, 'landscape');
+  assert.equal(Math.round(landscape.pdf.internal.pageSize.getWidth()), 297);
+  assert.equal(Math.round(landscape.pdf.internal.pageSize.getHeight()), 210);
+  assert.equal(landscape.filename, portrait.filename);
+  assert.equal(landscape.pdf.getNumberOfPages() >= 1, true);
+});
+
 
 

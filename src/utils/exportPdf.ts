@@ -561,11 +561,11 @@ function createRichAutoTableHooks(
   };
 }
 
-export function exportDocumentToPdf(
+export function buildDocumentPdf(
   doc: MasterDokumen,
   db: PortalDatabase,
   orientationOverride?: PdfOrientation
-): void {
+): { pdf: jsPDF; filename: string } {
   const sectionTree = buildSectionTree(db.Struktur_Bagian, doc.doc_id);
   const flatSections = flattenSectionTree(sectionTree);
 
@@ -1715,7 +1715,125 @@ export function exportDocumentToPdf(
     );
   }
 
-  pdf.save(
-    `${sanitizeFilename(`${doc.kode_dokumen || 'Panduan'}_${doc.judul_dokumen}`)}.pdf`
-  );
+  const filename = `${sanitizeFilename(`${doc.kode_dokumen || 'Panduan'}_${doc.judul_dokumen}`)}.pdf`;
+  return { pdf, filename };
+}
+
+export function exportDocumentToPdf(
+  doc: MasterDokumen,
+  db: PortalDatabase,
+  orientationOverride?: PdfOrientation
+): void {
+  const { pdf, filename } = buildDocumentPdf(doc, db, orientationOverride);
+  pdf.save(filename);
+}
+
+let activePrintCleanup: (() => void) | null = null;
+
+export function printDocumentAsPdf(
+  doc: MasterDokumen,
+  db: PortalDatabase,
+  orientationOverride?: PdfOrientation
+): Promise<{ ok: boolean; blobUrl?: string; filename?: string }> {
+  if (typeof document === 'undefined') {
+    return Promise.resolve({ ok: false });
+  }
+
+  if (activePrintCleanup) {
+    activePrintCleanup();
+    activePrintCleanup = null;
+  }
+
+  const { pdf, filename } = buildDocumentPdf(doc, db, orientationOverride);
+  pdf.autoPrint({ variant: 'non-conform' });
+
+  const blob = pdf.output('blob');
+  const blobUrl = URL.createObjectURL(blob);
+
+  return new Promise((resolve) => {
+    let settled = false;
+    let revoked = false;
+    let fallbackTimeout: ReturnType<typeof setTimeout> | null = null;
+    let settleTimeout: ReturnType<typeof setTimeout> | null = null;
+
+    const iframe = document.createElement('iframe');
+    iframe.setAttribute('data-donatello-print-frame', 'true');
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.title = 'Cetak Dokumen PDF A4';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    iframe.style.opacity = '0';
+    iframe.style.pointerEvents = 'none';
+
+    const cleanup = (revokeBlob = true) => {
+      if (fallbackTimeout) {
+        clearTimeout(fallbackTimeout);
+        fallbackTimeout = null;
+      }
+      if (settleTimeout) {
+        clearTimeout(settleTimeout);
+        settleTimeout = null;
+      }
+      window.removeEventListener('focus', handleWindowFocusAfterPrint);
+      if (iframe.parentNode) {
+        iframe.parentNode.removeChild(iframe);
+      }
+      if (revokeBlob && !revoked) {
+        revoked = true;
+        URL.revokeObjectURL(blobUrl);
+      }
+      if (activePrintCleanup === cleanupWithRevoke) {
+        activePrintCleanup = null;
+      }
+    };
+
+    const cleanupWithRevoke = () => cleanup(true);
+    activePrintCleanup = cleanupWithRevoke;
+
+    const handleWindowFocusAfterPrint = () => {
+      setTimeout(() => cleanup(true), 400);
+    };
+
+    const triggerFramePrint = () => {
+      if (settled) return;
+      settled = true;
+      settleTimeout = setTimeout(() => {
+        try {
+          const frameWindow = iframe.contentWindow;
+          if (!frameWindow) {
+            cleanup(false);
+            resolve({ ok: false, blobUrl, filename });
+            return;
+          }
+          frameWindow.focus();
+          frameWindow.print();
+          setTimeout(() => {
+            window.addEventListener('focus', handleWindowFocusAfterPrint, {
+              once: true,
+            });
+          }, 500);
+          fallbackTimeout = setTimeout(() => cleanup(true), 120_000);
+          resolve({ ok: true, filename });
+        } catch {
+          cleanup(false);
+          resolve({ ok: false, blobUrl, filename });
+        }
+      }, 180);
+    };
+
+    iframe.onload = triggerFramePrint;
+    iframe.onerror = () => {
+      if (settled) return;
+      settled = true;
+      cleanup(false);
+      resolve({ ok: false, blobUrl, filename });
+    };
+
+    iframe.src = blobUrl;
+    document.body.appendChild(iframe);
+  });
 }

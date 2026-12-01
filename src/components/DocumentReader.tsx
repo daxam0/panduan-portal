@@ -17,6 +17,7 @@ import {
   Minimize2,
   Printer,
   Send,
+  X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type {
@@ -40,7 +41,11 @@ import {
   normalizeGoogleDrivePdfUrl,
 } from '../utils/portalLogic';
 import { exportDocumentToExcel } from '../utils/exportExcel';
-import { exportDocumentToPdf, type PdfOrientation } from '../utils/exportPdf';
+import {
+  exportDocumentToPdf,
+  printDocumentAsPdf,
+  type PdfOrientation,
+} from '../utils/exportPdf';
 import { DocumentReviewPanel, type ReviewCommentInput } from './ReviewPanel';
 import { RichTextContent } from './RichTextContent';
 import { SectionRenderer } from './SectionRenderer';
@@ -142,6 +147,13 @@ export function DocumentReader({
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
   const pdfMenuRef = useRef<HTMLDivElement>(null);
+  const [isPreparingPrint, setIsPreparingPrint] = useState(false);
+  const [printMenuOpen, setPrintMenuOpen] = useState(false);
+  const printMenuRef = useRef<HTMLDivElement>(null);
+  const [printFallback, setPrintFallback] = useState<{
+    url: string;
+    filename: string;
+  } | null>(null);
   const [isExportingExcel, setIsExportingExcel] = useState(false);
   const docComments = getCommentsForDoc(db.Komentar_Review, doc.doc_id);
   const openReviewCount = docComments.filter(
@@ -152,14 +164,21 @@ export function DocumentReader({
   );
 
   useEffect(() => {
-    if (!pdfMenuOpen) return;
+    if (!pdfMenuOpen && !printMenuOpen) return;
     const handleOutside = (e: MouseEvent) => {
-      if (pdfMenuRef.current && !pdfMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (pdfMenuRef.current && !pdfMenuRef.current.contains(target)) {
         setPdfMenuOpen(false);
+      }
+      if (printMenuRef.current && !printMenuRef.current.contains(target)) {
+        setPrintMenuOpen(false);
       }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setPdfMenuOpen(false);
+      if (e.key === 'Escape') {
+        setPdfMenuOpen(false);
+        setPrintMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     document.addEventListener('keydown', handleEsc);
@@ -167,7 +186,7 @@ export function DocumentReader({
       document.removeEventListener('mousedown', handleOutside);
       document.removeEventListener('keydown', handleEsc);
     };
-  }, [pdfMenuOpen]);
+  }, [pdfMenuOpen, printMenuOpen]);
 
   const handleDownloadPdf = (orientation: PdfOrientation) => {
     setPdfMenuOpen(false);
@@ -177,6 +196,30 @@ export function DocumentReader({
       exportDocumentToPdf(doc, db, orientation);
     } finally {
       setIsExportingPdf(false);
+    }
+  };
+
+  const handlePrintPdf = async (orientation: PdfOrientation) => {
+    setPrintMenuOpen(false);
+    if (isPreparingPrint) return;
+    setIsPreparingPrint(true);
+    try {
+      const result = await printDocumentAsPdf(doc, db, orientation);
+      if (!result.ok && result.blobUrl) {
+        setPrintFallback({
+          url: result.blobUrl,
+          filename: result.filename || 'Dokumen.pdf',
+        });
+      }
+    } finally {
+      setIsPreparingPrint(false);
+    }
+  };
+
+  const closePrintFallback = () => {
+    if (printFallback) {
+      URL.revokeObjectURL(printFallback.url);
+      setPrintFallback(null);
     }
   };
 
@@ -288,7 +331,10 @@ export function DocumentReader({
           <div ref={pdfMenuRef} className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setPdfMenuOpen((v) => !v)}
+              onClick={() => {
+                setPrintMenuOpen(false);
+                setPdfMenuOpen((v) => !v);
+              }}
               disabled={isExportingPdf}
               aria-haspopup="menu"
               aria-expanded={pdfMenuOpen}
@@ -372,16 +418,77 @@ export function DocumentReader({
             </button>
           )}
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            aria-label="Cetak Dokumen"
-            title="Cetak Dokumen"
-            className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-          >
-            <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span className="hidden lg:inline">Cetak</span>
-          </button>
+          <div ref={printMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setPdfMenuOpen(false);
+                setPrintMenuOpen((v) => !v);
+              }}
+              disabled={isPreparingPrint}
+              aria-haspopup="menu"
+              aria-expanded={printMenuOpen}
+              aria-label="Cetak Dokumen (A4)"
+              title="Cetak format rapi kertas A4 (Portrait / Landscape)"
+              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+            >
+              <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">
+                {isPreparingPrint ? 'Menyiapkan...' : 'Cetak'}
+              </span>
+              <ChevronDown className="w-3 h-3 text-neutral-500 shrink-0" aria-hidden="true" />
+            </button>
+
+            {printMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Pilih orientasi cetak A4"
+                className="absolute right-0 mt-1.5 w-52 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40"
+              >
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                  Orientasi Cetak A4
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handlePrintPdf('portrait')}
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-medium text-neutral-900">
+                      Portrait (A4 Tegak)
+                    </span>
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                    210×297
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handlePrintPdf('landscape')}
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-medium text-neutral-900">
+                      Landscape (A4 Mendatar)
+                    </span>
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                    297×210
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
 
           {isEditMode && (
             <>
@@ -807,6 +914,51 @@ export function DocumentReader({
           )}
         </article>
       </div>
+
+      {printFallback && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pratinjau Cetak PDF A4"
+          className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4 no-print"
+        >
+          <div className="bg-white rounded-xl border border-neutral-200 shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-neutral-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-neutral-900 truncate">
+                  Pratinjau Cetak PDF (A4)
+                </h3>
+                <p className="text-xs text-neutral-500 truncate">
+                  Gunakan tombol Cetak pada penampil PDF atau simpan salinan PDF.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={printFallback.url}
+                  download={printFallback.filename}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                  <span>Simpan PDF</span>
+                </a>
+                <button
+                  type="button"
+                  onClick={closePrintFallback}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Tutup</span>
+                </button>
+              </div>
+            </div>
+            <iframe
+              src={printFallback.url}
+              title="Pratinjau Cetak PDF A4"
+              className="w-full flex-1 border-0 bg-neutral-100"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
