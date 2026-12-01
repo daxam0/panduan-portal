@@ -1,0 +1,319 @@
+import {
+  Check,
+  Copy,
+  Database,
+  Download,
+  RefreshCw,
+  RotateCcw,
+  UploadCloud,
+} from 'lucide-react';
+import { useState } from 'react';
+import { APPS_SCRIPT_CODE } from '../data/appsScriptCode';
+
+interface SheetsSetupViewProps {
+  gasUrl: string;
+  isEditMode: boolean;
+  isSyncing: boolean;
+  onSaveGasUrl: (url: string) => void;
+  onTestConnection: (url: string) => Promise<{ ok: boolean; message: string }>;
+  onLoadFromSheets: () => Promise<{ ok: boolean; message: string }>;
+  onSyncNowToSheets: () => Promise<{ ok: boolean; message: string }>;
+  onClearLocalData: () => void;
+}
+
+const SHEET_TABS = [
+  {
+    name: 'Master_Dokumen',
+    cols: 'doc_id, tipe_template, kategori_menu, judul_dokumen, kode_dokumen, jabatan_terkait, divisi, versi_revisi, tanggal_revisi, tanggal_berlaku, dibuat_oleh, disetujui_oleh, status_badge, catatan_pembuka, alur_singkat, pdf_url, bagian, is_published',
+  },
+  {
+    name: 'Struktur_Bagian',
+    cols: 'section_id, doc_id, parent_section_id, kode_label, judul_bagian, tipe_tampilan, urutan',
+  },
+  {
+    name: 'Isi_Jobdesk',
+    cols: 'item_id, doc_id, section_id, urutan, label_kiri, uraian_konten, is_updated',
+  },
+  {
+    name: 'Isi_SOP',
+    cols: 'step_id, doc_id, section_id, urutan, tugas_intisari, uraian_tugas, output_standar_hasil, periode_situasi, pic, is_updated',
+  },
+  {
+    name: 'Isi_Panduan_FAQ',
+    cols: 'faq_id, doc_id, section_id, sifat, urutan, kondisi_pertanyaan, standar_jawaban_tindakan, catatan_pengecualian, is_updated',
+  },
+  {
+    name: 'Isi_Silabus',
+    cols: 'silabus_id, doc_id, section_id, urutan, bulan, minggu, kegiatan_utama, sub_kegiatan_utama, kegiatan_operasional, durasi, indikator_capaian, catatan_penyesuaian, is_updated',
+  },
+  {
+    name: 'Isi_RolePlay',
+    cols: 'roleplay_id, doc_id, section_id, urutan, skenario_tahap, label_peran_a, aksi_peran_a, label_peran_b, aksi_peran_b, catatan_evaluasi, is_updated',
+  },
+  {
+    name: 'Log_Perubahan',
+    cols: 'log_id, tanggal_update, doc_id, judul_dokumen, versi_revisi, jenis_perubahan, ringkasan_perubahan, diupdate_oleh',
+  },
+  {
+    name: 'Konfigurasi_Organisasi',
+    cols: 'org_id, bagian, divisi, jabatan, urutan',
+  },
+  {
+    name: 'Konfigurasi_Kategori',
+    cols: 'kategori_id, nama_kategori, default_template, urutan',
+  },
+  {
+    name: 'Komentar_Review',
+    cols: 'review_id, doc_id, section_id, target_item_id, target_source_type, jenis_masukan, target_label, isi_komentar, nama_reviewer, jabatan_reviewer, tanggal_komentar, status_review, catatan_admin',
+  },
+];
+
+export function SheetsSetupView({
+  gasUrl,
+  isEditMode,
+  isSyncing,
+  onSaveGasUrl,
+  onTestConnection,
+  onLoadFromSheets,
+  onSyncNowToSheets,
+  onClearLocalData,
+}: SheetsSetupViewProps) {
+  const [urlInput, setUrlInput] = useState(gasUrl);
+  const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+
+  const handleSave = () => {
+    onSaveGasUrl(urlInput);
+    setFeedback({
+      ok: true,
+      text: urlInput.trim()
+        ? 'URL Google Apps Script disimpan di browser.'
+        : 'Koneksi URL Apps Script dihapus (menggunakan penyimpanan lokal browser).',
+    });
+  };
+
+  const handleTest = async () => {
+    setFeedback(null);
+    const res = await onTestConnection(urlInput.trim());
+    setFeedback({ ok: res.ok, text: res.message });
+  };
+
+  const handleCopyCode = async () => {
+    try {
+      await navigator.clipboard.writeText(APPS_SCRIPT_CODE);
+      setCopiedCode(true);
+      setTimeout(() => setCopiedCode(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleDownloadCode = () => {
+    const blob = new Blob([APPS_SCRIPT_CODE], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'Code.gs';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-8">
+      <div className="space-y-2 border-b border-neutral-200 pb-6">
+        <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#EA580C]">
+          <Database className="w-4 h-4" aria-hidden="true" />
+          <span>Arsitektur Database Google Sheets</span>
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 text-balance">
+          Integrasi Google Sheets & Script Code.gs
+        </h1>
+        <p className="text-sm text-neutral-600 max-w-3xl">
+          Hubungkan portal ini ke Google Spreadsheet perusahaan melalui Google Apps Script Web App API agar seluruh perubahan di Mode Edit dan komentar Mode Review tersimpan terpusat di 11 tab Spreadsheet.
+        </p>
+      </div>
+
+      {/* Connection Form */}
+      <section className="bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
+            1. Koneksi Web App Google Apps Script
+          </h2>
+          <span
+            className={`text-xs font-medium ${
+              gasUrl ? 'text-emerald-700' : 'text-neutral-500'
+            }`}
+          >
+            {gasUrl ? 'URL Apps Script tersimpan' : 'Belum terhubung ke Google Sheets'}
+          </span>
+        </div>
+        <div className="space-y-2">
+          <label htmlFor="gas-url-input" className="block text-xs font-semibold text-neutral-700">
+            Web App URL (akhiran /exec)
+          </label>
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <input
+              id="gas-url-input"
+              type="url"
+              value={urlInput}
+              onChange={(e) => setUrlInput(e.target.value)}
+              placeholder="https://script.google.com/macros/s/.../exec"
+              className="flex-1 px-3.5 py-2.5 text-xs font-mono border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+            />
+            <button
+              type="button"
+              onClick={handleSave}
+              className="px-4 py-2.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Simpan URL
+            </button>
+            <button
+              type="button"
+              onClick={handleTest}
+              className="px-4 py-2.5 rounded-lg border border-neutral-300 hover:bg-neutral-50 text-neutral-900 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
+            >
+              Tes Koneksi
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 pt-1">
+          <button
+            type="button"
+            disabled={!gasUrl || isSyncing}
+            onClick={async () => {
+              const res = await onLoadFromSheets();
+              setFeedback({ ok: res.ok, text: res.message });
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Tarik Data dari Sheets</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={!gasUrl || !isEditMode || isSyncing}
+            onClick={async () => {
+              const res = await onSyncNowToSheets();
+              setFeedback({ ok: res.ok, text: res.message });
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <UploadCloud className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Push Data Lokal ke Sheets (Butuh Mode Edit)</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              onClearLocalData();
+              setFeedback({
+                ok: true,
+                text: 'Seluruh data lokal telah dikosongkan. Anda dapat mulai menyusun dokumen dari awal.',
+              });
+            }}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Kosongkan Data Lokal</span>
+          </button>
+        </div>
+
+        {feedback && (
+          <div
+            role="status"
+            className={`p-3 rounded-lg border text-xs ${
+              feedback.ok
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                : 'bg-red-50 border-red-200 text-red-900'
+            }`}
+          >
+            {feedback.text}
+          </div>
+        )}
+      </section>
+
+      {/* 7 Tab Schema & ScriptProperties Guide */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-5 bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
+          <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
+            2. Struktur 11 Tab Google Sheets
+          </h2>
+          <p className="text-xs text-neutral-600 leading-relaxed">
+            Jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> di Apps Script untuk membuat tab baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Isi_RolePlay</code>, <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Konfigurasi_Kategori</code>, <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Komentar_Review</code>) dan melengkapi header kolom secara aman tanpa menghapus data lama:
+          </p>
+          <div className="space-y-3">
+            {SHEET_TABS.map((tab) => (
+              <div key={tab.name} className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1">
+                <div className="font-mono text-xs font-semibold text-[#EA580C]">
+                  {tab.name}
+                </div>
+                <p className="font-mono text-[11px] text-neutral-600 leading-relaxed break-words">
+                  {tab.cols}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          <div className="p-4 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1.5 text-xs text-neutral-700">
+            <h3 className="font-semibold text-neutral-900">
+              Pengaturan Password Mode Edit &amp; Mode Review (ScriptProperties)
+            </h3>
+            <ol className="list-decimal list-inside space-y-1 leading-relaxed">
+              <li>Di editor Apps Script, buka menu <strong>Project Settings</strong> (ikon roda gigi).</li>
+              <li>Gulir ke bagian <strong>Script Properties</strong> lalu klik <strong>Add script property</strong>.</li>
+              <li>Tambahkan Property <code className="font-mono bg-white px-1 border border-neutral-200 rounded">ADMIN_PASSWORD</code> untuk sandi Mode Edit admin.</li>
+              <li>Tambahkan Property <code className="font-mono bg-white px-1 border border-neutral-200 rounded">REVIEW_PASSWORD</code> untuk sandi terpisah Mode Review peninjau.</li>
+              <li>Deploy sebagai Web App (<em>Execute as: Me</em>, <em>Who has access: Anyone</em>).</li>
+            </ol>
+          </div>
+        </div>
+
+        {/* Code.gs Viewer */}
+        <div className="lg:col-span-7 bg-white border border-neutral-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-neutral-200 bg-neutral-50 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold tracking-tight text-neutral-900">
+                3. Kode Lengkap Google Apps Script (Code.gs)
+              </h2>
+              <p className="text-[11px] text-neutral-500">
+                Mendukung doGet, doPost, LockService, dan validasi ScriptProperties.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleCopyCode}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-neutral-300 hover:bg-neutral-100 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedCode ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                    <span>Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Salin Kode</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCode}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Unduh Code.gs</span>
+              </button>
+            </div>
+          </div>
+          <pre className="p-4 text-[11px] font-mono text-neutral-800 bg-neutral-50/60 overflow-x-auto max-h-[540px] leading-relaxed">
+            <code>{APPS_SCRIPT_CODE}</code>
+          </pre>
+        </div>
+      </section>
+    </main>
+  );
+}

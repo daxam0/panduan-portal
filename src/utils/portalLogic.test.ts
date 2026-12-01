@@ -1,0 +1,1029 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  addBagianToOrg,
+  addDivisiToOrg,
+  addJabatanToOrg,
+  addKategoriConfig,
+  buildSectionTree,
+  deleteBagianFromOrg,
+  deleteDivisiFromOrg,
+  deleteJabatanFromOrg,
+  deleteKategoriConfig,
+  deleteSectionCascade,
+  duplicateDocumentBundle,
+  flattenSectionTree,
+  formatTanggalDisplay,
+  getBagianOptions,
+  getCommentsForDoc,
+  getCommentsForTarget,
+  getDivisiOptions,
+  getJabatanOptions,
+  getKategoriOptions,
+  getLatestLogs,
+  getOpenReviewCountForDoc,
+  getVisibleDocuments,
+  isDocumentPublished,
+  moveKategoriConfig,
+  normalizeGoogleDrivePdfUrl,
+  parseFaqAnswerSegments,
+  renameBagianInOrg,
+  renameDivisiInOrg,
+  renameJabatanInOrg,
+  renameKategoriConfig,
+  reorderSiblingSection,
+  searchPortalDatabase,
+  updateKategoriTemplate,
+} from './portalLogic';
+import {
+  HIGHLIGHT_COLORS,
+  getHighlightRgb,
+  getHighlightTwClass,
+  isRichTextEmpty,
+  mapCssBgToHighlightKey,
+  parseFaqRichAnswerSegments,
+  plainTextToEditorHtml,
+  richHtmlToAlignedBlocks,
+  richHtmlToReadableText,
+  richHtmlToRenderBlocks,
+  sanitizeRichHtml,
+  stripRichTextTags,
+} from './richText';
+import { DEFAULT_KATEGORI } from '../data/defaultKategori';
+import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
+import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
+import type { KomentarReview, PortalDatabase, StrukturBagian } from '../types/portal';
+
+const sampleSections: StrukturBagian[] = [
+  {
+    section_id: 'sec-a',
+    doc_id: 'doc-1',
+    parent_section_id: '',
+    kode_label: 'A',
+    judul_bagian: 'Fungsi',
+    tipe_tampilan: 'list_poin',
+    urutan: 1,
+  },
+  {
+    section_id: 'sec-b',
+    doc_id: 'doc-1',
+    parent_section_id: '',
+    kode_label: 'B',
+    judul_bagian: 'Tugas Utama',
+    tipe_tampilan: 'list_poin',
+    urutan: 2,
+  },
+  {
+    section_id: 'sec-b3',
+    doc_id: 'doc-1',
+    parent_section_id: 'sec-b',
+    kode_label: 'B.3',
+    judul_bagian: 'Tugas Khusus',
+    tipe_tampilan: 'list_poin',
+    urutan: 2,
+  },
+  {
+    section_id: 'sec-b1',
+    doc_id: 'doc-1',
+    parent_section_id: 'sec-b',
+    kode_label: 'B.1',
+    judul_bagian: 'Tugas Pokok',
+    tipe_tampilan: 'list_poin',
+    urutan: 1,
+  },
+  {
+    section_id: 'sec-b31',
+    doc_id: 'doc-1',
+    parent_section_id: 'sec-b3',
+    kode_label: 'B.3.1',
+    judul_bagian: 'Kontrol Display',
+    tipe_tampilan: 'list_poin',
+    urutan: 1,
+  },
+];
+
+test('buildSectionTree builds 3-level hierarchy sorted by urutan', () => {
+  const tree = buildSectionTree(sampleSections, 'doc-1');
+  assert.equal(tree.length, 2);
+  assert.equal(tree[0].kode_label, 'A');
+  assert.equal(tree[1].kode_label, 'B');
+  assert.equal(tree[1].children.length, 2);
+  assert.equal(tree[1].children[0].kode_label, 'B.1');
+  assert.equal(tree[1].children[1].kode_label, 'B.3');
+  assert.equal(tree[1].children[1].children.length, 1);
+  assert.equal(tree[1].children[1].children[0].kode_label, 'B.3.1');
+
+  const flattened = flattenSectionTree(tree);
+  assert.deepEqual(
+    flattened.map((f) => [f.node.kode_label, f.depth]),
+    [
+      ['A', 0],
+      ['B', 0],
+      ['B.1', 1],
+      ['B.3', 1],
+      ['B.3.1', 2],
+    ]
+  );
+});
+
+test('reorderSiblingSection swaps sibling urutan properly and respects bounds', () => {
+  const movedUp = reorderSiblingSection(sampleSections, 'sec-b3', 'up');
+  const tree = buildSectionTree(movedUp, 'doc-1');
+  assert.equal(tree[1].children[0].section_id, 'sec-b3');
+  assert.equal(tree[1].children[1].section_id, 'sec-b1');
+
+  const unchanged = reorderSiblingSection(movedUp, 'sec-b3', 'up');
+  const tree2 = buildSectionTree(unchanged, 'doc-1');
+  assert.equal(tree2[1].children[0].section_id, 'sec-b3');
+});
+
+test('deleteSectionCascade removes parent and all nested descendants', () => {
+  const { remainingSections, deletedIds } = deleteSectionCascade(sampleSections, 'sec-b3');
+  assert.deepEqual(deletedIds.sort(), ['sec-b3', 'sec-b31']);
+  assert.equal(remainingSections.length, 3);
+  assert.equal(remainingSections.some((s) => s.section_id === 'sec-b31'), false);
+});
+
+test('duplicateDocumentBundle deep-clones sections, hierarchy, and content items', () => {
+  const mockDb: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-1',
+        tipe_template: 'Jobdesk',
+        kategori_menu: 'Jobdesk',
+        judul_dokumen: 'Jobdesk Kasir',
+        kode_dokumen: 'KAS/O/05',
+        bagian: 'Toko',
+        jabatan_terkait: 'Kasir',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 2',
+        tanggal_revisi: '2026-01-10',
+        tanggal_berlaku: '2026-01-15',
+        dibuat_oleh: 'HRD',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'REVISI',
+        catatan_pembuka: 'Prinsip 5S',
+        alur_singkat: '',
+      },
+    ],
+    Struktur_Bagian: sampleSections,
+    Isi_Jobdesk: [
+      {
+        item_id: 'jd-1',
+        doc_id: 'doc-1',
+        section_id: 'sec-b31',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten: 'Pastikan setoran harian sesuai rekap EDC.',
+        is_updated: true,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+  };
+
+  const { db: nextDb, newDocId } = duplicateDocumentBundle(
+    mockDb,
+    'doc-1',
+    'Jobdesk Sales Associate',
+    'SA/O/06',
+    'SA',
+    '2026-11-29'
+  );
+
+  assert.equal(nextDb.Master_Dokumen.length, 2);
+  const newDoc = nextDb.Master_Dokumen.find((d) => d.doc_id === newDocId)!;
+  assert.equal(newDoc.judul_dokumen, 'Jobdesk Sales Associate');
+  assert.equal(newDoc.kode_dokumen, 'SA/O/06');
+  assert.equal(newDoc.jabatan_terkait, 'SA');
+
+  const newTree = buildSectionTree(nextDb.Struktur_Bagian, newDocId);
+  assert.equal(newTree.length, 2);
+  assert.equal(newTree[1].children[1].children[0].kode_label, 'B.3.1');
+
+  const newItems = nextDb.Isi_Jobdesk.filter((i) => i.doc_id === newDocId);
+  assert.equal(newItems.length, 1);
+  assert.notEqual(newItems[0].section_id, 'sec-b31');
+  assert.equal(newItems[0].section_id, newTree[1].children[1].children[0].section_id);
+  assert.equal(newItems[0].is_updated, false);
+});
+
+test('searchPortalDatabase finds matches across FAQ, SOP, Jobdesk, and filters by role/category', () => {
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-faq',
+        tipe_template: 'Panduan FAQ',
+        kategori_menu: 'Panduan & FAQ',
+        judul_dokumen: 'FAQ Counter & Kasir',
+        kode_dokumen: 'FAQ/O/04',
+        bagian: 'Toko',
+        jabatan_terkait: 'Semua',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 2',
+        tanggal_revisi: '2026-11-20',
+        tanggal_berlaku: '2026-11-21',
+        dibuat_oleh: 'Operasional',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'BARU',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+    ],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-faq-1',
+        doc_id: 'doc-faq',
+        parent_section_id: '',
+        kode_label: 'C',
+        judul_bagian: 'Transaksi Pending',
+        tipe_tampilan: 'daftar_faq',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [
+      {
+        faq_id: 'faq-1',
+        doc_id: 'doc-faq',
+        section_id: 'sec-faq-1',
+        sifat: 'Wajib',
+        urutan: 1,
+        kondisi_pertanyaan: 'Bagaimana jika EDC pending dan saldo nasabah terpotong?',
+        standar_jawaban_tindakan:
+          '1. Cek mutasi terminal dan menu "Reprint Last / Audit Summary".\n[SKRIP]: "Mohon ditunggu sebentar Bapak/Ibu, kami bantu verifikasi transaksi EDC."',
+        catatan_pengecualian: 'Penukaran maksimal H+7 dengan struk asli.',
+        is_updated: true,
+      },
+    ],
+    Isi_Silabus: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Log_Perubahan: [
+      {
+        log_id: 'log-1',
+        tanggal_update: '2026-11-01',
+        doc_id: 'doc-faq',
+        judul_dokumen: 'FAQ Counter',
+        versi_revisi: 'Rev. 1',
+        jenis_perubahan: 'Dokumen Baru',
+        ringkasan_perubahan: 'Rilis awal',
+        diupdate_oleh: 'Admin',
+      },
+      {
+        log_id: 'log-2',
+        tanggal_update: '2026-11-20',
+        doc_id: 'doc-faq',
+        judul_dokumen: 'FAQ Counter',
+        versi_revisi: 'Rev. 2',
+        jenis_perubahan: 'Revisi Aturan',
+        ringkasan_perubahan: 'Update H+7 dan EDC pending',
+        diupdate_oleh: 'Admin',
+      },
+    ],
+  };
+
+  const edcResults = searchPortalDatabase(db, 'EDC pending');
+  assert.equal(edcResults.length, 1);
+  assert.equal(edcResults[0].matches[0].sourceType, 'faq');
+
+  const h7Results = searchPortalDatabase(db, 'H+7');
+  assert.equal(h7Results.length, 1);
+
+  const parsed = parseFaqAnswerSegments(db.Isi_Panduan_FAQ[0].standar_jawaban_tindakan);
+  assert.equal(parsed.steps.length, 1);
+  assert.equal(parsed.scripts.length, 1);
+  assert.match(parsed.scripts[0], /Mohon ditunggu/);
+
+  const latest = getLatestLogs(db.Log_Perubahan, 1);
+  assert.equal(latest[0].log_id, 'log-2');
+});
+
+test('searchPortalDatabase filters Leader, SPV, and JS separately', () => {
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-leader',
+        tipe_template: 'SOP Alur Kerja',
+        kategori_menu: 'SOP Alur Kerja',
+        judul_dokumen: 'SOP Leader',
+        kode_dokumen: 'SOP/O/01',
+        bagian: 'Toko',
+        jabatan_terkait: 'Leader',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-29',
+        tanggal_berlaku: '2026-11-29',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'Normal',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+      {
+        doc_id: 'doc-spv',
+        tipe_template: 'Jobdesk',
+        kategori_menu: 'Jobdesk',
+        judul_dokumen: 'Jobdesk SPV',
+        kode_dokumen: 'SPV/O/02',
+        bagian: 'Toko',
+        jabatan_terkait: 'SPV',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-29',
+        tanggal_berlaku: '2026-11-29',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'Normal',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+      {
+        doc_id: 'doc-js',
+        tipe_template: 'Jobdesk',
+        kategori_menu: 'Jobdesk',
+        judul_dokumen: 'Jobdesk JS',
+        kode_dokumen: 'JS/O/02',
+        bagian: 'Toko',
+        jabatan_terkait: 'JS',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-29',
+        tanggal_berlaku: '2026-11-29',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'Normal',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+      {
+        doc_id: 'doc-online',
+        tipe_template: 'SOP Alur Kerja',
+        kategori_menu: 'SOP Alur Kerja',
+        judul_dokumen: 'SOP Live Streaming Host',
+        kode_dokumen: 'ONL/O/01',
+        bagian: 'Online',
+        jabatan_terkait: 'Host Live',
+        divisi: 'E-Commerce & Marketplace',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-29',
+        tanggal_berlaku: '2026-11-29',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'Normal',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+    ],
+    Struktur_Bagian: [],
+    Isi_Jobdesk: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+  };
+
+  assert.deepEqual(
+    searchPortalDatabase(db, '', 'Semua', 'Leader').map((r) => r.document.doc_id),
+    ['doc-leader']
+  );
+  assert.deepEqual(
+    searchPortalDatabase(db, '', 'Semua', 'SPV').map((r) => r.document.doc_id),
+    ['doc-spv']
+  );
+  assert.deepEqual(
+    searchPortalDatabase(db, '', 'Semua', 'JS').map((r) => r.document.doc_id),
+    ['doc-js']
+  );
+  assert.deepEqual(
+    searchPortalDatabase(db, '', 'Semua', 'Semua', 'Online').map((r) => r.document.doc_id),
+    ['doc-online']
+  );
+  assert.deepEqual(
+    searchPortalDatabase(db, '', 'Semua', 'Semua', 'Online', 'E-Commerce & Marketplace').map(
+      (r) => r.document.doc_id
+    ),
+    ['doc-online']
+  );
+});
+
+test('normalizeGoogleDrivePdfUrl normalizes share links and rejects invalid hosts', () => {
+  assert.deepEqual(normalizeGoogleDrivePdfUrl(''), {
+    ok: true,
+    previewUrl: '',
+    fileId: '',
+  });
+
+  const viewUrl = normalizeGoogleDrivePdfUrl(
+    'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/view?usp=sharing'
+  );
+  assert.equal(viewUrl.ok, true);
+  if (viewUrl.ok) {
+    assert.equal(
+      viewUrl.previewUrl,
+      'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/preview'
+    );
+  }
+
+  const openUrl = normalizeGoogleDrivePdfUrl(
+    'https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz123456'
+  );
+  assert.equal(openUrl.ok, true);
+  if (openUrl.ok) {
+    assert.equal(
+      openUrl.previewUrl,
+      'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz123456/preview'
+    );
+  }
+
+  const wrongHost = normalizeGoogleDrivePdfUrl('https://example.com/file.pdf');
+  assert.equal(wrongHost.ok, false);
+
+  const malformed = normalizeGoogleDrivePdfUrl('not-a-valid-url');
+  assert.equal(malformed.ok, false);
+});
+
+test('createSampleSaSyllabusBundle produces T-SA curriculum searchable and duplicable', () => {
+  const bundle = createSampleSaSyllabusBundle('2026-11-30');
+  assert.equal(bundle.doc.kategori_menu, 'Silabus');
+  assert.equal(bundle.doc.bagian, 'Toko');
+  assert.equal(bundle.doc.jabatan_terkait, 'SA');
+  assert.equal(bundle.sections.length, 3);
+  assert.equal(bundle.silabusItems.length, 6);
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [bundle.doc],
+    Struktur_Bagian: bundle.sections,
+    Isi_Jobdesk: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: bundle.silabusItems,
+    Log_Perubahan: [bundle.log],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+  };
+
+  const hits = searchPortalDatabase(db, 'upselling', 'Silabus', 'SA', 'Toko');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].matches.some((m) => m.sourceType === 'silabus'), true);
+
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    db,
+    bundle.doc.doc_id,
+    'Silabus Kasir (Training)',
+    'T-KAS/O/01',
+    'Kasir',
+    '2026-11-30'
+  );
+  const clonedRows = clonedDb.Isi_Silabus.filter((s) => s.doc_id === newDocId);
+  assert.equal(clonedRows.length, 6);
+});
+
+test('organization hierarchy configuration CRUD manages Bagian, Divisi, and Posisi cleanly', () => {
+  let org = addBagianToOrg(DEFAULT_ORGANISASI, 'Gudang Pusat');
+  assert.equal(getBagianOptions(org).includes('Gudang Pusat'), true);
+
+  org = addDivisiToOrg(org, 'Gudang Pusat', 'Logistik');
+  assert.deepEqual(getDivisiOptions(org, 'Gudang Pusat'), ['Logistik']);
+
+  org = addJabatanToOrg(org, 'Gudang Pusat', 'Logistik', 'Picker');
+  org = addJabatanToOrg(org, 'Gudang Pusat', 'Logistik', 'Packer');
+  assert.deepEqual(getJabatanOptions(org, 'Gudang Pusat', 'Logistik'), ['Picker', 'Packer']);
+
+  org = renameJabatanInOrg(org, 'Gudang Pusat', 'Logistik', 'Picker', 'Staff Picker');
+  assert.deepEqual(getJabatanOptions(org, 'Gudang Pusat', 'Logistik'), [
+    'Staff Picker',
+    'Packer',
+  ]);
+
+  org = renameDivisiInOrg(org, 'Gudang Pusat', 'Logistik', 'Logistik & Distribusi');
+  assert.deepEqual(getDivisiOptions(org, 'Gudang Pusat'), ['Logistik & Distribusi']);
+
+  org = renameBagianInOrg(org, 'Gudang Pusat', 'Gudang Sentral');
+  assert.equal(getBagianOptions(org).includes('Gudang Sentral'), true);
+
+  // Deleting last jabatan preserves the Divisi
+  org = deleteJabatanFromOrg(org, 'Gudang Sentral', 'Logistik & Distribusi', 'Staff Picker');
+  org = deleteJabatanFromOrg(org, 'Gudang Sentral', 'Logistik & Distribusi', 'Packer');
+  assert.deepEqual(getDivisiOptions(org, 'Gudang Sentral'), ['Logistik & Distribusi']);
+  assert.deepEqual(getJabatanOptions(org, 'Gudang Sentral', 'Logistik & Distribusi'), []);
+
+  // Deleting last divisi preserves the Bagian
+  org = deleteDivisiFromOrg(org, 'Gudang Sentral', 'Logistik & Distribusi');
+  assert.equal(getBagianOptions(org).includes('Gudang Sentral'), true);
+  assert.deepEqual(getDivisiOptions(org, 'Gudang Sentral'), []);
+
+  // Deleting Bagian removes it completely
+  org = deleteBagianFromOrg(org, 'Gudang Sentral');
+  assert.equal(getBagianOptions(org).includes('Gudang Sentral'), false);
+});
+
+test('rich text sanitizer strips unsafe tags/attributes and preserves formatting tags', () => {
+  const dirty =
+    '<p onclick="alert(1)"><span style="font-weight:bold">Wewenang</span> <i>Khusus</i> <u>Toko</u></p>' +
+    '<ol><li>Melakukan <b>kaderisasi</b> kasir</li><li>Menegur karyawan</li></ol>' +
+    '<script>window.hack=1</script><iframe src="https://evil.example"></iframe>';
+
+  const clean = sanitizeRichHtml(dirty);
+  assert.equal(clean.includes('<script'), false);
+  assert.equal(clean.includes('<iframe'), false);
+  assert.equal(clean.includes('onclick'), false);
+  assert.equal(clean.includes('style='), false);
+  assert.equal(clean.includes('<strong>Wewenang</strong>'), true);
+  assert.equal(clean.includes('<em>Khusus</em>'), true);
+  assert.equal(clean.includes('<u>Toko</u>'), true);
+  assert.equal(clean.includes('<ol><li>Melakukan <strong>kaderisasi</strong> kasir</li><li>Menegur karyawan</li></ol>'), true);
+
+  assert.equal(isRichTextEmpty('<p><br></p>'), true);
+  assert.equal(stripRichTextTags(clean), 'Wewenang Khusus Toko Melakukan kaderisasi kasir Menegur karyawan');
+  assert.equal(
+    plainTextToEditorHtml('Baris satu\nBaris dua'),
+    '<p>Baris satu</p><p>Baris dua</p>'
+  );
+});
+
+test('searchPortalDatabase ignores HTML tag names and returns clean snippets for rich text', () => {
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-rich',
+        tipe_template: 'Jobdesk',
+        kategori_menu: 'Jobdesk',
+        judul_dokumen: 'Jobdesk Leader',
+        kode_dokumen: 'LDR/O/01',
+        bagian: 'Toko',
+        jabatan_terkait: 'Leader',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-30',
+        tanggal_berlaku: '2026-11-30',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'Normal',
+        catatan_pembuka: '<p><strong>Prinsip 5S</strong> wajib dijaga setiap shift.</p>',
+        alur_singkat: '',
+      },
+    ],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-c',
+        doc_id: 'doc-rich',
+        parent_section_id: '',
+        kode_label: 'C',
+        judul_bagian: 'Tanggung Jawab dan Wewenang',
+        tipe_tampilan: 'tabel_pasangan',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [
+      {
+        item_id: 'jd-rich-1',
+        doc_id: 'doc-rich',
+        section_id: 'sec-c',
+        urutan: 1,
+        label_kiri: 'Wewenang',
+        uraian_konten:
+          '<ol><li>Melakukan <strong>kaderisasi</strong> posisi Kasir.</li><li>Memberikan <u>diskon resmi</u> sesuai ketentuan.</li></ol>',
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+  };
+
+  assert.equal(searchPortalDatabase(db, 'strong').length, 0);
+  const hits = searchPortalDatabase(db, 'kaderisasi');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].matches[0].snippet.includes('<strong>'), false);
+  assert.equal(hits[0].matches[0].snippet.includes('kaderisasi'), true);
+});
+
+test('parseFaqRichAnswerSegments preserves formatted lists while extracting [SKRIP] blocks', () => {
+  const htmlAnswer =
+    '<ol><li>Cek <strong>struk asli</strong> pelanggan.</li><li>Pastikan kondisi barang masih baru.</li></ol>' +
+    '<p>[SKRIP]: "Mohon tunggu sebentar Ibu, kami bantu proses penukaran maksimal H+7."</p>';
+  const parsed = parseFaqRichAnswerSegments(htmlAnswer);
+  assert.equal(parsed.steps.length, 2);
+  assert.equal(parsed.stepsHtml.includes('<ol>'), true);
+  assert.equal(parsed.stepsHtml.includes('<strong>struk asli</strong>'), true);
+  assert.equal(parsed.stepsHtml.includes('[SKRIP]'), false);
+  assert.deepEqual(parsed.scripts, [
+    'Mohon tunggu sebentar Ibu, kami bantu proses penukaran maksimal H+7.',
+  ]);
+});
+
+test('kategori configuration CRUD renames, reorders, updates template, and deletes cleanly', () => {
+  let list = addKategoriConfig(DEFAULT_KATEGORI, 'Checklist Audit', 'SOP Alur Kerja');
+  assert.equal(getKategoriOptions(list).includes('Checklist Audit'), true);
+
+  const added = list.find((k) => k.nama_kategori === 'Checklist Audit')!;
+  list = renameKategoriConfig(list, added.kategori_id, 'Audit Gerai');
+  assert.equal(getKategoriOptions(list).includes('Audit Gerai'), true);
+  assert.equal(getKategoriOptions(list).includes('Checklist Audit'), false);
+
+  list = updateKategoriTemplate(list, added.kategori_id, 'Role Play');
+  assert.equal(
+    list.find((k) => k.kategori_id === added.kategori_id)?.default_template,
+    'Role Play'
+  );
+
+  const beforeIdx = list.findIndex((k) => k.kategori_id === added.kategori_id);
+  list = moveKategoriConfig(list, added.kategori_id, 'up');
+  const afterIdx = list.findIndex((k) => k.kategori_id === added.kategori_id);
+  assert.equal(afterIdx, beforeIdx - 1);
+
+  list = deleteKategoriConfig(list, added.kategori_id);
+  assert.equal(getKategoriOptions(list).includes('Audit Gerai'), false);
+});
+
+test('Role Play items are searchable in global search and cloned during document duplication', () => {
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-rp',
+        tipe_template: 'Role Play',
+        kategori_menu: 'Role Play',
+        judul_dokumen: 'Panduan Role Play Handling Complain',
+        kode_dokumen: 'RP/O/01',
+        bagian: 'Toko',
+        jabatan_terkait: 'SA',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-30',
+        tanggal_berlaku: '2026-11-30',
+        dibuat_oleh: 'Trainer Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'BARU',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+    ],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-rp-1',
+        doc_id: 'doc-rp',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Skenario Komplain Sepatu',
+        tipe_tampilan: 'tabel_roleplay',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [
+      {
+        roleplay_id: 'rp-1',
+        doc_id: 'doc-rp',
+        section_id: 'sec-rp-1',
+        urutan: 1,
+        skenario_tahap: 'Tahap 1 — Empati & Cek Struk',
+        label_peran_a: 'Peran A (SA)',
+        aksi_peran_a: '<p><strong>Ucapkan salam</strong> dan minta struk pembelian asli.</p>',
+        label_peran_b: 'Peran B (Customer)',
+        aksi_peran_b: '<p>Menjelaskan keluhan sol sepatu lepas di hari ke-3.</p>',
+        catatan_evaluasi: '<p>Nada suara ramah dan tidak defensif.</p>',
+        is_updated: true,
+      },
+    ],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  const hits = searchPortalDatabase(db, 'defensif', 'Role Play', 'SA', 'Toko');
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].matches[0].sourceType, 'roleplay');
+
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    db,
+    'doc-rp',
+    'Role Play Kasir',
+    'RP/O/02',
+    'Kasir',
+    '2026-11-30'
+  );
+  const clonedItems = (clonedDb.Isi_RolePlay || []).filter((r) => r.doc_id === newDocId);
+  assert.equal(clonedItems.length, 1);
+  assert.equal(clonedItems[0].is_updated, false);
+  assert.notEqual(clonedItems[0].section_id, 'sec-rp-1');
+});
+
+test('review comment helpers filter by document, count open items, and target specific points', () => {
+  const reviews: KomentarReview[] = [
+    {
+      review_id: 'rev-1',
+      doc_id: 'doc-1',
+      section_id: 'sec-a',
+      target_item_id: 'jd-1',
+      target_source_type: 'item',
+      jenis_masukan: 'Komentar Poin',
+      target_label: 'A.1',
+      isi_komentar: 'Perjelas batas jam operasional.',
+      nama_reviewer: 'Ibu Rina',
+      jabatan_reviewer: 'Area Manager',
+      tanggal_komentar: '2026-11-30',
+      status_review: 'Terbuka',
+      catatan_admin: '',
+    },
+    {
+      review_id: 'rev-2',
+      doc_id: 'doc-1',
+      section_id: 'sec-b',
+      target_item_id: 'sec-b',
+      target_source_type: 'section',
+      jenis_masukan: 'Tambah Poin/Sub-Poin',
+      target_label: 'Tambah ke B. Tugas Utama',
+      isi_komentar: 'Tambahkan poin serah terima kunci.',
+      nama_reviewer: 'Pak Budi',
+      jabatan_reviewer: 'SPV',
+      tanggal_komentar: '2026-11-29',
+      status_review: 'Selesai',
+      catatan_admin: 'Sudah ditambahkan di Rev. 3',
+    },
+    {
+      review_id: 'rev-3',
+      doc_id: 'doc-2',
+      section_id: '',
+      target_item_id: '',
+      target_source_type: 'dokumen',
+      jenis_masukan: 'Catatan Umum',
+      target_label: 'Keseluruhan Dokumen',
+      isi_komentar: 'Sudah sesuai.',
+      nama_reviewer: 'Pak Budi',
+      jabatan_reviewer: 'SPV',
+      tanggal_komentar: '2026-11-30',
+      status_review: 'Terbuka',
+      catatan_admin: '',
+    },
+  ];
+
+  assert.equal(getCommentsForDoc(reviews, 'doc-1').length, 2);
+  assert.equal(getOpenReviewCountForDoc(reviews, 'doc-1'), 1);
+  assert.equal(getCommentsForTarget(reviews, 'doc-1', 'jd-1').length, 1);
+});
+
+test('getLatestLogs filters out logs belonging to deleted documents when activeDocIds is passed', () => {
+  const logs = [
+    {
+      log_id: 'log-active',
+      tanggal_update: '2026-11-29',
+      doc_id: 'doc-1',
+      judul_dokumen: 'SOP Leader',
+      versi_revisi: 'Rev. 2',
+      jenis_perubahan: 'Dokumen Baru' as const,
+      ringkasan_perubahan: 'Dokumen aktif',
+      diupdate_oleh: 'Admin',
+    },
+    {
+      log_id: 'log-deleted',
+      tanggal_update: '2026-11-30',
+      doc_id: 'doc-silabus-deleted',
+      judul_dokumen: 'Silabus SA',
+      versi_revisi: 'v2.0',
+      jenis_perubahan: 'Dokumen Baru' as const,
+      ringkasan_perubahan: 'Sudah dihapus',
+      diupdate_oleh: 'Admin',
+    },
+  ];
+  const filtered = getLatestLogs(logs, 5, new Set(['doc-1']));
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].log_id, 'log-active');
+});
+
+test('Draft & Publish visibility hides unpublished drafts in Mode Lihat and keeps legacy docs published', () => {
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-legacy',
+        tipe_template: 'Jobdesk',
+        kategori_menu: 'Jobdesk',
+        judul_dokumen: 'Jobdesk SPV (Legacy)',
+        kode_dokumen: 'SPV/01',
+        bagian: 'Toko',
+        jabatan_terkait: 'SPV',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-28',
+        tanggal_berlaku: '2026-11-28',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'Normal',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+      {
+        doc_id: 'doc-draft',
+        tipe_template: 'SOP Alur Kerja',
+        kategori_menu: 'SOP Alur Kerja',
+        judul_dokumen: 'SOP Baru Draft Kasir',
+        kode_dokumen: 'SOP/KSR/01',
+        bagian: 'Toko',
+        jabatan_terkait: 'Kasir',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-11-30',
+        tanggal_berlaku: '2026-11-30',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'BARU',
+        catatan_pembuka: '',
+        alur_singkat: '',
+        is_published: false,
+      },
+    ],
+    Struktur_Bagian: [],
+    Isi_Jobdesk: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  assert.equal(isDocumentPublished(db.Master_Dokumen[0]), true);
+  assert.equal(isDocumentPublished(db.Master_Dokumen[1]), false);
+
+  assert.equal(getVisibleDocuments(db.Master_Dokumen, false).length, 1);
+  assert.equal(getVisibleDocuments(db.Master_Dokumen, true).length, 2);
+
+  assert.equal(
+    searchPortalDatabase(db, 'Kasir', 'Semua', 'Semua', 'Semua', 'Semua', false).length,
+    0
+  );
+  assert.equal(
+    searchPortalDatabase(db, 'Kasir', 'Semua', 'Semua', 'Semua', 'Semua', true).length,
+    1
+  );
+
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    db,
+    'doc-legacy',
+    'Jobdesk Leader Draft',
+    'LEAD/01',
+    'Leader',
+    '2026-11-30'
+  );
+  const cloned = clonedDb.Master_Dokumen.find((d) => d.doc_id === newDocId)!;
+  assert.equal(cloned.is_published, false);
+  assert.equal(isDocumentPublished(cloned), false);
+});
+
+test('rich text highlight supports 7 whitelisted colors, sanitizes unknown keys, and formats readable text for export', () => {
+  assert.equal(HIGHLIGHT_COLORS.length, 7);
+  assert.deepEqual(
+    HIGHLIGHT_COLORS.map((c) => c.label),
+    ['Kuning', 'Abu', 'Hijau', 'Orange', 'Merah', 'Pink', 'Biru Muda']
+  );
+
+  for (const color of HIGHLIGHT_COLORS) {
+    const html = `<p>Teks <mark data-highlight="${color.key}">penting</mark> hari ini</p>`;
+    const clean = sanitizeRichHtml(html);
+    assert.equal(clean, html);
+  }
+
+  // Fallback mapping from pasted inline styles & rgb()
+  assert.equal(mapCssBgToHighlightKey('#FEF08A'), 'yellow');
+  assert.equal(mapCssBgToHighlightKey('rgb(186, 230, 253)'), 'lightblue');
+  assert.equal(mapCssBgToHighlightKey('transparent'), undefined);
+  assert.equal(mapCssBgToHighlightKey('rgb(255, 255, 255)'), undefined);
+
+  const fromInlineStyle = sanitizeRichHtml(
+    '<p><span style="background-color: rgb(254, 215, 170);">Wajib</span> &amp; <mark data-highlight="evil&#39;">Aman</mark></p>'
+  );
+  assert.equal(
+    fromInlineStyle,
+    '<p><mark data-highlight="orange">Wajib</mark> &amp; <mark data-highlight="yellow">Aman</mark></p>'
+  );
+
+  const readable = richHtmlToReadableText(
+    '<p>Pembuka <mark data-highlight="green">penting</mark></p><ol><li>Langkah satu</li><li>Langkah dua</li></ol><ul><li>Catatan tambahan</li></ul>'
+  );
+  assert.equal(
+    readable,
+    'Pembuka penting\n1. Langkah satu\n2. Langkah dua\n• Catatan tambahan'
+  );
+});
+
+test('rich text sanitizer preserves whitelisted text alignment (center, right, justify) and resets left to default', () => {
+  const input =
+    '<p style="text-align: center;">Judul Tengah</p>' +
+    '<div align="right">Kanan</div>' +
+    '<p data-align="justify">Paragraf rata kiri kanan.</p>' +
+    '<p data-align="left">Kembali rata kiri</p>' +
+    '<p data-align="evil-xss" style="text-align: expression(alert(1))">Aman</p>' +
+    '<ol><li style="text-align: justify;">Butir list justify</li></ol>';
+
+  const clean = sanitizeRichHtml(input);
+  assert.equal(
+    clean,
+    '<p data-align="center">Judul Tengah</p>' +
+      '<p data-align="right">Kanan</p>' +
+      '<p data-align="justify">Paragraf rata kiri kanan.</p>' +
+      '<p>Kembali rata kiri</p>' +
+      '<p>Aman</p>' +
+      '<ol><li data-align="justify">Butir list justify</li></ol>'
+  );
+
+  const faqParsed = parseFaqRichAnswerSegments(
+    '<p data-align="justify">Langkah <strong>utama</strong> jelas.</p><p>[SKRIP]: "Selamat pagi Kak."</p>'
+  );
+  assert.equal(
+    faqParsed.stepsHtml,
+    '<p data-align="justify">Langkah <strong>utama</strong> jelas.</p>'
+  );
+  assert.deepEqual(faqParsed.scripts, ['Selamat pagi Kak.']);
+});
+
+test('formatTanggalDisplay formats ISO dates into DD Mmm YYYY cleanly and preserves fallbacks', () => {
+  assert.equal(formatTanggalDisplay('2027-01-01'), '01 Jan 2027');
+  assert.equal(formatTanggalDisplay('2026-05-12'), '12 Mei 2026');
+  assert.equal(formatTanggalDisplay('2026-08-17T09:30:00Z'), '17 Agu 2026');
+  assert.equal(formatTanggalDisplay('2026-10-03'), '03 Okt 2026');
+  assert.equal(formatTanggalDisplay('2026-12-25'), '25 Des 2026');
+  assert.equal(formatTanggalDisplay(''), '-');
+  assert.equal(formatTanggalDisplay(undefined), '-');
+  assert.equal(formatTanggalDisplay('01 Jan 2027'), '01 Jan 2027');
+});
+
+test('richHtmlToAlignedBlocks extracts per-paragraph and per-list-item alignment for PDF rendering', () => {
+  const html =
+    '<p data-align="justify">Paragraf utama rata kiri kanan.</p>' +
+    '<p data-align="center">Judul Tengah</p>' +
+    '<ol><li data-align="right">Langkah kanan</li><li>Langkah default</li></ol>' +
+    '<ul data-align="justify"><li>Poin warisi justify<br>Baris kedua</li></ul>';
+
+  const blocks = richHtmlToAlignedBlocks(html);
+  assert.deepEqual(blocks, [
+    { text: 'Paragraf utama rata kiri kanan.', align: 'justify' },
+    { text: 'Judul Tengah', align: 'center' },
+    { text: '1. Langkah kanan', align: 'right' },
+    { text: '2. Langkah default', align: 'left' },
+    { text: '• Poin warisi justify\nBaris kedua', align: 'justify' },
+  ]);
+});
+
+test('richHtmlToRenderBlocks builds AST-driven styled runs with hanging-indent lists and shared highlight RGB registry', () => {
+  assert.deepEqual(getHighlightRgb('yellow'), [254, 240, 138]);
+  assert.deepEqual(getHighlightRgb('lightblue'), [186, 230, 253]);
+  assert.equal(getHighlightTwClass('orange'), 'bg-[#FED7AA]');
+
+  const html =
+    '<p data-align="center"><strong>Judul</strong> <u>Penting</u></p>' +
+    '<ol data-align="justify">' +
+    '<li>Memastikan <mark data-highlight="green">scan <em>bodycheck</em></mark> berjalan.</li>' +
+    '<li>Baris satu<br>Baris lanjutan item dua</li>' +
+    '</ol>' +
+    '<ul><li>Poin bullet</li></ul>';
+
+  const blocks = richHtmlToRenderBlocks(html);
+  assert.equal(blocks.length, 5);
+
+  assert.deepEqual(blocks[0], {
+    kind: 'paragraph',
+    indentLevel: 0,
+    align: 'center',
+    runs: [
+      { text: 'Judul', style: { bold: true } },
+      { text: ' ', style: {} },
+      { text: 'Penting', style: { underline: true } },
+    ],
+  });
+
+  assert.deepEqual(blocks[1], {
+    kind: 'ordered-item',
+    marker: '1.',
+    indentLevel: 1,
+    align: 'justify',
+    runs: [
+      { text: 'Memastikan ', style: {} },
+      { text: 'scan ', style: { highlight: 'green' } },
+      { text: 'bodycheck', style: { highlight: 'green', italic: true } },
+      { text: ' berjalan.', style: {} },
+    ],
+  });
+
+  assert.equal(blocks[2].kind, 'ordered-item');
+  assert.equal(blocks[2].marker, '2.');
+  assert.equal(blocks[3].kind, 'ordered-item');
+  assert.equal(blocks[3].marker, '');
+  assert.equal(blocks[3].indentLevel, 1);
+
+  assert.equal(blocks[4].kind, 'unordered-item');
+  assert.equal(blocks[4].marker, '•');
+  assert.equal(blocks[4].indentLevel, 1);
+});
+
+

@@ -1,0 +1,8 @@
+{
+  "name": "Portal Panduan Digital & e-Book Operasional - House of Donatello",
+  "description": "Portal Panduan Digital & e-Book Operasional resmi PT Sinar Bintang Buana (House of Donatello) untuk Jobdesk, SOP Alur Kerja, dan FAQ Layanan Toko.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

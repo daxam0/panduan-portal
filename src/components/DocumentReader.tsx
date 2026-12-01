@@ -1,0 +1,812 @@
+import {
+  ArrowLeft,
+  BookMarked,
+  ChevronDown,
+  ChevronUp,
+  Copy,
+  Download,
+  Edit3,
+  EyeOff,
+  FileSpreadsheet,
+  FileText,
+  FolderPlus,
+  Globe,
+  ListTree,
+  Maximize2,
+  MessageSquare,
+  Minimize2,
+  Printer,
+  Send,
+} from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  IsiJobdesk,
+  IsiPanduanFAQ,
+  IsiRolePlay,
+  IsiSOP,
+  IsiSilabus,
+  MasterDokumen,
+  PortalDatabase,
+  ReviewerSession,
+  StatusReview,
+  StrukturBagian,
+} from '../types/portal';
+import {
+  buildSectionTree,
+  flattenSectionTree,
+  formatTanggalDisplay,
+  getCommentsForDoc,
+  isDocumentPublished,
+  normalizeGoogleDrivePdfUrl,
+} from '../utils/portalLogic';
+import { exportDocumentToExcel } from '../utils/exportExcel';
+import { exportDocumentToPdf, type PdfOrientation } from '../utils/exportPdf';
+import { DocumentReviewPanel, type ReviewCommentInput } from './ReviewPanel';
+import { RichTextContent } from './RichTextContent';
+import { SectionRenderer } from './SectionRenderer';
+
+interface DocumentReaderProps {
+  doc: MasterDokumen;
+  db: PortalDatabase;
+  isEditMode: boolean;
+  isReviewMode: boolean;
+  reviewerSession: ReviewerSession | null;
+  onAddReviewComment: (input: ReviewCommentInput) => Promise<void>;
+  onUpdateReviewStatus: (
+    reviewId: string,
+    status: StatusReview,
+    catatanAdmin: string
+  ) => void;
+  onDeleteReviewComment: (reviewId: string) => void;
+  focusSectionId?: string;
+  focusItemId?: string;
+  onBack: () => void;
+  onEditDocMeta: (doc: MasterDokumen) => void;
+  onDuplicateDoc: (doc: MasterDokumen) => void;
+  onTogglePublishDoc: (doc: MasterDokumen) => void;
+  onRecordChangeLog: (doc: MasterDokumen) => void;
+  onAddRootSection: (docId: string) => void;
+  onAddSubSection: (parent: StrukturBagian) => void;
+  onEditSection: (sec: StrukturBagian) => void;
+  onMoveSection: (sectionId: string, direction: 'up' | 'down') => void;
+  onDeleteSection: (sec: StrukturBagian) => void;
+  onAddContentItem: (sec: StrukturBagian) => void;
+  onEditJobdeskItem: (item: IsiJobdesk, sec: StrukturBagian) => void;
+  onDeleteJobdeskItem: (itemId: string) => void;
+  onToggleJobdeskUpdated: (itemId: string) => void;
+  onMoveJobdeskItem: (itemId: string, direction: 'up' | 'down') => void;
+  onEditSopStep: (step: IsiSOP, sec: StrukturBagian) => void;
+  onDeleteSopStep: (stepId: string) => void;
+  onToggleSopUpdated: (stepId: string) => void;
+  onMoveSopStep: (stepId: string, direction: 'up' | 'down') => void;
+  onEditFaqItem: (faq: IsiPanduanFAQ, sec: StrukturBagian) => void;
+  onDeleteFaqItem: (faqId: string) => void;
+  onToggleFaqUpdated: (faqId: string) => void;
+  onMoveFaqItem: (faqId: string, direction: 'up' | 'down') => void;
+  onEditSilabusItem: (item: IsiSilabus, sec: StrukturBagian) => void;
+  onDeleteSilabusItem: (silabusId: string) => void;
+  onToggleSilabusUpdated: (silabusId: string) => void;
+  onMoveSilabusItem: (silabusId: string, direction: 'up' | 'down') => void;
+  onEditRolePlayItem: (item: IsiRolePlay, sec: StrukturBagian) => void;
+  onDeleteRolePlayItem: (roleplayId: string) => void;
+  onToggleRolePlayUpdated: (roleplayId: string) => void;
+  onMoveRolePlayItem: (roleplayId: string, direction: 'up' | 'down') => void;
+}
+
+export function DocumentReader({
+  doc,
+  db,
+  isEditMode,
+  isReviewMode,
+  reviewerSession,
+  onAddReviewComment,
+  onUpdateReviewStatus,
+  onDeleteReviewComment,
+  focusSectionId,
+  focusItemId,
+  onBack,
+  onEditDocMeta,
+  onDuplicateDoc,
+  onTogglePublishDoc,
+  onRecordChangeLog,
+  onAddRootSection,
+  onAddSubSection,
+  onEditSection,
+  onMoveSection,
+  onDeleteSection,
+  onAddContentItem,
+  onEditJobdeskItem,
+  onDeleteJobdeskItem,
+  onToggleJobdeskUpdated,
+  onMoveJobdeskItem,
+  onEditSopStep,
+  onDeleteSopStep,
+  onToggleSopUpdated,
+  onMoveSopStep,
+  onEditFaqItem,
+  onDeleteFaqItem,
+  onToggleFaqUpdated,
+  onMoveFaqItem,
+  onEditSilabusItem,
+  onDeleteSilabusItem,
+  onToggleSilabusUpdated,
+  onMoveSilabusItem,
+  onEditRolePlayItem,
+  onDeleteRolePlayItem,
+  onToggleRolePlayUpdated,
+  onMoveRolePlayItem,
+}: DocumentReaderProps) {
+  const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [pdfExpanded, setPdfExpanded] = useState(true);
+  const [pdfTall, setPdfTall] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const [pdfMenuOpen, setPdfMenuOpen] = useState(false);
+  const pdfMenuRef = useRef<HTMLDivElement>(null);
+  const [isExportingExcel, setIsExportingExcel] = useState(false);
+  const docComments = getCommentsForDoc(db.Komentar_Review, doc.doc_id);
+  const openReviewCount = docComments.filter(
+    (c) => c.status_review === 'Terbuka'
+  ).length;
+  const [reviewPanelOpen, setReviewPanelOpen] = useState(
+    isReviewMode || openReviewCount > 0
+  );
+
+  useEffect(() => {
+    if (!pdfMenuOpen) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (pdfMenuRef.current && !pdfMenuRef.current.contains(e.target as Node)) {
+        setPdfMenuOpen(false);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPdfMenuOpen(false);
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [pdfMenuOpen]);
+
+  const handleDownloadPdf = (orientation: PdfOrientation) => {
+    setPdfMenuOpen(false);
+    if (isExportingPdf) return;
+    setIsExportingPdf(true);
+    try {
+      exportDocumentToPdf(doc, db, orientation);
+    } finally {
+      setIsExportingPdf(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    if (isExportingExcel) return;
+    setIsExportingExcel(true);
+    try {
+      await exportDocumentToExcel(doc, db);
+    } finally {
+      setIsExportingExcel(false);
+    }
+  };
+
+  const sectionTree = buildSectionTree(db.Struktur_Bagian, doc.doc_id);
+  const flatToc = flattenSectionTree(sectionTree);
+  const normalizedPdf = doc.pdf_url ? normalizeGoogleDrivePdfUrl(doc.pdf_url) : null;
+  const embeddedPdfUrl = normalizedPdf && normalizedPdf.ok ? normalizedPdf.previewUrl : '';
+
+  useEffect(() => {
+    const targetId = focusItemId
+      ? `item-${focusItemId}`
+      : focusSectionId
+        ? `section-${focusSectionId}`
+        : '';
+    if (!targetId) {
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    const timer = setTimeout(() => {
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 120);
+    return () => clearTimeout(timer);
+  }, [doc.doc_id, focusSectionId, focusItemId]);
+
+  const jumpToSection = (sectionId: string) => {
+    setMobileTocOpen(false);
+    const el = document.getElementById(`section-${sectionId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const jumpToTarget = (sectionId: string, itemId?: string) => {
+    const target = itemId
+      ? document.getElementById(`item-${itemId}`)
+      : document.getElementById(`section-${sectionId}`);
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
+  return (
+    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
+      {/* Top Action Bar — Strictly 1 line across Mobile, Tablet, and Desktop */}
+      <div className="flex items-center justify-between gap-1 sm:gap-2 mb-6 no-print flex-nowrap min-w-0">
+        <button
+          type="button"
+          onClick={onBack}
+          aria-label="Kembali ke Pustaka Dokumen"
+          title="Kembali ke Pustaka Dokumen"
+          className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-0 xl:py-0 rounded-lg xl:rounded-none border border-neutral-300 xl:border-0 bg-white xl:bg-transparent text-xs sm:text-sm font-medium text-neutral-600 hover:text-[#EA580C] hover:bg-neutral-50 xl:hover:bg-transparent whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+        >
+          <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+          <span className="hidden sm:inline 2xl:hidden">Kembali</span>
+          <span className="hidden 2xl:inline">Kembali ke Pustaka Dokumen</span>
+        </button>
+
+        <div className="flex items-center gap-0.5 min-[375px]:gap-1 sm:gap-1.5 shrink-0 flex-nowrap">
+          <button
+            type="button"
+            onClick={() => setMobileTocOpen((v) => !v)}
+            aria-label={`Daftar Isi (${flatToc.length})`}
+            title={`Daftar Isi (${flatToc.length})`}
+            className="lg:hidden inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <ListTree className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+            <span className="hidden md:inline tabular-nums">
+              Bab ({flatToc.length})
+            </span>
+          </button>
+
+          {(isReviewMode || isEditMode) && (
+            <button
+              type="button"
+              onClick={() => setReviewPanelOpen((v) => !v)}
+              aria-label={`Catatan Review (${docComments.length})`}
+              title={`Catatan Review (${docComments.length})`}
+              className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                reviewPanelOpen
+                  ? 'bg-[#EA580C] border-[#EA580C] text-white'
+                  : openReviewCount > 0
+                    ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5]'
+                    : 'bg-white border-neutral-300 text-neutral-900 hover:bg-neutral-50'
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline 2xl:hidden tabular-nums">
+                Review ({docComments.length})
+              </span>
+              <span className="hidden 2xl:inline tabular-nums">
+                Catatan Review ({docComments.length})
+              </span>
+            </button>
+          )}
+
+          <div ref={pdfMenuRef} className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setPdfMenuOpen((v) => !v)}
+              disabled={isExportingPdf}
+              aria-haspopup="menu"
+              aria-expanded={pdfMenuOpen}
+              aria-label="Download PDF (A4)"
+              title="Download PDF format rapi kertas A4 (Portrait / Landscape)"
+              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+            >
+              <Download className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
+              <span className="hidden sm:inline lg:hidden">PDF</span>
+              <span className="hidden lg:inline">
+                {isExportingPdf ? 'Membuat PDF...' : 'Download PDF'}
+              </span>
+              <ChevronDown className="w-3 h-3 text-neutral-500 shrink-0" aria-hidden="true" />
+            </button>
+
+            {pdfMenuOpen && (
+              <div
+                role="menu"
+                aria-label="Pilih orientasi PDF A4"
+                className="absolute right-0 mt-1.5 w-52 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40"
+              >
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                  Orientasi Kertas A4
+                </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleDownloadPdf('portrait')}
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-medium text-neutral-900">
+                      Portrait (A4 Tegak)
+                    </span>
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                    210×297
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => handleDownloadPdf('landscape')}
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                >
+                  <span className="flex items-center gap-2">
+                    <span
+                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span className="text-xs font-medium text-neutral-900">
+                      Landscape (A4 Mendatar)
+                    </span>
+                  </span>
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                    297×210
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {(isEditMode || isReviewMode) && (
+            <button
+              type="button"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              aria-label="Ekspor Excel (.xlsx)"
+              title="Ekspor Panduan ke Excel (.xlsx)"
+              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-xs font-medium text-emerald-900 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+            >
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+              <span className="hidden md:inline lg:hidden">Excel</span>
+              <span className="hidden lg:inline">
+                {isExportingExcel ? 'Mengekspor...' : 'Ekspor Excel'}
+              </span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => window.print()}
+            aria-label="Cetak Dokumen"
+            title="Cetak Dokumen"
+            className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+            <span className="hidden lg:inline">Cetak</span>
+          </button>
+
+          {isEditMode && (
+            <>
+              <button
+                type="button"
+                onClick={() => onEditDocMeta(doc)}
+                aria-label="Edit Info Dokumen"
+                title="Edit Info Dokumen"
+                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline 2xl:hidden">Edit Info</span>
+                <span className="hidden 2xl:inline">Edit Info Dokumen</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onDuplicateDoc(doc)}
+                aria-label="Duplikat Dokumen"
+                title="Duplikat Dokumen"
+                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden xl:inline">Duplikat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onTogglePublishDoc(doc)}
+                aria-label={
+                  isDocumentPublished(doc) ? 'Tarik ke Draft' : 'Publish Dokumen'
+                }
+                title={
+                  isDocumentPublished(doc)
+                    ? 'Tarik dokumen kembali ke Draft (sembunyikan dari Mode Lihat)'
+                    : 'Terbitkan dokumen ke Mode Lihat tanpa mencatat log baru'
+                }
+                className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  isDocumentPublished(doc)
+                    ? 'border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700'
+                    : 'border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                }`}
+              >
+                {isDocumentPublished(doc) ? (
+                  <>
+                    <EyeOff className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:inline 2xl:hidden">Draft</span>
+                    <span className="hidden 2xl:inline">Tarik ke Draft</span>
+                  </>
+                ) : (
+                  <>
+                    <Globe className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span className="hidden lg:inline">Publish</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => onRecordChangeLog(doc)}
+                aria-label="Publish & Catat Log"
+                title="Publish & Catat Log"
+                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-3 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline lg:hidden">Publish</span>
+                <span className="hidden lg:inline">Publish &amp; Catat Log</span>
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Mobile Collapsible TOC */}
+      {mobileTocOpen && (
+        <nav
+          aria-label="Daftar Isi Dokumen Seluler"
+          className="lg:hidden mb-6 bg-white border border-neutral-200 rounded-xl p-4 space-y-2 no-print"
+        >
+          <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
+              Daftar Isi Otomatis
+            </span>
+            {isEditMode && (
+              <button
+                type="button"
+                onClick={() => onAddRootSection(doc.doc_id)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] cursor-pointer"
+              >
+                <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Bab Baru</span>
+              </button>
+            )}
+          </div>
+          <ul className="space-y-1">
+            {flatToc.map(({ node, depth }) => (
+              <li key={node.section_id}>
+                <button
+                  type="button"
+                  onClick={() => jumpToSection(node.section_id)}
+                  style={{ paddingLeft: `${depth * 14 + 8}px` }}
+                  className="w-full text-left py-1.5 pr-2 text-xs text-neutral-700 hover:text-[#EA580C] hover:bg-neutral-50 rounded cursor-pointer"
+                >
+                  <span className="font-mono font-semibold text-[#EA580C] mr-1.5">
+                    {node.kode_label}.
+                  </span>
+                  <span>{node.judul_bagian}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      {/* Main 2-Column e-Book Layout */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        {/* Desktop Sticky TOC Sidebar */}
+        <aside className="hidden lg:block lg:col-span-3 sticky top-24 bg-white border border-neutral-200 rounded-xl p-5 space-y-4 no-print">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+            <div className="flex items-center gap-2">
+              <BookMarked className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
+                Daftar Isi
+              </h2>
+            </div>
+            {isEditMode && (
+              <button
+                type="button"
+                onClick={() => onAddRootSection(doc.doc_id)}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer"
+              >
+                <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Bab Baru</span>
+              </button>
+            )}
+          </div>
+
+          {flatToc.length === 0 ? (
+            <p className="text-xs text-neutral-500">
+              Dokumen belum memiliki bab.
+            </p>
+          ) : (
+            <nav aria-label="Daftar Isi Otomatis">
+              <ul className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
+                {flatToc.map(({ node, depth }) => (
+                  <li key={node.section_id}>
+                    <button
+                      type="button"
+                      onClick={() => jumpToSection(node.section_id)}
+                      style={{ paddingLeft: `${depth * 14 + 6}px` }}
+                      className={`w-full text-left py-1.5 pr-2 rounded-md text-xs transition-colors cursor-pointer hover:bg-[#FFF7ED] hover:text-[#C2410C] ${
+                        depth === 0
+                          ? 'font-semibold text-neutral-900'
+                          : 'font-normal text-neutral-600'
+                      }`}
+                    >
+                      <span className="font-mono text-[#EA580C] mr-1.5 tabular-nums">
+                        {node.kode_label}.
+                      </span>
+                      <span>{node.judul_bagian}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+        </aside>
+
+        {/* e-Book Document Canvas */}
+        <article className="lg:col-span-9 bg-white border border-neutral-200 rounded-xl p-6 sm:p-8 lg:p-10 space-y-8">
+          {/* Document Cover / Metadata Header */}
+          <header className="space-y-5 border-b border-neutral-200 pb-6">
+            {(isEditMode || isReviewMode) && !isDocumentPublished(doc) && (
+              <div className="px-3.5 py-2.5 rounded-lg border border-amber-200 bg-amber-50/75 text-xs text-amber-900 leading-relaxed no-print">
+                <strong className="font-semibold">Status: Draft (Belum Publish)</strong> —
+                Perubahan otomatis tersimpan ke database/Spreadsheet, namun dokumen ini hanya tampil di Mode Edit &amp; Mode Review hingga tombol{' '}
+                <strong className="font-semibold">Publish</strong> atau{' '}
+                <strong className="font-semibold">Publish &amp; Catat Log</strong> diklik.
+              </div>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+              <span>
+                {doc.kategori_menu === doc.tipe_template
+                  ? doc.kategori_menu
+                  : `${doc.kategori_menu} · ${doc.tipe_template}`}{' '}
+                · {doc.bagian || 'Toko'} · {doc.jabatan_terkait}
+                {(isEditMode || isReviewMode) && (
+                  <>
+                    {' · '}
+                    <span
+                      className={`font-semibold ${
+                        isDocumentPublished(doc) ? 'text-emerald-700' : 'text-amber-700'
+                      }`}
+                    >
+                      {isDocumentPublished(doc) ? 'Terbit (Mode Lihat)' : 'DRAFT'}
+                    </span>
+                  </>
+                )}
+              </span>
+              <span className="font-mono tabular-nums text-[#EA580C] font-semibold">
+                {doc.kode_dokumen} · {doc.versi_revisi}
+              </span>
+            </div>
+
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 leading-tight text-balance">
+              {doc.judul_dokumen}
+            </h1>
+
+            <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 text-xs">
+              <div>
+                <dt className="text-neutral-500">Divisi</dt>
+                <dd className="font-medium text-neutral-900 mt-0.5">{doc.divisi}</dd>
+              </div>
+              <div>
+                <dt className="text-neutral-500">Tanggal Berlaku</dt>
+                <dd className="font-mono tabular-nums font-medium text-neutral-900 mt-0.5">
+                  {formatTanggalDisplay(doc.tanggal_berlaku)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-neutral-500">Dibuat Oleh</dt>
+                <dd className="font-medium text-neutral-900 mt-0.5">{doc.dibuat_oleh}</dd>
+              </div>
+              <div>
+                <dt className="text-neutral-500">Disetujui Oleh</dt>
+                <dd className="font-medium text-neutral-900 mt-0.5">{doc.disetujui_oleh}</dd>
+              </div>
+            </dl>
+          </header>
+
+          {/* Opening Notes (5S / Disclaimer PIC / Cross References) */}
+          {doc.catatan_pembuka && (
+            <div className="p-4 sm:p-5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#EA580C]">
+                Prinsip Dasar & Catatan Pembuka
+              </h2>
+              <RichTextContent
+                content={doc.catatan_pembuka}
+                className="text-sm text-neutral-700"
+              />
+            </div>
+          )}
+
+          {/* Quick Workflow Summary (if SOP or present) */}
+          {doc.alur_singkat && (
+            <div className="p-4 sm:p-5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
+                Alur Kerja Ringkas
+              </h2>
+              <p className="text-sm font-medium text-neutral-900 leading-relaxed">
+                {doc.alur_singkat}
+              </p>
+            </div>
+          )}
+
+          {/* Embedded Google Drive PDF Viewer */}
+          {embeddedPdfUrl && (
+            <section
+              aria-label="Lampiran File PDF Google Drive"
+              className="border border-neutral-200 rounded-xl overflow-hidden bg-white no-print"
+            >
+              <div className="px-4 py-3 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <FileText className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
+                  <div className="min-w-0">
+                    <h2 className="text-xs font-semibold text-neutral-900">
+                      Lampiran Dokumen PDF (Google Drive)
+                    </h2>
+                    <p className="text-[11px] text-neutral-500">
+                      Pastikan akses tautan Google Drive diatur &ldquo;Anyone with the link — Viewer&rdquo;.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {pdfExpanded && (
+                    <button
+                      type="button"
+                      onClick={() => setPdfTall((v) => !v)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {pdfTall ? (
+                        <>
+                          <Minimize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Ukuran Standar</span>
+                        </>
+                      ) : (
+                        <>
+                          <Maximize2 className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Perbesar Tampilan</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPdfExpanded((v) => !v)}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {pdfExpanded ? (
+                      <>
+                        <ChevronUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Tutup Pratinjau</span>
+                      </>
+                    ) : (
+                      <>
+                        <ChevronDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Buka PDF</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {pdfExpanded && (
+                <iframe
+                  src={embeddedPdfUrl}
+                  title={`Lampiran PDF ${doc.judul_dokumen}`}
+                  className={`w-full border-0 bg-neutral-50 transition-all ${
+                    pdfTall ? 'h-[82vh]' : 'h-[560px]'
+                  }`}
+                  allow="autoplay"
+                />
+              )}
+            </section>
+          )}
+
+          {/* Review Mode & Admin Resolution Overall Panel */}
+          {(isReviewMode || isEditMode) && reviewPanelOpen && (
+            <DocumentReviewPanel
+              doc={doc}
+              db={db}
+              flatSections={flatToc}
+              comments={docComments}
+              isReviewMode={isReviewMode}
+              isEditMode={isEditMode}
+              reviewerSession={reviewerSession}
+              onAddComment={onAddReviewComment}
+              onUpdateStatus={onUpdateReviewStatus}
+              onDeleteComment={onDeleteReviewComment}
+              onJumpToTarget={jumpToTarget}
+            />
+          )}
+
+          {/* Mode Edit Helper Bar */}
+          {isEditMode && (
+            <div className="p-3.5 rounded-xl bg-neutral-50 border border-dashed border-neutral-300 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-neutral-600">
+                Susun bab, sub-bab bertingkat, dan butir isi langsung di bawah ini.
+              </span>
+              <button
+                type="button"
+                onClick={() => onAddRootSection(doc.doc_id)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer"
+              >
+                <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Tambah Bab Utama</span>
+              </button>
+            </div>
+          )}
+
+          {/* Dynamic Recursive Sections */}
+          {sectionTree.length === 0 ? (
+            (!embeddedPdfUrl || isEditMode) && (
+              <div className="py-12 text-center space-y-3 border border-dashed border-neutral-300 rounded-xl">
+                <p className="text-sm text-neutral-600">
+                  Dokumen ini belum memiliki struktur Bab / Sub-Bab.
+                </p>
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => onAddRootSection(doc.doc_id)}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <FolderPlus className="w-4 h-4" aria-hidden="true" />
+                    <span>Buat Bab Pertama</span>
+                  </button>
+                )}
+              </div>
+            )
+          ) : (
+            <div className="space-y-8">
+              {sectionTree.map((rootNode, idx) => (
+                <SectionRenderer
+                  key={rootNode.section_id}
+                  node={rootNode}
+                  depth={0}
+                  db={db}
+                  isEditMode={isEditMode}
+                  isReviewMode={isReviewMode}
+                  reviewerSession={reviewerSession}
+                  reviewComments={docComments}
+                  onAddReviewComment={onAddReviewComment}
+                  onUpdateReviewStatus={onUpdateReviewStatus}
+                  onDeleteReviewComment={onDeleteReviewComment}
+                  highlightItemId={focusItemId}
+                  siblingCount={sectionTree.length}
+                  siblingIndex={idx}
+                  onAddSubSection={onAddSubSection}
+                  onEditSection={onEditSection}
+                  onMoveSection={onMoveSection}
+                  onDeleteSection={onDeleteSection}
+                  onAddContentItem={onAddContentItem}
+                  onEditJobdeskItem={onEditJobdeskItem}
+                  onDeleteJobdeskItem={onDeleteJobdeskItem}
+                  onToggleJobdeskUpdated={onToggleJobdeskUpdated}
+                  onMoveJobdeskItem={onMoveJobdeskItem}
+                  onEditSopStep={onEditSopStep}
+                  onDeleteSopStep={onDeleteSopStep}
+                  onToggleSopUpdated={onToggleSopUpdated}
+                  onMoveSopStep={onMoveSopStep}
+                  onEditFaqItem={onEditFaqItem}
+                  onDeleteFaqItem={onDeleteFaqItem}
+                  onToggleFaqUpdated={onToggleFaqUpdated}
+                  onMoveFaqItem={onMoveFaqItem}
+                  onEditSilabusItem={onEditSilabusItem}
+                  onDeleteSilabusItem={onDeleteSilabusItem}
+                  onToggleSilabusUpdated={onToggleSilabusUpdated}
+                  onMoveSilabusItem={onMoveSilabusItem}
+                  onEditRolePlayItem={onEditRolePlayItem}
+                  onDeleteRolePlayItem={onDeleteRolePlayItem}
+                  onToggleRolePlayUpdated={onToggleRolePlayUpdated}
+                  onMoveRolePlayItem={onMoveRolePlayItem}
+                />
+              ))}
+            </div>
+          )}
+        </article>
+      </div>
+    </div>
+  );
+}

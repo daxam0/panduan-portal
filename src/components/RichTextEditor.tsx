@@ -1,0 +1,847 @@
+import {
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
+  Bold,
+  ChevronDown,
+  Eraser,
+  Highlighter,
+  Italic,
+  List,
+  ListOrdered,
+  RemoveFormatting,
+  Underline,
+} from 'lucide-react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from 'react';
+import {
+  HIGHLIGHT_COLORS,
+  getHighlightHex,
+  isRichTextEmpty,
+  isValidHighlightKey,
+  isValidTextAlign,
+  mapCssBgToHighlightKey,
+  parseRichTextAst,
+  plainTextToEditorHtml,
+  sanitizeRichHtml,
+  serializeAstToHtml,
+  type HighlightColorKey,
+  type RichAstNode,
+  type TextAlignValue,
+} from '../utils/richText';
+
+const HIGHLIGHT_CLASS_MAP: Record<HighlightColorKey, string> = {
+  yellow: 'bg-[#FEF08A]',
+  gray: 'bg-[#E5E7EB]',
+  green: 'bg-[#BBF7D0]',
+  orange: 'bg-[#FED7AA]',
+  red: 'bg-[#FECACA]',
+  pink: 'bg-[#FBCFE8]',
+  lightblue: 'bg-[#BAE6FD]',
+};
+
+interface RichTextEditorProps {
+  id: string;
+  value: string;
+  onChange: (nextHtml: string) => void;
+  placeholder?: string;
+  minRows?: number;
+  ariaLabel?: string;
+}
+
+interface ActiveFormatState {
+  bold: boolean;
+  italic: boolean;
+  underline: boolean;
+  orderedList: boolean;
+  unorderedList: boolean;
+  align: TextAlignValue;
+  highlight?: HighlightColorKey;
+}
+
+const EMPTY_FORMATS: ActiveFormatState = {
+  bold: false,
+  italic: false,
+  underline: false,
+  orderedList: false,
+  unorderedList: false,
+  align: 'left',
+  highlight: undefined,
+};
+
+function normalizeDomAlign(raw: string): TextAlignValue | undefined {
+  const clean = raw.trim().toLowerCase();
+  if (clean === 'start') return 'left';
+  if (clean === 'end') return 'right';
+  return isValidTextAlign(clean) ? clean : undefined;
+}
+
+function extractDomBlockAlign(el: HTMLElement): TextAlignValue | undefined {
+  const fromStyle = normalizeDomAlign(el.style?.textAlign || '');
+  if (fromStyle) return fromStyle;
+  const fromDataAttr = normalizeDomAlign(el.getAttribute('data-align') || '');
+  if (fromDataAttr) return fromDataAttr;
+  const fromLegacyAttr = normalizeDomAlign(el.getAttribute('align') || '');
+  return fromLegacyAttr;
+}
+
+function astToDomFragment(nodes: RichAstNode[], doc: Document): DocumentFragment {
+  const frag = doc.createDocumentFragment();
+  for (const node of nodes) {
+    if (node.type === 'text') {
+      frag.appendChild(doc.createTextNode(node.text));
+    } else if (node.type === 'br') {
+      frag.appendChild(doc.createElement('br'));
+    } else if (node.tag === 'mark') {
+      const el = doc.createElement('mark');
+      const hl: HighlightColorKey =
+        node.highlight && isValidHighlightKey(node.highlight)
+          ? node.highlight
+          : 'yellow';
+      el.setAttribute('data-highlight', hl);
+      el.className = `${HIGHLIGHT_CLASS_MAP[hl]} text-neutral-900 px-0.5 rounded-[2px]`;
+      el.appendChild(astToDomFragment(node.children, doc));
+      frag.appendChild(el);
+    } else {
+      const el = doc.createElement(node.tag);
+      if (node.align && node.align !== 'left') {
+        el.setAttribute('data-align', node.align);
+      }
+      el.appendChild(astToDomFragment(node.children, doc));
+      frag.appendChild(el);
+    }
+  }
+  return frag;
+}
+
+function domChildNodesToAst(parent: Node): RichAstNode[] {
+  const result: RichAstNode[] = [];
+  parent.childNodes.forEach((child) => {
+    if (child.nodeType === Node.TEXT_NODE) {
+      const text = child.textContent || '';
+      if (text) {
+        result.push({ type: 'text', text });
+      }
+      return;
+    }
+
+    if (child.nodeType !== Node.ELEMENT_NODE) return;
+    const el = child as HTMLElement;
+    const tag = el.tagName.toLowerCase();
+
+    if (tag === 'br') {
+      result.push({ type: 'br' });
+      return;
+    }
+
+    if (
+      tag === 'script' ||
+      tag === 'style' ||
+      tag === 'iframe' ||
+      tag === 'object' ||
+      tag === 'embed'
+    ) {
+      return;
+    }
+
+    const inner = domChildNodesToAst(el);
+
+    if (tag === 'b' || tag === 'strong') {
+      result.push({ type: 'element', tag: 'strong', children: inner });
+      return;
+    }
+    if (tag === 'i' || tag === 'em') {
+      result.push({ type: 'element', tag: 'em', children: inner });
+      return;
+    }
+    if (tag === 'u') {
+      result.push({ type: 'element', tag: 'u', children: inner });
+      return;
+    }
+    if (tag === 'mark') {
+      const attrVal = (el.getAttribute('data-highlight') || '').toLowerCase();
+      const hl = isValidHighlightKey(attrVal)
+        ? attrVal
+        : mapCssBgToHighlightKey(el.style?.backgroundColor || '') || 'yellow';
+      result.push({ type: 'element', tag: 'mark', highlight: hl, children: inner });
+      return;
+    }
+    if (tag === 'ol' || tag === 'ul' || tag === 'li') {
+      const align = extractDomBlockAlign(el);
+      result.push({
+        type: 'element',
+        tag,
+        ...(align && align !== 'left' ? { align } : {}),
+        children: inner,
+      });
+      return;
+    }
+    if (tag === 'p' || tag === 'div') {
+      const align = extractDomBlockAlign(el);
+      result.push({
+        type: 'element',
+        tag: 'p',
+        ...(align && align !== 'left' ? { align } : {}),
+        children: inner,
+      });
+      return;
+    }
+
+    // Handle inline styling created by browsers inside span elements
+    let wrapped = inner;
+    const style = el.style;
+    if (style) {
+      const bgHl = mapCssBgToHighlightKey(style.backgroundColor || '');
+      if (bgHl) {
+        wrapped = [{ type: 'element', tag: 'mark', highlight: bgHl, children: wrapped }];
+      }
+      const textDec = (style.textDecorationLine || style.textDecoration || '').toLowerCase();
+      if (textDec.includes('underline')) {
+        wrapped = [{ type: 'element', tag: 'u', children: wrapped }];
+      }
+      if (style.fontStyle === 'italic') {
+        wrapped = [{ type: 'element', tag: 'em', children: wrapped }];
+      }
+      const fw = style.fontWeight;
+      if (fw === 'bold' || fw === 'bolder' || Number(fw) >= 600) {
+        wrapped = [{ type: 'element', tag: 'strong', children: wrapped }];
+      }
+    }
+    result.push(...wrapped);
+  });
+  return result;
+}
+
+function serializeEditorElement(el: HTMLElement): string {
+  const rawAst = domChildNodesToAst(el);
+  const rawHtml = serializeAstToHtml(rawAst);
+  return sanitizeRichHtml(rawHtml);
+}
+
+export function RichTextEditor({
+  id,
+  value,
+  onChange,
+  placeholder = 'Ketik uraian di sini...',
+  minRows = 4,
+  ariaLabel,
+}: RichTextEditorProps) {
+  const editorRef = useRef<HTMLDivElement>(null);
+  const highlightMenuRef = useRef<HTMLDivElement>(null);
+  const lastEmittedRef = useRef<string>(value);
+  const [activeFormats, setActiveFormats] = useState<ActiveFormatState>(EMPTY_FORMATS);
+  const [isFocused, setIsFocused] = useState(false);
+  const [highlightMenuOpen, setHighlightMenuOpen] = useState(false);
+  const [selectedHighlightColor, setSelectedHighlightColor] =
+    useState<HighlightColorKey>('yellow');
+
+  const syncDomFromValue = useCallback((nextVal: string) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.replaceChildren();
+    if (!nextVal) return;
+    const html = plainTextToEditorHtml(nextVal);
+    const ast = parseRichTextAst(html);
+    el.appendChild(astToDomFragment(ast, document));
+  }, []);
+
+  useEffect(() => {
+    const normalizedProp = sanitizeRichHtml(value);
+    if (normalizedProp === lastEmittedRef.current && editorRef.current?.hasChildNodes()) {
+      return;
+    }
+    lastEmittedRef.current = normalizedProp;
+    syncDomFromValue(value);
+  }, [value, syncDomFromValue]);
+
+  // Initial mount populate
+  useEffect(() => {
+    syncDomFromValue(value);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!highlightMenuOpen) return;
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (
+        highlightMenuRef.current &&
+        !highlightMenuRef.current.contains(e.target as Node)
+      ) {
+        setHighlightMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [highlightMenuOpen]);
+
+  const detectActiveHighlight = useCallback(
+    (el: HTMLElement, anchorNode: Node | null): HighlightColorKey | undefined => {
+      let cur: Node | null = anchorNode;
+      while (cur && cur !== el) {
+        if (cur.nodeType === Node.ELEMENT_NODE) {
+          const domEl = cur as HTMLElement;
+          if (domEl.tagName.toLowerCase() === 'mark') {
+            const attr = (domEl.getAttribute('data-highlight') || '').toLowerCase();
+            if (isValidHighlightKey(attr)) return attr;
+            return mapCssBgToHighlightKey(domEl.style.backgroundColor || '') || 'yellow';
+          }
+          if (domEl.style?.backgroundColor) {
+            const mapped = mapCssBgToHighlightKey(domEl.style.backgroundColor);
+            if (mapped) return mapped;
+          }
+        }
+        cur = cur.parentNode;
+      }
+      return undefined;
+    },
+    []
+  );
+
+  const detectActiveAlign = useCallback(
+    (el: HTMLElement, anchorNode: Node | null): TextAlignValue => {
+      let cur: Node | null = anchorNode;
+      while (cur && cur !== el) {
+        if (cur.nodeType === Node.ELEMENT_NODE) {
+          const domEl = cur as HTMLElement;
+          const tag = domEl.tagName.toLowerCase();
+          if (tag === 'p' || tag === 'div' || tag === 'li' || tag === 'ol' || tag === 'ul') {
+            const aligned = extractDomBlockAlign(domEl);
+            if (aligned) return aligned;
+          }
+        }
+        cur = cur.parentNode;
+      }
+      try {
+        if (document.queryCommandState('justifyCenter')) return 'center';
+        if (document.queryCommandState('justifyRight')) return 'right';
+        if (document.queryCommandState('justifyFull')) return 'justify';
+      } catch {
+        // Ignore queryCommandState errors
+      }
+      return 'left';
+    },
+    []
+  );
+
+  const refreshActiveFormats = useCallback(() => {
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    if (!el || !sel || sel.rangeCount === 0 || !el.contains(sel.anchorNode)) {
+      setActiveFormats(EMPTY_FORMATS);
+      return;
+    }
+    try {
+      setActiveFormats({
+        bold: document.queryCommandState('bold'),
+        italic: document.queryCommandState('italic'),
+        underline: document.queryCommandState('underline'),
+        orderedList: document.queryCommandState('insertOrderedList'),
+        unorderedList: document.queryCommandState('insertUnorderedList'),
+        align: detectActiveAlign(el, sel.anchorNode),
+        highlight: detectActiveHighlight(el, sel.anchorNode),
+      });
+    } catch {
+      setActiveFormats(EMPTY_FORMATS);
+    }
+  }, [detectActiveAlign, detectActiveHighlight]);
+
+  useEffect(() => {
+    const handleSelectionChange = () => {
+      if (isFocused) {
+        refreshActiveFormats();
+      }
+    };
+    document.addEventListener('selectionchange', handleSelectionChange);
+    return () => document.removeEventListener('selectionchange', handleSelectionChange);
+  }, [isFocused, refreshActiveFormats]);
+
+  const emitCurrentContent = useCallback(() => {
+    const el = editorRef.current;
+    if (!el) return;
+    const nextHtml = serializeEditorElement(el);
+    lastEmittedRef.current = nextHtml;
+    onChange(nextHtml);
+  }, [onChange]);
+
+  const execFormatCommand = (
+    command:
+      | 'bold'
+      | 'italic'
+      | 'underline'
+      | 'insertOrderedList'
+      | 'insertUnorderedList'
+      | 'removeFormat'
+  ) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    try {
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+      document.execCommand(command, false);
+    } catch {
+      // Fallback ignored if unsupported
+    }
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const applyTextAlign = (align: TextAlignValue) => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+
+    const execCmdMap: Record<TextAlignValue, string> = {
+      left: 'justifyLeft',
+      center: 'justifyCenter',
+      right: 'justifyRight',
+      justify: 'justifyFull',
+    };
+
+    try {
+      document.execCommand('defaultParagraphSeparator', false, 'p');
+      document.execCommand(execCmdMap[align], false);
+    } catch {
+      // Fallback handled by DOM block alignment below
+    }
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      const blocks = Array.from(el.querySelectorAll('p, div, li, ol, ul')) as HTMLElement[];
+      const targetBlocks = blocks.filter((blk) => {
+        if (blk === el) return false;
+        if (range.collapsed) {
+          return blk === sel.anchorNode || blk.contains(sel.anchorNode);
+        }
+        try {
+          return range.intersectsNode(blk);
+        } catch {
+          return blk.contains(sel.anchorNode);
+        }
+      });
+
+      // Prefer leaf block (<p> / <li>) over parent container when both match
+      const leafBlocks = targetBlocks.filter(
+        (blk) => !targetBlocks.some((other) => other !== blk && blk.contains(other))
+      );
+
+      for (const blk of leafBlocks) {
+        if (align === 'left') {
+          blk.style.textAlign = '';
+          blk.removeAttribute('data-align');
+          blk.removeAttribute('align');
+        } else {
+          blk.style.textAlign = align;
+          blk.setAttribute('data-align', align);
+        }
+      }
+    }
+
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const applyHighlightColor = (colorKey: HighlightColorKey) => {
+    const el = editorRef.current;
+    if (!el) return;
+    setSelectedHighlightColor(colorKey);
+    setHighlightMenuOpen(false);
+    el.focus();
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      const selectedText = range.toString();
+      if (selectedText) {
+        try {
+          document.execCommand('styleWithCSS', false, 'true');
+          document.execCommand('hiliteColor', false, getHighlightHex(colorKey));
+        } catch {
+          const markEl = document.createElement('mark');
+          markEl.setAttribute('data-highlight', colorKey);
+          markEl.className = `${HIGHLIGHT_CLASS_MAP[colorKey]} text-neutral-900 px-0.5 rounded-[2px]`;
+          try {
+            range.surroundContents(markEl);
+          } catch {
+            const frag = range.extractContents();
+            markEl.appendChild(frag);
+            range.insertNode(markEl);
+          }
+        }
+      }
+    }
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const removeHighlight = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    setHighlightMenuOpen(false);
+    el.focus();
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      if (range.collapsed) {
+        // Unwrap enclosing <mark> if caret is placed inside a highlight
+        let cur: Node | null = sel.anchorNode;
+        while (cur && cur !== el) {
+          if (
+            cur.nodeType === Node.ELEMENT_NODE &&
+            (cur as HTMLElement).tagName.toLowerCase() === 'mark'
+          ) {
+            const markNode = cur as HTMLElement;
+            const parent = markNode.parentNode;
+            if (parent) {
+              while (markNode.firstChild) {
+                parent.insertBefore(markNode.firstChild, markNode);
+              }
+              parent.removeChild(markNode);
+            }
+            break;
+          }
+          cur = cur.parentNode;
+        }
+      } else {
+        try {
+          document.execCommand('styleWithCSS', false, 'true');
+          document.execCommand('hiliteColor', false, 'transparent');
+        } catch {
+          // Ignore if unsupported
+        }
+        // Also strip any intersecting <mark> wrappers inside the selected range
+        const marks = Array.from(el.querySelectorAll('mark'));
+        for (const m of marks) {
+          if (range.intersectsNode(m)) {
+            m.removeAttribute('data-highlight');
+            m.style.backgroundColor = 'transparent';
+          }
+        }
+      }
+    }
+
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.metaKey || e.ctrlKey) {
+      const key = e.key.toLowerCase();
+      if (key === 'b') {
+        e.preventDefault();
+        execFormatCommand('bold');
+      } else if (key === 'i') {
+        e.preventDefault();
+        execFormatCommand('italic');
+      } else if (key === 'u') {
+        e.preventDefault();
+        execFormatCommand('underline');
+      }
+    }
+  };
+
+  const handlePaste = (e: ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const el = editorRef.current;
+    if (!el) return;
+
+    const htmlData = e.clipboardData.getData('text/html');
+    const textData = e.clipboardData.getData('text/plain');
+
+    const cleanedHtml = htmlData
+      ? sanitizeRichHtml(htmlData)
+      : plainTextToEditorHtml(textData);
+
+    const ast = parseRichTextAst(cleanedHtml);
+    const fragment = astToDomFragment(ast, document);
+
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      range.deleteContents();
+      const lastNode = fragment.lastChild;
+      range.insertNode(fragment);
+      if (lastNode) {
+        range.setStartAfter(lastNode);
+        range.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } else {
+      el.appendChild(fragment);
+    }
+
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const isEmpty = isRichTextEmpty(value);
+  const minHeightClass =
+    minRows <= 2
+      ? 'min-h-20'
+      : minRows === 3
+        ? 'min-h-24'
+        : 'min-h-32';
+
+  const toolbarButtons = [
+    {
+      key: 'bold',
+      label: 'Tebal (Ctrl+B)',
+      icon: Bold,
+      active: activeFormats.bold,
+      onClick: () => execFormatCommand('bold'),
+    },
+    {
+      key: 'italic',
+      label: 'Miring (Ctrl+I)',
+      icon: Italic,
+      active: activeFormats.italic,
+      onClick: () => execFormatCommand('italic'),
+    },
+    {
+      key: 'underline',
+      label: 'Garis Bawah (Ctrl+U)',
+      icon: Underline,
+      active: activeFormats.underline,
+      onClick: () => execFormatCommand('underline'),
+    },
+    {
+      key: 'divider-1',
+      divider: true,
+    },
+    {
+      key: 'orderedList',
+      label: 'Daftar Bernomor (1, 2, 3)',
+      icon: ListOrdered,
+      active: activeFormats.orderedList,
+      onClick: () => execFormatCommand('insertOrderedList'),
+    },
+    {
+      key: 'unorderedList',
+      label: 'Daftar Poin (•)',
+      icon: List,
+      active: activeFormats.unorderedList,
+      onClick: () => execFormatCommand('insertUnorderedList'),
+    },
+    {
+      key: 'divider-align',
+      divider: true,
+    },
+    {
+      key: 'alignLeft',
+      label: 'Rata Kiri (Align Left)',
+      icon: AlignLeft,
+      active: activeFormats.align === 'left',
+      onClick: () => applyTextAlign('left'),
+    },
+    {
+      key: 'alignCenter',
+      label: 'Rata Tengah (Center)',
+      icon: AlignCenter,
+      active: activeFormats.align === 'center',
+      onClick: () => applyTextAlign('center'),
+    },
+    {
+      key: 'alignRight',
+      label: 'Rata Kanan (Align Right)',
+      icon: AlignRight,
+      active: activeFormats.align === 'right',
+      onClick: () => applyTextAlign('right'),
+    },
+    {
+      key: 'alignJustify',
+      label: 'Rata Kiri-Kanan (Justify)',
+      icon: AlignJustify,
+      active: activeFormats.align === 'justify',
+      onClick: () => applyTextAlign('justify'),
+    },
+    {
+      key: 'divider-2',
+      divider: true,
+    },
+    {
+      key: 'removeFormat',
+      label: 'Hapus Format',
+      icon: RemoveFormatting,
+      active: false,
+      onClick: () => execFormatCommand('removeFormat'),
+    },
+  ] as const;
+
+  const activeColorPreview =
+    HIGHLIGHT_CLASS_MAP[activeFormats.highlight || selectedHighlightColor];
+
+  return (
+    <div
+      className={`relative rounded-lg border bg-white transition-colors ${
+        isFocused
+          ? 'border-[#EA580C] ring-2 ring-[#EA580C]/20'
+          : 'border-neutral-300'
+      }`}
+    >
+      {/* WYSIWYG Formatting Toolbar */}
+      <div
+        role="toolbar"
+        aria-label="Alat format teks"
+        className="flex flex-wrap items-center gap-1 px-2 py-1.5 bg-neutral-50 border-b border-neutral-200 rounded-t-lg"
+      >
+        {toolbarButtons.map((item) => {
+          if ('divider' in item) {
+            return (
+              <span
+                key={item.key}
+                aria-hidden="true"
+                className="w-px h-4 bg-neutral-200 mx-0.5"
+              />
+            );
+          }
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              title={item.label}
+              aria-label={item.label}
+              aria-pressed={item.active}
+              onMouseDown={(e) => {
+                e.preventDefault();
+                item.onClick();
+              }}
+              className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
+                item.active
+                  ? 'bg-[#FFF7ED] text-[#EA580C] border-[#FED7AA]'
+                  : 'bg-transparent text-neutral-600 border-transparent hover:bg-white hover:text-neutral-900 hover:border-neutral-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
+          );
+        })}
+
+        <span aria-hidden="true" className="w-px h-4 bg-neutral-200 mx-0.5" />
+
+        {/* Highlight Color Picker */}
+        <div ref={highlightMenuRef} className="relative">
+          <button
+            type="button"
+            title="Highlight Warna Teks"
+            aria-label="Highlight Warna Teks"
+            aria-expanded={highlightMenuOpen}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              setHighlightMenuOpen((v) => !v);
+            }}
+            className={`inline-flex items-center gap-1 px-1.5 py-1 rounded-md border transition-colors cursor-pointer ${
+              activeFormats.highlight || highlightMenuOpen
+                ? 'bg-[#FFF7ED] text-[#EA580C] border-[#FED7AA]'
+                : 'bg-transparent text-neutral-600 border-transparent hover:bg-white hover:text-neutral-900 hover:border-neutral-200'
+            }`}
+          >
+            <span className="flex flex-col items-center">
+              <Highlighter className="w-3.5 h-3.5" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className={`w-3.5 h-1 rounded-full mt-0.5 border border-neutral-300 ${activeColorPreview}`}
+              />
+            </span>
+            <ChevronDown className="w-3 h-3 text-neutral-500" aria-hidden="true" />
+          </button>
+
+          {highlightMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Pilih warna highlight"
+              className="absolute left-0 top-full mt-1.5 z-30 w-56 p-2.5 rounded-xl bg-white border border-neutral-200 shadow-lg space-y-2"
+            >
+              <div className="text-[11px] font-semibold text-neutral-600 px-0.5">
+                Pilih Warna Highlight
+              </div>
+              <div className="grid grid-cols-7 gap-1.5">
+                {HIGHLIGHT_COLORS.map((color) => {
+                  const isCurrent =
+                    (activeFormats.highlight || selectedHighlightColor) === color.key;
+                  return (
+                    <button
+                      key={color.key}
+                      type="button"
+                      role="menuitem"
+                      title={color.label}
+                      aria-label={`Highlight ${color.label}`}
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        applyHighlightColor(color.key);
+                      }}
+                      className={`w-6 h-6 rounded-md border transition-transform hover:scale-110 cursor-pointer ${
+                        HIGHLIGHT_CLASS_MAP[color.key]
+                      } ${
+                        isCurrent
+                          ? 'border-[#EA580C] ring-2 ring-[#EA580C]/30'
+                          : 'border-neutral-300'
+                      }`}
+                    />
+                  );
+                })}
+              </div>
+              <button
+                type="button"
+                role="menuitem"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  removeHighlight();
+                }}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-[11px] font-medium text-neutral-700 cursor-pointer transition-colors"
+              >
+                <Eraser className="w-3 h-3 text-neutral-500" aria-hidden="true" />
+                <span>Hapus Highlight</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Editable Canvas */}
+      <div className="relative rounded-b-lg">
+        {isEmpty && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-3 top-2.5 text-xs text-neutral-400 whitespace-pre-line leading-relaxed select-none"
+          >
+            {placeholder}
+          </div>
+        )}
+        <div
+          id={id}
+          ref={editorRef}
+          role="textbox"
+          aria-multiline="true"
+          aria-label={ariaLabel || placeholder}
+          contentEditable
+          suppressContentEditableWarning
+          onInput={emitCurrentContent}
+          onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
+          onFocus={() => {
+            setIsFocused(true);
+            refreshActiveFormats();
+          }}
+          onBlur={() => {
+            setIsFocused(false);
+            emitCurrentContent();
+            setActiveFormats(EMPTY_FORMATS);
+          }}
+          onKeyUp={refreshActiveFormats}
+          onMouseUp={refreshActiveFormats}
+          className={`w-full ${minHeightClass} px-3 py-2.5 text-xs text-neutral-900 leading-relaxed focus:outline-none max-h-64 overflow-y-auto [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic [&_u]:underline [&_u]:underline-offset-2 [&_[data-align=left]]:text-left [&_[data-align=center]]:text-center [&_[data-align=right]]:text-right [&_[data-align=justify]]:text-justify`}
+        />
+      </div>
+    </div>
+  );
+}
