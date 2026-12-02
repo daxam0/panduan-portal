@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import {
+  DEFAULT_TEXT_ALIGN,
   getHighlightTwClass,
   parseRichTextAst,
   type RichAstNode,
@@ -115,7 +116,7 @@ export function RichTextContent({
     ast[0].tag === 'p'
   ) {
     const inlineAlignClass =
-      ast[0].align && ast[0].align !== 'left'
+      ast[0].align && ast[0].align !== DEFAULT_TEXT_ALIGN
         ? `block ${ALIGN_CLASS[ast[0].align]}`
         : '';
     return (
@@ -126,7 +127,7 @@ export function RichTextContent({
   }
 
   return (
-    <div className={`space-y-1.5 ${className}`.trim()}>
+    <div className={`space-y-1.5 ${ALIGN_CLASS[DEFAULT_TEXT_ALIGN]} ${className}`.trim()}>
       {renderAstNodes(ast, 'rtc')}
     </div>
   );

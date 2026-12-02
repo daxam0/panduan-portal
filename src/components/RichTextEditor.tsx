@@ -22,6 +22,7 @@ import {
   type KeyboardEvent,
 } from 'react';
 import {
+  DEFAULT_TEXT_ALIGN,
   HIGHLIGHT_COLORS,
   getHighlightHex,
   isRichTextEmpty,
@@ -72,7 +73,7 @@ const EMPTY_FORMATS: ActiveFormatState = {
   underline: false,
   orderedList: false,
   unorderedList: false,
-  align: 'left',
+  align: DEFAULT_TEXT_ALIGN,
   highlight: undefined,
 };
 
@@ -111,7 +112,7 @@ function astToDomFragment(nodes: RichAstNode[], doc: Document): DocumentFragment
       frag.appendChild(el);
     } else {
       const el = doc.createElement(node.tag);
-      if (node.align && node.align !== 'left') {
+      if (node.align) {
         el.setAttribute('data-align', node.align);
       }
       el.appendChild(astToDomFragment(node.children, doc));
@@ -178,7 +179,7 @@ function domChildNodesToAst(parent: Node): RichAstNode[] {
       result.push({
         type: 'element',
         tag,
-        ...(align && align !== 'left' ? { align } : {}),
+        ...(align ? { align } : {}),
         children: inner,
       });
       return;
@@ -188,7 +189,7 @@ function domChildNodesToAst(parent: Node): RichAstNode[] {
       result.push({
         type: 'element',
         tag: 'p',
-        ...(align && align !== 'left' ? { align } : {}),
+        ...(align ? { align } : {}),
         children: inner,
       });
       return;
@@ -325,7 +326,7 @@ export function RichTextEditor({
       } catch {
         // Ignore queryCommandState errors
       }
-      return 'left';
+      return DEFAULT_TEXT_ALIGN;
     },
     []
   );
@@ -433,7 +434,16 @@ export function RichTextEditor({
       );
 
       for (const blk of leafBlocks) {
-        if (align === 'left') {
+        const parentList =
+          blk.tagName.toLowerCase() === 'li' ? blk.closest('ol, ul') : null;
+        const parentListAlign =
+          parentList && el.contains(parentList)
+            ? extractDomBlockAlign(parentList as HTMLElement)
+            : undefined;
+        if (
+          align === DEFAULT_TEXT_ALIGN &&
+          (!parentListAlign || parentListAlign === DEFAULT_TEXT_ALIGN)
+        ) {
           blk.style.textAlign = '';
           blk.removeAttribute('data-align');
           blk.removeAttribute('align');
@@ -636,6 +646,13 @@ export function RichTextEditor({
       divider: true,
     },
     {
+      key: 'alignJustify',
+      label: 'Rata Kiri-Kanan / Justify (Default)',
+      icon: AlignJustify,
+      active: activeFormats.align === 'justify',
+      onClick: () => applyTextAlign('justify'),
+    },
+    {
       key: 'alignLeft',
       label: 'Rata Kiri (Align Left)',
       icon: AlignLeft,
@@ -655,13 +672,6 @@ export function RichTextEditor({
       icon: AlignRight,
       active: activeFormats.align === 'right',
       onClick: () => applyTextAlign('right'),
-    },
-    {
-      key: 'alignJustify',
-      label: 'Rata Kiri-Kanan (Justify)',
-      icon: AlignJustify,
-      active: activeFormats.align === 'justify',
-      onClick: () => applyTextAlign('justify'),
     },
     {
       key: 'divider-2',
@@ -839,7 +849,7 @@ export function RichTextEditor({
           }}
           onKeyUp={refreshActiveFormats}
           onMouseUp={refreshActiveFormats}
-          className={`w-full ${minHeightClass} px-3 py-2.5 text-xs text-neutral-900 leading-relaxed focus:outline-none max-h-64 overflow-y-auto [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic [&_u]:underline [&_u]:underline-offset-2 [&_[data-align=left]]:text-left [&_[data-align=center]]:text-center [&_[data-align=right]]:text-right [&_[data-align=justify]]:text-justify`}
+          className={`w-full ${minHeightClass} px-3 py-2.5 text-xs text-neutral-900 text-justify leading-relaxed focus:outline-none max-h-64 overflow-y-auto [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:space-y-1 [&_p]:mb-1.5 [&_p:last-child]:mb-0 [&_strong]:font-semibold [&_b]:font-semibold [&_em]:italic [&_i]:italic [&_u]:underline [&_u]:underline-offset-2 [&_[data-align=left]]:text-left [&_[data-align=center]]:text-center [&_[data-align=right]]:text-right [&_[data-align=justify]]:text-justify`}
         />
       </div>
     </div>

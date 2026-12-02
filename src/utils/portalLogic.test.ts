@@ -918,32 +918,32 @@ test('rich text highlight supports 7 whitelisted colors, sanitizes unknown keys,
   );
 });
 
-test('rich text sanitizer preserves whitelisted text alignment (center, right, justify) and resets left to default', () => {
+test('rich text sanitizer defaults to justify and preserves explicit left, center, and right alignments', () => {
   const input =
     '<p style="text-align: center;">Judul Tengah</p>' +
     '<div align="right">Kanan</div>' +
     '<p data-align="justify">Paragraf rata kiri kanan.</p>' +
-    '<p data-align="left">Kembali rata kiri</p>' +
+    '<p data-align="left">Rata kiri eksplisit</p>' +
     '<p data-align="evil-xss" style="text-align: expression(alert(1))">Aman</p>' +
-    '<ol><li style="text-align: justify;">Butir list justify</li></ol>';
+    '<ol data-align="left"><li style="text-align: justify;">Butir override justify</li><li>Butir ikut kiri</li></ol>';
 
   const clean = sanitizeRichHtml(input);
   assert.equal(
     clean,
     '<p data-align="center">Judul Tengah</p>' +
       '<p data-align="right">Kanan</p>' +
-      '<p data-align="justify">Paragraf rata kiri kanan.</p>' +
-      '<p>Kembali rata kiri</p>' +
+      '<p>Paragraf rata kiri kanan.</p>' +
+      '<p data-align="left">Rata kiri eksplisit</p>' +
       '<p>Aman</p>' +
-      '<ol><li data-align="justify">Butir list justify</li></ol>'
+      '<ol data-align="left"><li data-align="justify">Butir override justify</li><li>Butir ikut kiri</li></ol>'
   );
 
   const faqParsed = parseFaqRichAnswerSegments(
-    '<p data-align="justify">Langkah <strong>utama</strong> jelas.</p><p>[SKRIP]: "Selamat pagi Kak."</p>'
+    '<p data-align="left">Langkah <strong>utama</strong> jelas.</p><p>[SKRIP]: "Selamat pagi Kak."</p>'
   );
   assert.equal(
     faqParsed.stepsHtml,
-    '<p data-align="justify">Langkah <strong>utama</strong> jelas.</p>'
+    '<p data-align="left">Langkah <strong>utama</strong> jelas.</p>'
   );
   assert.deepEqual(faqParsed.scripts, ['Selamat pagi Kak.']);
 });
@@ -959,31 +959,31 @@ test('formatTanggalDisplay formats ISO dates into DD Mmm YYYY cleanly and preser
   assert.equal(formatTanggalDisplay('01 Jan 2027'), '01 Jan 2027');
 });
 
-test('richHtmlToAlignedBlocks extracts per-paragraph and per-list-item alignment for PDF rendering', () => {
+test('richHtmlToAlignedBlocks defaults to justify and extracts per-paragraph and per-list-item alignment', () => {
   const html =
-    '<p data-align="justify">Paragraf utama rata kiri kanan.</p>' +
+    '<p>Paragraf default rata kiri kanan.</p>' +
     '<p data-align="center">Judul Tengah</p>' +
     '<ol><li data-align="right">Langkah kanan</li><li>Langkah default</li></ol>' +
-    '<ul data-align="justify"><li>Poin warisi justify<br>Baris kedua</li></ul>';
+    '<ul data-align="left"><li>Poin kiri<br>Baris kedua</li></ul>';
 
   const blocks = richHtmlToAlignedBlocks(html);
   assert.deepEqual(blocks, [
-    { text: 'Paragraf utama rata kiri kanan.', align: 'justify' },
+    { text: 'Paragraf default rata kiri kanan.', align: 'justify' },
     { text: 'Judul Tengah', align: 'center' },
     { text: '1. Langkah kanan', align: 'right' },
-    { text: '2. Langkah default', align: 'left' },
-    { text: '• Poin warisi justify\nBaris kedua', align: 'justify' },
+    { text: '2. Langkah default', align: 'justify' },
+    { text: '• Poin kiri\nBaris kedua', align: 'left' },
   ]);
 });
 
-test('richHtmlToRenderBlocks builds AST-driven styled runs with hanging-indent lists and shared highlight RGB registry', () => {
+test('richHtmlToRenderBlocks builds AST-driven styled runs with default justify, hanging-indent lists, and shared highlight RGB registry', () => {
   assert.deepEqual(getHighlightRgb('yellow'), [254, 240, 138]);
   assert.deepEqual(getHighlightRgb('lightblue'), [186, 230, 253]);
   assert.equal(getHighlightTwClass('orange'), 'bg-[#FED7AA]');
 
   const html =
     '<p data-align="center"><strong>Judul</strong> <u>Penting</u></p>' +
-    '<ol data-align="justify">' +
+    '<ol>' +
     '<li>Memastikan <mark data-highlight="green">scan <em>bodycheck</em></mark> berjalan.</li>' +
     '<li>Baris satu<br>Baris lanjutan item dua</li>' +
     '</ol>' +
@@ -1024,6 +1024,7 @@ test('richHtmlToRenderBlocks builds AST-driven styled runs with hanging-indent l
 
   assert.equal(blocks[4].kind, 'unordered-item');
   assert.equal(blocks[4].marker, '•');
+  assert.equal(blocks[4].align, 'justify');
   assert.equal(blocks[4].indentLevel, 1);
 });
 

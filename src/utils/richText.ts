@@ -159,6 +159,8 @@ export function mapCssBgToHighlightKey(
 
 export type TextAlignValue = 'left' | 'center' | 'right' | 'justify';
 
+export const DEFAULT_TEXT_ALIGN: TextAlignValue = 'justify';
+
 const VALID_TEXT_ALIGNS = new Set<string>(['left', 'center', 'right', 'justify']);
 
 export function isValidTextAlign(val: string): val is TextAlignValue {
@@ -469,8 +471,7 @@ export function parseRichTextAst(input: string): RichAstNode[] {
       });
       return;
     }
-    const cleanAlign =
-      popped.align && popped.align !== 'left' ? popped.align : undefined;
+    const cleanAlign = popped.align;
     const elementNode: RichAstNode = {
       type: 'element',
       tag: popped.mappedTag,
@@ -633,11 +634,29 @@ function normalizeAstNodes(nodes: RichAstNode[]): RichAstNode[] {
       flushInline();
 
       if (listItems.length > 0) {
+        const listAlign =
+          node.align && node.align !== DEFAULT_TEXT_ALIGN ? node.align : undefined;
+        const normalizedItems = listItems.map((li) => {
+          if (li.type !== 'element' || li.tag !== 'li') return li;
+          let cleanLiAlign: TextAlignValue | undefined;
+          if (listAlign) {
+            cleanLiAlign = li.align && li.align !== listAlign ? li.align : undefined;
+          } else {
+            cleanLiAlign =
+              li.align && li.align !== DEFAULT_TEXT_ALIGN ? li.align : undefined;
+          }
+          return {
+            type: 'element' as const,
+            tag: 'li' as const,
+            ...(cleanLiAlign ? { align: cleanLiAlign } : {}),
+            children: li.children,
+          };
+        });
         result.push({
           type: 'element',
           tag: node.tag,
-          ...(node.align && node.align !== 'left' ? { align: node.align } : {}),
-          children: listItems,
+          ...(listAlign ? { align: listAlign } : {}),
+          children: normalizedItems,
         });
       }
       continue;
@@ -649,7 +668,8 @@ function normalizeAstNodes(nodes: RichAstNode[]): RichAstNode[] {
         (c) => c.type === 'element' && (c.tag === 'ol' || c.tag === 'ul' || c.tag === 'p')
       );
       if (hasListChild) {
-        const pAlign = node.align && node.align !== 'left' ? node.align : undefined;
+        const pAlign =
+          node.align && node.align !== DEFAULT_TEXT_ALIGN ? node.align : undefined;
         let inlineBuf: RichAstNode[] = [];
         for (const c of cleanChildren) {
           if (c.type === 'element' && (c.tag === 'ol' || c.tag === 'ul' || c.tag === 'p')) {
@@ -701,11 +721,11 @@ function normalizeAstNodes(nodes: RichAstNode[]): RichAstNode[] {
       });
     } else {
       const cleanAlign =
-        (node.tag === 'p' || node.tag === 'li') &&
-        node.align &&
-        node.align !== 'left'
+        node.tag === 'li'
           ? node.align
-          : undefined;
+          : node.tag === 'p' && node.align && node.align !== DEFAULT_TEXT_ALIGN
+            ? node.align
+            : undefined;
       result.push({
         type: 'element',
         tag: node.tag,
@@ -736,7 +756,9 @@ export function serializeAstToHtml(nodes: RichAstNode[]): string {
         return `<mark data-highlight="${hl}">${serializeAstToHtml(node.children)}</mark>`;
       }
       const alignAttr =
-        node.align && node.align !== 'left' && isValidTextAlign(node.align)
+        node.align &&
+        isValidTextAlign(node.align) &&
+        (node.tag === 'li' || node.align !== DEFAULT_TEXT_ALIGN)
           ? ` data-align="${node.align}"`
           : '';
       return `<${node.tag}${alignAttr}>${serializeAstToHtml(node.children)}</${node.tag}>`;
@@ -988,7 +1010,7 @@ export function richHtmlToAlignedBlocks(input: string): AlignedTextBlock[] {
       .split(/\r?\n/)
       .map((line) => line.trim())
       .filter(Boolean)
-      .map((text) => ({ text, align: 'left' as TextAlignValue }));
+      .map((text) => ({ text, align: DEFAULT_TEXT_ALIGN }));
   }
 
   const ast = parseRichTextAst(input);
@@ -1001,7 +1023,7 @@ export function richHtmlToAlignedBlocks(input: string): AlignedTextBlock[] {
         .map((l) => l.trim())
         .filter(Boolean);
       for (const line of subLines) {
-        blocks.push({ text: line, align: 'left' });
+        blocks.push({ text: line, align: DEFAULT_TEXT_ALIGN });
       }
       continue;
     }
@@ -1012,7 +1034,7 @@ export function richHtmlToAlignedBlocks(input: string): AlignedTextBlock[] {
         if (li.type === 'element' && li.tag === 'li') {
           const text = astNodesToPlainText(li.children).trim();
           if (text) {
-            const align: TextAlignValue = li.align || node.align || 'left';
+            const align: TextAlignValue = li.align || node.align || DEFAULT_TEXT_ALIGN;
             blocks.push({ text: `${idx + 1}. ${text}`, align });
           }
         }
@@ -1022,13 +1044,13 @@ export function richHtmlToAlignedBlocks(input: string): AlignedTextBlock[] {
         if (li.type === 'element' && li.tag === 'li') {
           const text = astNodesToPlainText(li.children).trim();
           if (text) {
-            const align: TextAlignValue = li.align || node.align || 'left';
+            const align: TextAlignValue = li.align || node.align || DEFAULT_TEXT_ALIGN;
             blocks.push({ text: `• ${text}`, align });
           }
         }
       });
     } else if (node.tag === 'p') {
-      const align: TextAlignValue = node.align || 'left';
+      const align: TextAlignValue = node.align || DEFAULT_TEXT_ALIGN;
       const subLines = splitParagraphByBr(node.children);
       for (const sub of subLines) {
         const text = astNodesToPlainText(sub).trim();
@@ -1039,7 +1061,7 @@ export function richHtmlToAlignedBlocks(input: string): AlignedTextBlock[] {
     } else {
       const text = astNodesToPlainText(node.children).trim();
       if (text) {
-        blocks.push({ text, align: node.align || 'left' });
+        blocks.push({ text, align: node.align || DEFAULT_TEXT_ALIGN });
       }
     }
   }
@@ -1216,7 +1238,7 @@ function collectAstToRenderBlocks(
           out.push({
             kind: 'paragraph',
             indentLevel,
-            align: 'left',
+            align: DEFAULT_TEXT_ALIGN,
             runs: [{ text: trimmed, style: {} }],
           });
         }
@@ -1229,7 +1251,7 @@ function collectAstToRenderBlocks(
     if (node.tag === 'ol' || node.tag === 'ul') {
       const listKind: RichBlockKind =
         node.tag === 'ol' ? 'ordered-item' : 'unordered-item';
-      const listAlign: TextAlignValue = node.align || 'left';
+      const listAlign: TextAlignValue = node.align || DEFAULT_TEXT_ALIGN;
       let itemIndex = 0;
 
       for (const li of node.children) {
@@ -1278,7 +1300,7 @@ function collectAstToRenderBlocks(
       pushInlineLinesAsBlocks(
         node.children,
         'paragraph',
-        node.align || 'left',
+        node.align || DEFAULT_TEXT_ALIGN,
         indentLevel,
         undefined,
         out
@@ -1292,7 +1314,7 @@ function collectAstToRenderBlocks(
       out.push({
         kind: 'paragraph',
         indentLevel,
-        align: node.align || 'left',
+        align: node.align || DEFAULT_TEXT_ALIGN,
         runs,
       });
     }
@@ -1309,7 +1331,7 @@ export function richHtmlToRenderBlocks(input: string): RichRenderBlock[] {
       .map((text) => ({
         kind: 'paragraph' as RichBlockKind,
         indentLevel: 0,
-        align: 'left' as TextAlignValue,
+        align: DEFAULT_TEXT_ALIGN,
         runs: [{ text, style: {} }],
       }));
   }

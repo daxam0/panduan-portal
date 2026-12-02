@@ -12,6 +12,7 @@ import {
   parseFaqAnswerSegments,
 } from './portalLogic';
 import {
+  DEFAULT_TEXT_ALIGN,
   getHighlightRgb,
   richHtmlToRenderBlocks,
   type RichBlockKind,
@@ -94,7 +95,7 @@ function normalizePdfRenderBlocks(blocks: RichRenderBlock[]): RichRenderBlock[] 
         kind: block.kind,
         marker: block.marker ? pdfSafeText(block.marker) : block.marker,
         indentLevel: block.indentLevel,
-        align: block.align || 'left',
+        align: block.align || DEFAULT_TEXT_ALIGN,
         runs,
       });
     }
