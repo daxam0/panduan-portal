@@ -1,6 +1,13 @@
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
-import type { KomentarReview, MasterDokumen, PortalDatabase } from '../types/portal';
+import type {
+  FreeTableColumn,
+  FreeTableRow,
+  IsiTabelBebas,
+  KomentarReview,
+  MasterDokumen,
+  PortalDatabase,
+} from '../types/portal';
 
 const STORAGE_DB_KEY = 'donatello_portal_db_v2';
 const STORAGE_GAS_URL_KEY = 'donatello_portal_gas_url_v1';
@@ -9,6 +16,7 @@ export const EMPTY_DATABASE: PortalDatabase = {
   Master_Dokumen: [],
   Struktur_Bagian: [],
   Isi_Jobdesk: [],
+  Isi_Tabel_Bebas: [],
   Isi_SOP: [],
   Isi_Panduan_FAQ: [],
   Isi_Silabus: [],
@@ -23,6 +31,65 @@ function parsePublishedFlag(val: unknown): boolean {
   if (val === undefined || val === null || val === '') return true;
   if (typeof val === 'boolean') return val;
   return String(val).trim().toUpperCase() !== 'FALSE';
+}
+
+function parseJsonOrArray<T>(val: unknown, fallback: T): T {
+  if (Array.isArray(val)) return val as unknown as T;
+  if (typeof val === 'string' && val.trim()) {
+    try {
+      const parsed = JSON.parse(val);
+      if (Array.isArray(parsed)) return parsed as T;
+    } catch {
+      // ignore malformed JSON
+    }
+  }
+  return fallback;
+}
+
+function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
+  return rawList.map((rawItem, idx) => {
+    const rec = (rawItem || {}) as Record<string, unknown>;
+    const rawCols = parseJsonOrArray<FreeTableColumn[]>(
+      rec.kolom_headers ?? rec.kolom_headers_json,
+      []
+    );
+    const kolom_headers: FreeTableColumn[] = rawCols
+      .map((c, cIdx) => ({
+        col_id: String(c?.col_id || `col-${cIdx + 1}`),
+        judul: String(c?.judul || `Kolom ${cIdx + 1}`),
+      }))
+      .filter((c) => Boolean(c.col_id));
+
+    const rawRows = parseJsonOrArray<FreeTableRow[]>(
+      rec.baris_data ?? rec.baris_data_json,
+      []
+    );
+    const baris_data: FreeTableRow[] = rawRows.map((r, rIdx) => {
+      const cellsObj: Record<string, string> = {};
+      if (r && typeof r.cells === 'object' && r.cells !== null) {
+        Object.entries(r.cells).forEach(([k, v]) => {
+          cellsObj[k] = typeof v === 'string' ? v : String(v ?? '');
+        });
+      }
+      return {
+        row_id: String(r?.row_id || `row-${rIdx + 1}`),
+        cells: cellsObj,
+      };
+    });
+
+    return {
+      tabel_id: String(rec.tabel_id || `ft-${idx + 1}`),
+      doc_id: String(rec.doc_id || ''),
+      section_id: String(rec.section_id || ''),
+      urutan: Number(rec.urutan) || idx + 1,
+      judul_tabel: String(rec.judul_tabel || ''),
+      kolom_headers,
+      baris_data,
+      is_updated:
+        rec.is_updated === true ||
+        String(rec.is_updated || '').toUpperCase() === 'TRUE',
+    };
+  });
 }
 
 function normalizeMasterDokumenList(docs: MasterDokumen[]): MasterDokumen[] {
@@ -42,6 +109,9 @@ function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
       : [],
     Struktur_Bagian: Array.isArray(raw.Struktur_Bagian) ? raw.Struktur_Bagian : [],
     Isi_Jobdesk: Array.isArray(raw.Isi_Jobdesk) ? raw.Isi_Jobdesk : [],
+    Isi_Tabel_Bebas: Array.isArray(raw.Isi_Tabel_Bebas)
+      ? normalizeFreeTableList(raw.Isi_Tabel_Bebas)
+      : [],
     Isi_SOP: Array.isArray(raw.Isi_SOP) ? raw.Isi_SOP : [],
     Isi_Panduan_FAQ: Array.isArray(raw.Isi_Panduan_FAQ) ? raw.Isi_Panduan_FAQ : [],
     Isi_Silabus: Array.isArray(raw.Isi_Silabus) ? raw.Isi_Silabus : [],

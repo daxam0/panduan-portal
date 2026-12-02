@@ -4,16 +4,19 @@ import type {
   MasterDokumen,
   PortalDatabase,
   StrukturBagian,
+  TipeTampilan,
 } from '../types/portal';
 import {
   buildSectionTree,
   flattenSectionTree,
   formatTanggalDisplay,
   parseFaqAnswerSegments,
+  resolveJobdeskDisplayType,
 } from './portalLogic';
 import {
   DEFAULT_TEXT_ALIGN,
   getHighlightRgb,
+  isRichTextEmpty,
   richHtmlToRenderBlocks,
   type RichBlockKind,
   type RichRenderBlock,
@@ -486,21 +489,31 @@ function paintWrappedRichLine(
   for (const pos of clusterPositions) {
     let pieceX = pos.x;
     for (const piece of pos.cluster.pieces) {
-      const [tr, tg, tb] = piece.style.highlight ? [23, 23, 23] : baseColor;
+      const isLink = Boolean(piece.style.link);
+      const [tr, tg, tb]: [number, number, number] = piece.style.highlight
+        ? [23, 23, 23]
+        : isLink
+          ? [194, 65, 12]
+          : baseColor;
       pdf.setFont('helvetica', getPdfFontStyle(piece.style, line.baseFontStyle));
       pdf.setFontSize(fontSize);
       pdf.setTextColor(tr, tg, tb);
       pdf.text(piece.text, pieceX, lineY, { baseline: 'top' });
 
-      if (piece.style.underline) {
+      if (piece.style.underline || isLink) {
         pdf.setDrawColor(tr, tg, tb);
         pdf.setLineWidth(Math.max(0.15, fontSize * 0.02));
         pdf.line(pieceX, underlineY, pieceX + piece.widthMm, underlineY);
       }
       pieceX += piece.widthMm;
     }
-    if (pos.gapAfterWidth > 0 && pos.gapStyle?.underline) {
-      const [gr, gg, gb] = pos.gapStyle.highlight ? [23, 23, 23] : baseColor;
+    const isGapLink = Boolean(pos.gapStyle?.link);
+    if (pos.gapAfterWidth > 0 && (pos.gapStyle?.underline || isGapLink)) {
+      const [gr, gg, gb]: [number, number, number] = pos.gapStyle?.highlight
+        ? [23, 23, 23]
+        : isGapLink
+          ? [194, 65, 12]
+          : baseColor;
       pdf.setDrawColor(gr, gg, gb);
       pdf.setLineWidth(Math.max(0.15, fontSize * 0.02));
       pdf.line(pieceX, underlineY, pieceX + pos.gapAfterWidth, underlineY);
@@ -570,11 +583,18 @@ export function buildDocumentPdf(
   const sectionTree = buildSectionTree(db.Struktur_Bagian, doc.doc_id);
   const flatSections = flattenSectionTree(sectionTree);
 
+  const docSectionIds = new Set(flatSections.map((f) => f.node.section_id));
+  const hasWideFreeTable = (db.Isi_Tabel_Bebas || []).some(
+    (ft) =>
+      ft.doc_id === doc.doc_id &&
+      docSectionIds.has(ft.section_id) &&
+      (ft.kolom_headers?.length || 0) >= 5
+  );
   const hasWideSyllabus = flatSections.some(
     ({ node }) => node.tipe_tampilan === 'tabel_silabus'
   );
   const orientation: PdfOrientation =
-    orientationOverride ?? (hasWideSyllabus ? 'landscape' : 'portrait');
+    orientationOverride ?? (hasWideSyllabus || hasWideFreeTable ? 'landscape' : 'portrait');
 
   const pdf = new jsPDF({
     orientation,
@@ -854,9 +874,33 @@ export function buildDocumentPdf(
     });
     cursorY += 2.5;
 
+    if (sec.deskripsi_bab && !isRichTextEmpty(sec.deskripsi_bab)) {
+      const descBlocks = normalizePdfRenderBlocks(
+        richHtmlToRenderBlocks(sec.deskripsi_bab)
+      );
+      if (descBlocks.length > 0) {
+        drawRichBlocks(descBlocks, secX, secW, 9.2, 4.3, {
+          color: [64, 64, 64],
+        });
+        cursorY += 2.5;
+      }
+    }
+
     const jobdeskItems = db.Isi_Jobdesk.filter(
       (i) => i.section_id === sec.section_id
     ).sort((a, b) => a.urutan - b.urutan);
+    const listItems = jobdeskItems.filter(
+      (i) => resolveJobdeskDisplayType(i, sec) === 'list_poin'
+    );
+    const pairItems = jobdeskItems.filter(
+      (i) => resolveJobdeskDisplayType(i, sec) === 'tabel_pasangan'
+    );
+    const paragraphItems = jobdeskItems.filter(
+      (i) => resolveJobdeskDisplayType(i, sec) === 'paragraf_bebas'
+    );
+    const freeTables = (db.Isi_Tabel_Bebas || [])
+      .filter((t) => t.section_id === sec.section_id)
+      .sort((a, b) => a.urutan - b.urutan);
     const sopSteps = db.Isi_SOP.filter(
       (s) => s.section_id === sec.section_id
     ).sort((a, b) => a.urutan - b.urutan);
@@ -870,66 +914,81 @@ export function buildDocumentPdf(
       .filter((r) => r.section_id === sec.section_id)
       .sort((a, b) => a.urutan - b.urutan);
 
-    // 1. LIST POIN
-    if (sec.tipe_tampilan === 'list_poin' && jobdeskItems.length > 0) {
-      jobdeskItems.forEach((item, idx) => {
-        const blocks = normalizePdfRenderBlocks(
-          richHtmlToRenderBlocks(item.uraian_konten)
-        );
-        const numLabel = `${idx + 1}.`;
-        const innerTextW = secW - 14;
-        const textH = measureRichBlocksHeight(blocks, innerTextW, 9.5, 4.4);
-        const boxH = Math.max(9.5, textH + 5);
+    const ALL_CONTENT_TYPES: TipeTampilan[] = [
+      'list_poin',
+      'tabel_pasangan',
+      'tabel_bebas',
+      'tabel_sop',
+      'daftar_faq',
+      'tabel_silabus',
+      'tabel_roleplay',
+      'paragraf_bebas',
+    ];
+    const orderedTypes: TipeTampilan[] = [
+      sec.tipe_tampilan,
+      ...ALL_CONTENT_TYPES.filter((t) => t !== sec.tipe_tampilan),
+    ];
 
-        if (boxH <= usablePageHeight * 0.65) {
-          ensureSpace(boxH + 2);
-          pdf.setFillColor(
-            item.is_updated ? 255 : 255,
-            item.is_updated ? 247 : 255,
-            item.is_updated ? 237 : 255
+    for (const contentType of orderedTypes) {
+      // 1. LIST POIN
+      if (contentType === 'list_poin' && listItems.length > 0) {
+        listItems.forEach((item, idx) => {
+          const blocks = normalizePdfRenderBlocks(
+            richHtmlToRenderBlocks(item.uraian_konten)
           );
-          pdf.setDrawColor(
-            item.is_updated ? 254 : 229,
-            item.is_updated ? 215 : 229,
-            item.is_updated ? 170 : 229
-          );
-          pdf.roundedRect(secX, cursorY, secW, boxH, 1.5, 1.5, 'FD');
+          const numLabel = `${idx + 1}.`;
+          const innerTextW = secW - 14;
+          const textH = measureRichBlocksHeight(blocks, innerTextW, 9.5, 4.4);
+          const boxH = Math.max(9.5, textH + 5);
 
-          pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(9);
-          pdf.setTextColor(115, 115, 115);
-          pdf.text(numLabel, secX + 3, cursorY + 2.8, { baseline: 'top' });
+          if (boxH <= usablePageHeight * 0.65) {
+            ensureSpace(boxH + 2);
+            pdf.setFillColor(
+              item.is_updated ? 255 : 255,
+              item.is_updated ? 247 : 255,
+              item.is_updated ? 237 : 255
+            );
+            pdf.setDrawColor(
+              item.is_updated ? 254 : 229,
+              item.is_updated ? 215 : 229,
+              item.is_updated ? 170 : 229
+            );
+            pdf.roundedRect(secX, cursorY, secW, boxH, 1.5, 1.5, 'FD');
 
-          cursorY += 2.6;
-          drawRichBlocks(blocks, secX + 10, innerTextW, 9.5, 4.4, {
-            color: [23, 23, 23],
-          });
-          cursorY += 4.2;
-        } else {
-          ensureSpace(10);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(9.5);
-          pdf.setTextColor(115, 115, 115);
-          pdf.text(numLabel, secX, cursorY, { baseline: 'top' });
-          drawRichBlocks(blocks, secX + 7, secW - 7, 9.5, 4.4, {
-            color: [23, 23, 23],
-          });
-          cursorY += 2.5;
-        }
-      });
-      cursorY += 2;
-      return;
-    }
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(9);
+            pdf.setTextColor(115, 115, 115);
+            pdf.text(numLabel, secX + 3, cursorY + 2.8, { baseline: 'top' });
 
-    // 2. TABEL PASANGAN (2 Kolom)
-    if (sec.tipe_tampilan === 'tabel_pasangan' && jobdeskItems.length > 0) {
-      const fontSize = 9;
-      const cellPad = 2.8;
-      const col0W = secW * 0.28;
-      const col1W = secW * 0.72;
-      const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
+            cursorY += 2.6;
+            drawRichBlocks(blocks, secX + 10, innerTextW, 9.5, 4.4, {
+              color: [23, 23, 23],
+            });
+            cursorY += 4.2;
+          } else {
+            ensureSpace(10);
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(9.5);
+            pdf.setTextColor(115, 115, 115);
+            pdf.text(numLabel, secX, cursorY, { baseline: 'top' });
+            drawRichBlocks(blocks, secX + 7, secW - 7, 9.5, 4.4, {
+              color: [23, 23, 23],
+            });
+            cursorY += 2.5;
+          }
+        });
+        cursorY += 2;
+      }
 
-      const bodyRows = jobdeskItems.map((item, idx) => {
+      // 2. TABEL PASANGAN (2 Kolom)
+      if (contentType === 'tabel_pasangan' && pairItems.length > 0) {
+        const fontSize = 9;
+        const cellPad = 2.8;
+        const col0W = secW * 0.28;
+        const col1W = secW * 0.72;
+        const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
+
+        const bodyRows = pairItems.map((item, idx) => {
         const rightPrep = prepareTableCell(
           richHtmlToRenderBlocks(item.uraian_konten),
           col1W,
@@ -1004,12 +1063,104 @@ export function buildDocumentPdf(
         ...richHooks,
       });
       cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-      return;
+    }
+
+    // 2b. FREE TABLE (Kolom & Header Bebas)
+    if (contentType === 'tabel_bebas' && freeTables.length > 0) {
+      freeTables.forEach((ft) => {
+        const cols = ft.kolom_headers || [];
+        if (cols.length === 0) return;
+
+        if (ft.judul_tabel && ft.judul_tabel.trim()) {
+          ensureSpace(14);
+          pdf.setFont('helvetica', 'bold');
+          pdf.setFontSize(9.5);
+          pdf.setTextColor(23, 23, 23);
+          pdf.text(pdfSafeText(ft.judul_tabel.trim()), secX, cursorY, {
+            baseline: 'top',
+          });
+          cursorY += 4.8;
+        }
+
+        const colCount = cols.length;
+        const fontSize = colCount >= 5 ? 7.5 : 8.5;
+        const cellPad = colCount >= 5 ? 1.8 : 2.5;
+        const equalColW = secW / colCount;
+        const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
+
+        const bodyRows = (ft.baris_data || []).map((row) => {
+          const rowSpecs: Array<PreparedRichCell | null> = [];
+          const rowCells = cols.map((col) => {
+            const rawCell = row.cells?.[col.col_id] || '';
+            const prep = prepareTableCell(
+              richHtmlToRenderBlocks(rawCell),
+              equalColW,
+              cellPad,
+              fontSize,
+              [38, 38, 38]
+            );
+            rowSpecs.push(prep.spec);
+            return {
+              content: prep.spec ? '' : '-',
+              styles: {
+                minCellHeight: prep.minHeight,
+                fillColor: (ft.is_updated
+                  ? [255, 247, 237]
+                  : [255, 255, 255]) as [number, number, number],
+              },
+            };
+          });
+          bodyCellsGrid.push(rowSpecs);
+          return rowCells;
+        });
+
+        const columnStyles: Record<number, { cellWidth: number }> = {};
+        cols.forEach((_c, idx) => {
+          columnStyles[idx] = { cellWidth: equalColW };
+        });
+
+        const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
+
+        autoTable(pdf, {
+          startY: cursorY,
+          margin: {
+            top: MARGIN_TOP,
+            right: MARGIN_RIGHT,
+            bottom: MARGIN_BOTTOM,
+            left: secX,
+          },
+          tableWidth: secW,
+          rowPageBreak: 'avoid',
+          showHead: 'everyPage',
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize,
+            cellPadding: cellPad,
+            textColor: [38, 38, 38],
+            lineColor: [229, 229, 229],
+            lineWidth: 0.2,
+            valign: 'top',
+            overflow: 'linebreak',
+          },
+          headStyles: {
+            fillColor: [245, 245, 245],
+            textColor: [64, 64, 64],
+            fontStyle: 'bold',
+            fontSize: colCount >= 5 ? 7.2 : 8,
+          },
+          head: [cols.map((c, idx) => pdfSafeText(c.judul || `Kolom ${idx + 1}`))],
+          body: bodyRows,
+          columnStyles,
+          ...richHooks,
+        });
+        cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
+      });
     }
 
     // 3. PARAGRAF BEBAS
-    if (sec.tipe_tampilan === 'paragraf_bebas' && jobdeskItems.length > 0) {
-      jobdeskItems.forEach((item) => {
+    if (contentType === 'paragraf_bebas' && paragraphItems.length > 0) {
+      paragraphItems.forEach((item) => {
         const heading = pdfSafeText(item.label_kiri || '').trim();
         const headingBlocks: RichRenderBlock[] = heading
           ? [
@@ -1072,11 +1223,10 @@ export function buildDocumentPdf(
           cursorY += 3.5;
         }
       });
-      return;
     }
 
     // 4. TABEL SOP
-    if (sec.tipe_tampilan === 'tabel_sop' && sopSteps.length > 0) {
+    if (contentType === 'tabel_sop' && sopSteps.length > 0) {
       const fontSize = 8.5;
       const cellPad = 2.5;
       const colWidths = [
@@ -1204,11 +1354,10 @@ export function buildDocumentPdf(
         ...richHooks,
       });
       cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-      return;
     }
 
     // 5. DAFTAR FAQ (Kartu Wajib Orange Tipis / Situasional Abu Tipis)
-    if (sec.tipe_tampilan === 'daftar_faq' && faqItems.length > 0) {
+    if (contentType === 'daftar_faq' && faqItems.length > 0) {
       faqItems.forEach((faq, idx) => {
         const isWajib = faq.sifat === 'Wajib';
         const questionBlocks = normalizePdfRenderBlocks(
@@ -1412,11 +1561,10 @@ export function buildDocumentPdf(
           cursorY += 4;
         }
       });
-      return;
     }
 
     // 6. TABEL SILABUS (Landscape A4 atau Portrait A4 adaptif)
-    if (sec.tipe_tampilan === 'tabel_silabus' && silabusItems.length > 0) {
+    if (contentType === 'tabel_silabus' && silabusItems.length > 0) {
       const isPortrait = orientation === 'portrait';
       const fontSize = isPortrait ? 7.2 : 8;
       const cellPad = isPortrait ? 1.8 : 2.2;
@@ -1570,11 +1718,10 @@ export function buildDocumentPdf(
         ...richHooks,
       });
       cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-      return;
     }
 
     // 7. TABEL ROLE PLAY
-    if (sec.tipe_tampilan === 'tabel_roleplay' && rolePlayItems.length > 0) {
+    if (contentType === 'tabel_roleplay' && rolePlayItems.length > 0) {
       const roleALabel = rolePlayItems[0]?.label_peran_a || 'Peran A';
       const roleBLabel = rolePlayItems[0]?.label_peran_b || 'Peran B';
       const fontSize = 8.5;
@@ -1687,6 +1834,7 @@ export function buildDocumentPdf(
         ...richHooks,
       });
       cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
+    }
     }
   };
 

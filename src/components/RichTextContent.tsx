@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { usePortalLinks } from '../context/PortalLinkContext';
+import type { MasterDokumen } from '../types/portal';
 import {
   DEFAULT_TEXT_ALIGN,
   getHighlightTwClass,
@@ -20,7 +22,12 @@ interface RichTextContentProps {
   inline?: boolean;
 }
 
-function renderAstNodes(nodes: RichAstNode[], keyPrefix: string): ReactNode[] {
+function renderAstNodes(
+  nodes: RichAstNode[],
+  keyPrefix: string,
+  documents: MasterDokumen[],
+  onOpenDocLink?: (docId: string, sectionId?: string) => void
+): ReactNode[] {
   return nodes.map((node, index) => {
     const key = `${keyPrefix}-${index}`;
     if (node.type === 'text') {
@@ -30,7 +37,7 @@ function renderAstNodes(nodes: RichAstNode[], keyPrefix: string): ReactNode[] {
       return <br key={key} />;
     }
 
-    const children = renderAstNodes(node.children, key);
+    const children = renderAstNodes(node.children, key, documents, onOpenDocLink);
     const alignClass = node.align ? ALIGN_CLASS[node.align] : '';
 
     switch (node.tag) {
@@ -61,6 +68,29 @@ function renderAstNodes(nodes: RichAstNode[], keyPrefix: string): ReactNode[] {
           >
             {children}
           </mark>
+        );
+      }
+      case 'a': {
+        if (!node.docId) {
+          return <span key={key}>{children}</span>;
+        }
+        const targetDoc = documents.find((d) => d.doc_id === node.docId);
+        const tooltip = targetDoc
+          ? `Buka ${targetDoc.kode_dokumen} · ${targetDoc.judul_dokumen}`
+          : 'Buka dokumen terkait';
+        return (
+          <button
+            key={key}
+            type="button"
+            title={tooltip}
+            onClick={(e) => {
+              e.stopPropagation();
+              onOpenDocLink?.(node.docId!, node.sectionId);
+            }}
+            className="inline text-left text-[#C2410C] hover:text-[#9A3412] underline decoration-[#EA580C]/60 underline-offset-2 font-medium cursor-pointer transition-colors"
+          >
+            {children}
+          </button>
         );
       }
       case 'ol':
@@ -104,6 +134,8 @@ export function RichTextContent({
   className = '',
   inline = false,
 }: RichTextContentProps) {
+  const { documents, onOpenDocLink } = usePortalLinks();
+
   if (!content || !content.trim()) return null;
 
   const ast = parseRichTextAst(content);
@@ -121,14 +153,14 @@ export function RichTextContent({
         : '';
     return (
       <span className={`${inlineAlignClass} ${className}`.trim()}>
-        {renderAstNodes(ast[0].children, 'rtc-inline')}
+        {renderAstNodes(ast[0].children, 'rtc-inline', documents, onOpenDocLink)}
       </span>
     );
   }
 
   return (
     <div className={`space-y-1.5 ${ALIGN_CLASS[DEFAULT_TEXT_ALIGN]} ${className}`.trim()}>
-      {renderAstNodes(ast, 'rtc')}
+      {renderAstNodes(ast, 'rtc', documents, onOpenDocLink)}
     </div>
   );
 }

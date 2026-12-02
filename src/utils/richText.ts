@@ -172,8 +172,10 @@ export type RichAstNode =
   | { type: 'br' }
   | {
       type: 'element';
-      tag: 'strong' | 'em' | 'u' | 'mark' | 'p' | 'ol' | 'ul' | 'li';
+      tag: 'strong' | 'em' | 'u' | 'mark' | 'a' | 'p' | 'ol' | 'ul' | 'li';
       highlight?: HighlightColorKey;
+      docId?: string;
+      sectionId?: string;
       align?: TextAlignValue;
       children: RichAstNode[];
     };
@@ -210,7 +212,7 @@ const BLOCK_BREAK_TAGS = new Set([
 ]);
 
 export function hasRichHtmlMarkup(input: string): boolean {
-  return /<\/?(b|strong|i|em|u|mark|ol|ul|li|p|div|br|span)\b[^>]*>/i.test(input || '');
+  return /<\/?(b|strong|i|em|u|mark|a|ol|ul|li|p|div|br|span)\b[^>]*>/i.test(input || '');
 }
 
 export function decodeBasicEntities(text: string): string {
@@ -306,11 +308,29 @@ interface InlineWrapperSpec {
 
 interface MutableAstElement {
   type: 'element';
-  tag: 'root' | 'strong' | 'em' | 'u' | 'mark' | 'p' | 'ol' | 'ul' | 'li' | 'span-wrap';
+  tag: 'root' | 'strong' | 'em' | 'u' | 'mark' | 'a' | 'p' | 'ol' | 'ul' | 'li' | 'span-wrap';
   wrappers?: InlineWrapperSpec[];
   highlight?: HighlightColorKey;
+  docId?: string;
+  sectionId?: string;
   align?: TextAlignValue;
   children: RichAstNode[];
+}
+
+function normalizeDocLinkToken(raw: string): string {
+  const cleaned = raw.trim().replace(/[<>"'&\s]/g, '');
+  if (!cleaned || cleaned.length > 120) return '';
+  if (/^(javascript|data|vbscript):/i.test(cleaned)) return '';
+  return cleaned;
+}
+
+function extractDocLinkAttrs(attrs: string): { docId: string; sectionId?: string } | null {
+  const docMatch = attrs.match(/data-doc-id\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  const docId = normalizeDocLinkToken(docMatch?.[1] || docMatch?.[2] || '');
+  if (!docId) return null;
+  const secMatch = attrs.match(/data-section-id\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  const sectionId = normalizeDocLinkToken(secMatch?.[1] || secMatch?.[2] || '');
+  return sectionId ? { docId, sectionId } : { docId };
 }
 
 function normalizeAlignToken(raw: string): TextAlignValue | undefined {
@@ -389,11 +409,12 @@ function extractInlineWrappers(attrs: string): InlineWrapperSpec[] {
 
 function mapAllowedTag(
   tag: string
-): 'strong' | 'em' | 'u' | 'mark' | 'p' | 'ol' | 'ul' | 'li' | null {
+): 'strong' | 'em' | 'u' | 'mark' | 'a' | 'p' | 'ol' | 'ul' | 'li' | null {
   if (tag === 'b' || tag === 'strong') return 'strong';
   if (tag === 'i' || tag === 'em') return 'em';
   if (tag === 'u') return 'u';
   if (tag === 'mark') return 'mark';
+  if (tag === 'a') return 'a';
   if (tag === 'p' || tag === 'div' || /^h[1-6]$/.test(tag) || tag === 'blockquote') {
     return 'p';
   }
@@ -436,9 +457,11 @@ export function parseRichTextAst(input: string): RichAstNode[] {
 
   interface StackEntry {
     rawTag: string;
-    mappedTag: 'strong' | 'em' | 'u' | 'mark' | 'p' | 'ol' | 'ul' | 'li' | 'span-wrap';
+    mappedTag: 'strong' | 'em' | 'u' | 'mark' | 'a' | 'p' | 'ol' | 'ul' | 'li' | 'span-wrap';
     wrappers: InlineWrapperSpec[];
     highlight?: HighlightColorKey;
+    docId?: string;
+    sectionId?: string;
     align?: TextAlignValue;
     children: RichAstNode[];
   }
@@ -469,6 +492,24 @@ export function parseRichTextAst(input: string): RichAstNode[] {
         highlight: popped.highlight || 'yellow',
         children: popped.children,
       });
+      return;
+    }
+    if (popped.mappedTag === 'a') {
+      const wrappedChildren =
+        popped.wrappers.length > 0
+          ? wrapNodes(popped.children, popped.wrappers)
+          : popped.children;
+      if (popped.docId) {
+        appendNode({
+          type: 'element',
+          tag: 'a',
+          docId: popped.docId,
+          ...(popped.sectionId ? { sectionId: popped.sectionId } : {}),
+          children: wrappedChildren,
+        });
+      } else {
+        for (const n of wrappedChildren) appendNode(n);
+      }
       return;
     }
     const cleanAlign = popped.align;
@@ -533,6 +574,28 @@ export function parseRichTextAst(input: string): RichAstNode[] {
           highlight: markHighlight,
           children: [],
         });
+      } else if (mapped === 'a') {
+        const docLink = extractDocLinkAttrs(attrs);
+        if (docLink?.docId) {
+          if (stack.length > 0 && stack[stack.length - 1].mappedTag === 'a') {
+            closeTop();
+          }
+          stack.push({
+            rawTag,
+            mappedTag: 'a',
+            wrappers,
+            docId: docLink.docId,
+            ...(docLink.sectionId ? { sectionId: docLink.sectionId } : {}),
+            children: [],
+          });
+        } else {
+          stack.push({
+            rawTag,
+            mappedTag: 'span-wrap',
+            wrappers,
+            children: [],
+          });
+        }
       } else if (mapped) {
         // Avoid nested <p> inside <p> or <li> inside <li>
         if (
@@ -706,7 +769,8 @@ function normalizeAstNodes(nodes: RichAstNode[]): RichAstNode[] {
       (node.tag === 'strong' ||
         node.tag === 'em' ||
         node.tag === 'u' ||
-        node.tag === 'mark') &&
+        node.tag === 'mark' ||
+        node.tag === 'a') &&
       cleanChildren.length === 0
     ) {
       continue;
@@ -719,6 +783,18 @@ function normalizeAstNodes(nodes: RichAstNode[]): RichAstNode[] {
         highlight: node.highlight || 'yellow',
         children: cleanChildren,
       });
+    } else if (node.tag === 'a') {
+      if (!node.docId) {
+        result.push(...cleanChildren);
+      } else {
+        result.push({
+          type: 'element',
+          tag: 'a',
+          docId: node.docId,
+          ...(node.sectionId ? { sectionId: node.sectionId } : {}),
+          children: cleanChildren,
+        });
+      }
     } else {
       const cleanAlign =
         node.tag === 'li'
@@ -754,6 +830,13 @@ export function serializeAstToHtml(nodes: RichAstNode[]): string {
       if (node.tag === 'mark') {
         const hl = node.highlight && isValidHighlightKey(node.highlight) ? node.highlight : 'yellow';
         return `<mark data-highlight="${hl}">${serializeAstToHtml(node.children)}</mark>`;
+      }
+      if (node.tag === 'a') {
+        if (!node.docId) return serializeAstToHtml(node.children);
+        const secAttr = node.sectionId
+          ? ` data-section-id="${escapeHtml(node.sectionId)}"`
+          : '';
+        return `<a data-doc-id="${escapeHtml(node.docId)}"${secAttr}>${serializeAstToHtml(node.children)}</a>`;
       }
       const alignAttr =
         node.align &&
@@ -1074,6 +1157,7 @@ export interface RichTextStyleFlags {
   italic?: boolean;
   underline?: boolean;
   highlight?: HighlightColorKey;
+  link?: { docId: string; sectionId?: string };
 }
 
 export interface RichTextRun {
@@ -1091,7 +1175,7 @@ export interface RichRenderBlock {
   runs: RichTextRun[];
 }
 
-type InlineStyleTag = 'strong' | 'em' | 'u' | 'mark';
+type InlineStyleTag = 'strong' | 'em' | 'u' | 'mark' | 'a';
 
 const INLINE_STYLE_REGISTRY: Record<
   InlineStyleTag,
@@ -1110,6 +1194,17 @@ const INLINE_STYLE_REGISTRY: Record<
         ? node.highlight
         : 'yellow',
   }),
+  a: (node, base) =>
+    node.docId
+      ? {
+          ...base,
+          underline: true,
+          link: {
+            docId: node.docId,
+            ...(node.sectionId ? { sectionId: node.sectionId } : {}),
+          },
+        }
+      : base,
 };
 
 function isSameRunStyle(a: RichTextStyleFlags, b: RichTextStyleFlags): boolean {
@@ -1117,7 +1212,9 @@ function isSameRunStyle(a: RichTextStyleFlags, b: RichTextStyleFlags): boolean {
     Boolean(a.bold) === Boolean(b.bold) &&
     Boolean(a.italic) === Boolean(b.italic) &&
     Boolean(a.underline) === Boolean(b.underline) &&
-    a.highlight === b.highlight
+    a.highlight === b.highlight &&
+    a.link?.docId === b.link?.docId &&
+    a.link?.sectionId === b.link?.sectionId
   );
 }
 

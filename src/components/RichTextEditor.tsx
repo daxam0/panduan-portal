@@ -6,21 +6,28 @@ import {
   Bold,
   ChevronDown,
   Eraser,
+  FileText,
   Highlighter,
   Italic,
+  Link2,
   List,
   ListOrdered,
   RemoveFormatting,
+  Search,
   Underline,
+  Unlink,
 } from 'lucide-react';
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ClipboardEvent,
   type KeyboardEvent,
 } from 'react';
+import { usePortalLinks } from '../context/PortalLinkContext';
+import { buildSectionTree, flattenSectionTree } from '../utils/portalLogic';
 import {
   DEFAULT_TEXT_ALIGN,
   HIGHLIGHT_COLORS,
@@ -65,6 +72,7 @@ interface ActiveFormatState {
   unorderedList: boolean;
   align: TextAlignValue;
   highlight?: HighlightColorKey;
+  hasDocLink: boolean;
 }
 
 const EMPTY_FORMATS: ActiveFormatState = {
@@ -75,6 +83,7 @@ const EMPTY_FORMATS: ActiveFormatState = {
   unorderedList: false,
   align: DEFAULT_TEXT_ALIGN,
   highlight: undefined,
+  hasDocLink: false,
 };
 
 function normalizeDomAlign(raw: string): TextAlignValue | undefined {
@@ -110,6 +119,20 @@ function astToDomFragment(nodes: RichAstNode[], doc: Document): DocumentFragment
       el.className = `${HIGHLIGHT_CLASS_MAP[hl]} text-neutral-900 px-0.5 rounded-[2px]`;
       el.appendChild(astToDomFragment(node.children, doc));
       frag.appendChild(el);
+    } else if (node.tag === 'a') {
+      if (!node.docId) {
+        frag.appendChild(astToDomFragment(node.children, doc));
+      } else {
+        const el = doc.createElement('a');
+        el.setAttribute('data-doc-id', node.docId);
+        if (node.sectionId) {
+          el.setAttribute('data-section-id', node.sectionId);
+        }
+        el.className =
+          'text-[#C2410C] underline decoration-[#EA580C]/60 underline-offset-2 font-medium cursor-pointer';
+        el.appendChild(astToDomFragment(node.children, doc));
+        frag.appendChild(el);
+      }
     } else {
       const el = doc.createElement(node.tag);
       if (node.align) {
@@ -174,6 +197,24 @@ function domChildNodesToAst(parent: Node): RichAstNode[] {
       result.push({ type: 'element', tag: 'mark', highlight: hl, children: inner });
       return;
     }
+    if (tag === 'a') {
+      const docId = (el.getAttribute('data-doc-id') || '').trim();
+      const sectionId = (el.getAttribute('data-section-id') || '').trim();
+      if (docId && !/^(javascript|data|vbscript):/i.test(docId)) {
+        result.push({
+          type: 'element',
+          tag: 'a',
+          docId,
+          ...(sectionId && !/^(javascript|data|vbscript):/i.test(sectionId)
+            ? { sectionId }
+            : {}),
+          children: inner,
+        });
+      } else {
+        result.push(...inner);
+      }
+      return;
+    }
     if (tag === 'ol' || tag === 'ul' || tag === 'li') {
       const align = extractDomBlockAlign(el);
       result.push({
@@ -236,12 +277,49 @@ export function RichTextEditor({
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
   const highlightMenuRef = useRef<HTMLDivElement>(null);
+  const linkMenuRef = useRef<HTMLDivElement>(null);
+  const savedRangeRef = useRef<Range | null>(null);
   const lastEmittedRef = useRef<string>(value);
+  const { documents, sections, currentDocId, canViewDrafts } = usePortalLinks();
   const [activeFormats, setActiveFormats] = useState<ActiveFormatState>(EMPTY_FORMATS);
   const [isFocused, setIsFocused] = useState(false);
   const [highlightMenuOpen, setHighlightMenuOpen] = useState(false);
   const [selectedHighlightColor, setSelectedHighlightColor] =
     useState<HighlightColorKey>('yellow');
+  const [linkMenuOpen, setLinkMenuOpen] = useState(false);
+  const [linkSearch, setLinkSearch] = useState('');
+  const [linkSelectedDocId, setLinkSelectedDocId] = useState('');
+  const [linkSelectedSectionId, setLinkSelectedSectionId] = useState('');
+  const [linkCapturedSelection, setLinkCapturedSelection] = useState('');
+
+  const availableDocs = useMemo(() => {
+    return documents
+      .filter((d) => canViewDrafts || d.is_published !== false)
+      .slice()
+      .sort((a, b) => {
+        if (currentDocId) {
+          if (a.doc_id === currentDocId && b.doc_id !== currentDocId) return -1;
+          if (b.doc_id === currentDocId && a.doc_id !== currentDocId) return 1;
+        }
+        return a.kode_dokumen.localeCompare(b.kode_dokumen);
+      });
+  }, [documents, canViewDrafts, currentDocId]);
+
+  const filteredLinkDocs = useMemo(() => {
+    const q = linkSearch.trim().toLowerCase();
+    if (!q) return availableDocs;
+    return availableDocs.filter(
+      (d) =>
+        d.kode_dokumen.toLowerCase().includes(q) ||
+        d.judul_dokumen.toLowerCase().includes(q) ||
+        d.kategori_menu.toLowerCase().includes(q)
+    );
+  }, [availableDocs, linkSearch]);
+
+  const targetSectionOptions = useMemo(() => {
+    if (!linkSelectedDocId) return [];
+    return flattenSectionTree(buildSectionTree(sections, linkSelectedDocId));
+  }, [sections, linkSelectedDocId]);
 
   const syncDomFromValue = useCallback((nextVal: string) => {
     const el = editorRef.current;
@@ -269,18 +347,36 @@ export function RichTextEditor({
   }, []);
 
   useEffect(() => {
-    if (!highlightMenuOpen) return;
+    if (!highlightMenuOpen && !linkMenuOpen) return;
     const handleOutsideClick = (e: MouseEvent) => {
       if (
+        highlightMenuOpen &&
         highlightMenuRef.current &&
         !highlightMenuRef.current.contains(e.target as Node)
       ) {
         setHighlightMenuOpen(false);
       }
+      if (
+        linkMenuOpen &&
+        linkMenuRef.current &&
+        !linkMenuRef.current.contains(e.target as Node)
+      ) {
+        setLinkMenuOpen(false);
+      }
+    };
+    const handleKey = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setHighlightMenuOpen(false);
+        setLinkMenuOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, [highlightMenuOpen]);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('mousedown', handleOutsideClick);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [highlightMenuOpen, linkMenuOpen]);
 
   const detectActiveHighlight = useCallback(
     (el: HTMLElement, anchorNode: Node | null): HighlightColorKey | undefined => {
@@ -331,6 +427,24 @@ export function RichTextEditor({
     []
   );
 
+  const findEnclosingDocLink = useCallback(
+    (el: HTMLElement, anchorNode: Node | null): HTMLAnchorElement | null => {
+      let cur: Node | null = anchorNode;
+      while (cur && cur !== el) {
+        if (
+          cur.nodeType === Node.ELEMENT_NODE &&
+          (cur as HTMLElement).tagName.toLowerCase() === 'a' &&
+          (cur as HTMLElement).getAttribute('data-doc-id')
+        ) {
+          return cur as HTMLAnchorElement;
+        }
+        cur = cur.parentNode;
+      }
+      return null;
+    },
+    []
+  );
+
   const refreshActiveFormats = useCallback(() => {
     const el = editorRef.current;
     const sel = window.getSelection();
@@ -347,11 +461,12 @@ export function RichTextEditor({
         unorderedList: document.queryCommandState('insertUnorderedList'),
         align: detectActiveAlign(el, sel.anchorNode),
         highlight: detectActiveHighlight(el, sel.anchorNode),
+        hasDocLink: Boolean(findEnclosingDocLink(el, sel.anchorNode)),
       });
     } catch {
       setActiveFormats(EMPTY_FORMATS);
     }
-  }, [detectActiveAlign, detectActiveHighlight]);
+  }, [detectActiveAlign, detectActiveHighlight, findEnclosingDocLink]);
 
   useEffect(() => {
     const handleSelectionChange = () => {
@@ -538,6 +653,176 @@ export function RichTextEditor({
       }
     }
 
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const openDocLinkPicker = () => {
+    setHighlightMenuOpen(false);
+    if (linkMenuOpen) {
+      setLinkMenuOpen(false);
+      return;
+    }
+    const el = editorRef.current;
+    const sel = window.getSelection();
+    let capturedText = '';
+    let existingDocId = '';
+    let existingSectionId = '';
+
+    if (el && sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      const range = sel.getRangeAt(0);
+      savedRangeRef.current = range.cloneRange();
+      capturedText = range.toString();
+      const enclosing = findEnclosingDocLink(el, sel.anchorNode);
+      if (enclosing) {
+        existingDocId = enclosing.getAttribute('data-doc-id') || '';
+        existingSectionId = enclosing.getAttribute('data-section-id') || '';
+        if (!capturedText.trim()) {
+          capturedText = enclosing.textContent || '';
+        }
+      }
+    } else {
+      savedRangeRef.current = null;
+    }
+
+    const fallbackDocId =
+      existingDocId ||
+      availableDocs.find((d) => d.doc_id !== currentDocId)?.doc_id ||
+      availableDocs[0]?.doc_id ||
+      '';
+
+    setLinkCapturedSelection(capturedText.trim());
+    setLinkSelectedDocId(fallbackDocId);
+    setLinkSelectedSectionId(existingSectionId);
+    setLinkSearch('');
+    setLinkMenuOpen(true);
+  };
+
+  const autoDocLinkLabel = useMemo(() => {
+    const doc = availableDocs.find((d) => d.doc_id === linkSelectedDocId);
+    if (!doc) return '';
+    const sec = linkSelectedSectionId
+      ? targetSectionOptions.find(
+          (item) => item.node.section_id === linkSelectedSectionId
+        )?.node
+      : undefined;
+    if (sec) {
+      return `${doc.kode_dokumen} · ${doc.judul_dokumen} (${sec.kode_label}. ${sec.judul_bagian})`;
+    }
+    return `${doc.kode_dokumen} · ${doc.judul_dokumen}`;
+  }, [availableDocs, linkSelectedDocId, linkSelectedSectionId, targetSectionOptions]);
+
+  const insertDocLink = () => {
+    const el = editorRef.current;
+    if (!el || !linkSelectedDocId) return;
+    el.focus();
+
+    const sel = window.getSelection();
+    let range: Range | null = null;
+    if (savedRangeRef.current && el.contains(savedRangeRef.current.startContainer)) {
+      range = savedRangeRef.current;
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    } else if (sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)) {
+      range = sel.getRangeAt(0);
+    } else {
+      range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      if (sel) {
+        sel.removeAllRanges();
+        sel.addRange(range);
+      }
+    }
+
+    const enclosing = findEnclosingDocLink(el, range.startContainer);
+    if (enclosing && range.collapsed) {
+      enclosing.setAttribute('data-doc-id', linkSelectedDocId);
+      if (linkSelectedSectionId) {
+        enclosing.setAttribute('data-section-id', linkSelectedSectionId);
+      } else {
+        enclosing.removeAttribute('data-section-id');
+      }
+      setLinkMenuOpen(false);
+      emitCurrentContent();
+      refreshActiveFormats();
+      return;
+    }
+
+    const anchorEl = document.createElement('a');
+    anchorEl.setAttribute('data-doc-id', linkSelectedDocId);
+    if (linkSelectedSectionId) {
+      anchorEl.setAttribute('data-section-id', linkSelectedSectionId);
+    }
+    anchorEl.className =
+      'text-[#C2410C] underline decoration-[#EA580C]/60 underline-offset-2 font-medium cursor-pointer';
+
+    if (!range.collapsed && range.toString().trim()) {
+      const extracted = range.extractContents();
+      // Unwrap any nested <a> elements inside extracted fragment
+      extracted.querySelectorAll('a').forEach((nested) => {
+        const parent = nested.parentNode;
+        if (!parent) return;
+        while (nested.firstChild) {
+          parent.insertBefore(nested.firstChild, nested);
+        }
+        parent.removeChild(nested);
+      });
+      anchorEl.appendChild(extracted);
+      range.insertNode(anchorEl);
+      if (sel) {
+        const afterRange = document.createRange();
+        afterRange.setStartAfter(anchorEl);
+        afterRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(afterRange);
+      }
+    } else {
+      const label = autoDocLinkLabel || 'Tautan Dokumen';
+      anchorEl.textContent = label;
+      range.deleteContents();
+      range.insertNode(anchorEl);
+      const trailingSpace = document.createTextNode(' ');
+      if (anchorEl.parentNode) {
+        anchorEl.parentNode.insertBefore(trailingSpace, anchorEl.nextSibling);
+      }
+      if (sel) {
+        const afterRange = document.createRange();
+        afterRange.setStartAfter(trailingSpace);
+        afterRange.collapse(true);
+        sel.removeAllRanges();
+        sel.addRange(afterRange);
+      }
+    }
+
+    savedRangeRef.current = null;
+    setLinkMenuOpen(false);
+    emitCurrentContent();
+    refreshActiveFormats();
+  };
+
+  const removeDocLink = () => {
+    const el = editorRef.current;
+    if (!el) return;
+    el.focus();
+    const sel = window.getSelection();
+    const anchorTarget =
+      savedRangeRef.current && el.contains(savedRangeRef.current.startContainer)
+        ? savedRangeRef.current.startContainer
+        : sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)
+          ? sel.anchorNode
+          : null;
+    const enclosing = findEnclosingDocLink(el, anchorTarget);
+    if (enclosing && enclosing.parentNode) {
+      const parent = enclosing.parentNode;
+      while (enclosing.firstChild) {
+        parent.insertBefore(enclosing.firstChild, enclosing);
+      }
+      parent.removeChild(enclosing);
+    }
+    setLinkMenuOpen(false);
     emitCurrentContent();
     refreshActiveFormats();
   };
@@ -812,6 +1097,156 @@ export function RichTextEditor({
                 <Eraser className="w-3 h-3 text-neutral-500" aria-hidden="true" />
                 <span>Hapus Highlight</span>
               </button>
+            </div>
+          )}
+        </div>
+
+        {/* Document & Section Hyperlink Picker */}
+        <div ref={linkMenuRef} className="relative">
+          <button
+            type="button"
+            title="Sisipkan Tautan Dokumen / Bab"
+            aria-label="Sisipkan Tautan Dokumen"
+            aria-expanded={linkMenuOpen}
+            disabled={availableDocs.length === 0}
+            onMouseDown={(e) => {
+              e.preventDefault();
+              openDocLinkPicker();
+            }}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
+              activeFormats.hasDocLink || linkMenuOpen
+                ? 'bg-[#FFF7ED] text-[#EA580C] border-[#FED7AA]'
+                : 'bg-transparent text-neutral-600 border-transparent hover:bg-white hover:text-neutral-900 hover:border-neutral-200'
+            }`}
+          >
+            <Link2 className="w-3.5 h-3.5" aria-hidden="true" />
+            <span className="hidden sm:inline whitespace-nowrap">Tautan Dokumen</span>
+          </button>
+
+          {linkMenuOpen && (
+            <div
+              role="dialog"
+              aria-label="Pilih Dokumen dan Bab Tujuan"
+              className="absolute right-0 sm:left-0 sm:right-auto top-full mt-1.5 z-30 w-80 max-w-[calc(100vw-3rem)] p-3 rounded-xl bg-white border border-neutral-200 shadow-lg space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-neutral-800 flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                  Sisipkan Tautan Dokumen
+                </span>
+                {activeFormats.hasDocLink && (
+                  <button
+                    type="button"
+                    onMouseDown={(e) => {
+                      e.preventDefault();
+                      removeDocLink();
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-red-700 hover:text-red-800 cursor-pointer"
+                  >
+                    <Unlink className="w-3 h-3" aria-hidden="true" />
+                    Hapus Tautan
+                  </button>
+                )}
+              </div>
+
+              <div className="relative flex items-center">
+                <Search
+                  className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  type="text"
+                  value={linkSearch}
+                  onChange={(e) => setLinkSearch(e.target.value)}
+                  placeholder="Cari kode atau judul dokumen..."
+                  className="w-full pl-8 pr-2.5 py-1.5 text-xs border border-neutral-300 rounded-lg focus:outline-none focus:border-[#EA580C]"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${id}-link-doc`}
+                  className="block text-[11px] font-semibold text-neutral-600 mb-1"
+                >
+                  Dokumen Tujuan
+                </label>
+                <select
+                  id={`${id}-link-doc`}
+                  value={linkSelectedDocId}
+                  onChange={(e) => {
+                    setLinkSelectedDocId(e.target.value);
+                    setLinkSelectedSectionId('');
+                  }}
+                  className="w-full px-2.5 py-1.5 text-xs border border-neutral-300 rounded-lg bg-white"
+                >
+                  {filteredLinkDocs.length === 0 ? (
+                    <option value="">Tidak ada dokumen yang cocok</option>
+                  ) : (
+                    filteredLinkDocs.map((doc) => (
+                      <option key={doc.doc_id} value={doc.doc_id}>
+                        {doc.kode_dokumen} · {doc.judul_dokumen}
+                        {doc.doc_id === currentDocId ? ' (Dokumen ini)' : ''}
+                        {doc.is_published === false ? ' [Draft]' : ''}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor={`${id}-link-sec`}
+                  className="block text-[11px] font-semibold text-neutral-600 mb-1"
+                >
+                  Bab / Sub-Bab Tujuan (Opsional)
+                </label>
+                <select
+                  id={`${id}-link-sec`}
+                  value={linkSelectedSectionId}
+                  onChange={(e) => setLinkSelectedSectionId(e.target.value)}
+                  disabled={!linkSelectedDocId}
+                  className="w-full px-2.5 py-1.5 text-xs border border-neutral-300 rounded-lg bg-white disabled:opacity-50"
+                >
+                  <option value="">Awal Dokumen (Tanpa Bab Khusus)</option>
+                  {targetSectionOptions.map(({ node, depth }) => (
+                    <option key={node.section_id} value={node.section_id}>
+                      {'— '.repeat(depth)}
+                      {node.kode_label}. {node.judul_bagian}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="px-2.5 py-1.5 rounded-lg bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-600">
+                <span className="font-semibold text-neutral-700">Teks tautan: </span>
+                <span className="text-[#C2410C] underline">
+                  {linkCapturedSelection || autoDocLinkLabel || 'Pilih dokumen'}
+                </span>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-0.5">
+                <button
+                  type="button"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    setLinkMenuOpen(false);
+                  }}
+                  className="px-2.5 py-1.5 text-[11px] font-medium rounded-lg border border-neutral-200 text-neutral-600 hover:bg-neutral-50 cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={!linkSelectedDocId}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    insertDocLink();
+                  }}
+                  className="px-3 py-1.5 text-[11px] font-semibold rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white disabled:opacity-50 cursor-pointer"
+                >
+                  Sisipkan Tautan
+                </button>
+              </div>
             </div>
           )}
         </div>

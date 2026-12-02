@@ -26,11 +26,13 @@ import type {
   IsiRolePlay,
   IsiSOP,
   IsiSilabus,
+  IsiTabelBebas,
   MasterDokumen,
   PortalDatabase,
   ReviewerSession,
   StatusReview,
   StrukturBagian,
+  TipeTampilan,
 } from '../types/portal';
 import {
   buildSectionTree,
@@ -75,11 +77,15 @@ interface DocumentReaderProps {
   onEditSection: (sec: StrukturBagian) => void;
   onMoveSection: (sectionId: string, direction: 'up' | 'down') => void;
   onDeleteSection: (sec: StrukturBagian) => void;
-  onAddContentItem: (sec: StrukturBagian) => void;
+  onAddContentItem: (sec: StrukturBagian, targetType?: TipeTampilan) => void;
   onEditJobdeskItem: (item: IsiJobdesk, sec: StrukturBagian) => void;
   onDeleteJobdeskItem: (itemId: string) => void;
   onToggleJobdeskUpdated: (itemId: string) => void;
   onMoveJobdeskItem: (itemId: string, direction: 'up' | 'down') => void;
+  onEditFreeTableItem: (table: IsiTabelBebas, sec: StrukturBagian) => void;
+  onDeleteFreeTableItem: (tabelId: string) => void;
+  onToggleFreeTableUpdated: (tabelId: string) => void;
+  onMoveFreeTableItem: (tabelId: string, direction: 'up' | 'down') => void;
   onEditSopStep: (step: IsiSOP, sec: StrukturBagian) => void;
   onDeleteSopStep: (stepId: string) => void;
   onToggleSopUpdated: (stepId: string) => void;
@@ -124,6 +130,10 @@ export function DocumentReader({
   onDeleteJobdeskItem,
   onToggleJobdeskUpdated,
   onMoveJobdeskItem,
+  onEditFreeTableItem,
+  onDeleteFreeTableItem,
+  onToggleFreeTableUpdated,
+  onMoveFreeTableItem,
   onEditSopStep,
   onDeleteSopStep,
   onToggleSopUpdated,
@@ -892,6 +902,10 @@ export function DocumentReader({
                   onDeleteJobdeskItem={onDeleteJobdeskItem}
                   onToggleJobdeskUpdated={onToggleJobdeskUpdated}
                   onMoveJobdeskItem={onMoveJobdeskItem}
+                  onEditFreeTableItem={onEditFreeTableItem}
+                  onDeleteFreeTableItem={onDeleteFreeTableItem}
+                  onToggleFreeTableUpdated={onToggleFreeTableUpdated}
+                  onMoveFreeTableItem={onMoveFreeTableItem}
                   onEditSopStep={onEditSopStep}
                   onDeleteSopStep={onDeleteSopStep}
                   onToggleSopUpdated={onToggleSopUpdated}

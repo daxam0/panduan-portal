@@ -3,8 +3,8 @@ export const APPS_SCRIPT_CODE = `/**
  * PT Sinar Bintang Buana - House of Donatello
  *
  * PANDUAN KONFIGURASI:
- * 1. Buat atau buka Google Spreadsheet dengan 11 tab:
- *    Master_Dokumen, Struktur_Bagian, Isi_Jobdesk, Isi_SOP, Isi_Panduan_FAQ,
+ * 1. Buat atau buka Google Spreadsheet dengan 12 tab:
+ *    Master_Dokumen, Struktur_Bagian, Isi_Jobdesk, Isi_Tabel_Bebas, Isi_SOP, Isi_Panduan_FAQ,
  *    Isi_Silabus, Isi_RolePlay, Log_Perubahan, Konfigurasi_Organisasi,
  *    Konfigurasi_Kategori, Komentar_Review
  * 2. Buka Extensions -> Apps Script, tempel kode ini ke Code.gs.
@@ -27,10 +27,14 @@ var SHEET_SCHEMAS = {
   ],
   Struktur_Bagian: [
     'section_id', 'doc_id', 'parent_section_id', 'kode_label', 'judul_bagian',
-    'tipe_tampilan', 'urutan'
+    'tipe_tampilan', 'urutan', 'deskripsi_bab'
   ],
   Isi_Jobdesk: [
-    'item_id', 'doc_id', 'section_id', 'urutan', 'label_kiri', 'uraian_konten', 'is_updated'
+    'item_id', 'doc_id', 'section_id', 'urutan', 'label_kiri', 'uraian_konten', 'is_updated', 'tipe_butir'
+  ],
+  Isi_Tabel_Bebas: [
+    'tabel_id', 'doc_id', 'section_id', 'urutan', 'judul_tabel',
+    'kolom_headers_json', 'baris_data_json', 'is_updated'
   ],
   Isi_SOP: [
     'step_id', 'doc_id', 'section_id', 'urutan', 'tugas_intisari', 'uraian_tugas',
@@ -122,6 +126,14 @@ function writeSheetRecords(ss, sheetName, records) {
   var rows = records.map(function (rec) {
     return headers.map(function (key) {
       var val = rec[key];
+      if (key === 'kolom_headers_json') {
+        if (val !== undefined && val !== null && val !== '') return String(val);
+        return JSON.stringify(rec.kolom_headers || []);
+      }
+      if (key === 'baris_data_json') {
+        if (val !== undefined && val !== null && val !== '') return String(val);
+        return JSON.stringify(rec.baris_data || []);
+      }
       if (key === 'is_updated') return Boolean(val) ? 'TRUE' : 'FALSE';
       if (key === 'is_published') return val === false ? 'FALSE' : 'TRUE';
       if (key === 'urutan') return Number(val) || 0;

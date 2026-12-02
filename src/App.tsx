@@ -21,6 +21,7 @@ import {
 import type { ReviewCommentInput } from './components/ReviewPanel';
 import { SheetsSetupView } from './components/SheetsSetupView';
 import { TopHeader, type ActivePage } from './components/TopHeader';
+import { PortalLinkProvider } from './context/PortalLinkContext';
 import { DEFAULT_KATEGORI } from './data/defaultKategori';
 import { DEFAULT_ORGANISASI } from './data/defaultOrganisasi';
 import {
@@ -42,6 +43,7 @@ import type {
   IsiRolePlay,
   IsiSOP,
   IsiSilabus,
+  IsiTabelBebas,
   JabatanTerkait,
   JenisPerubahan,
   KategoriMenu,
@@ -65,6 +67,7 @@ import {
   getVisibleDocuments,
   isDocumentPublished,
   reorderSiblingSection,
+  resolveJobdeskDisplayType,
 } from './utils/portalLogic';
 import {
   buildPortalPath,
@@ -1054,6 +1057,9 @@ export default function App() {
           Master_Dokumen: db.Master_Dokumen.filter((d) => d.doc_id !== doc.doc_id),
           Struktur_Bagian: db.Struktur_Bagian.filter((s) => s.doc_id !== doc.doc_id),
           Isi_Jobdesk: db.Isi_Jobdesk.filter((i) => i.doc_id !== doc.doc_id),
+          Isi_Tabel_Bebas: (db.Isi_Tabel_Bebas || []).filter(
+            (t) => t.doc_id !== doc.doc_id
+          ),
           Isi_SOP: db.Isi_SOP.filter((s) => s.doc_id !== doc.doc_id),
           Isi_Panduan_FAQ: db.Isi_Panduan_FAQ.filter((f) => f.doc_id !== doc.doc_id),
           Isi_Silabus: (db.Isi_Silabus || []).filter((sil) => sil.doc_id !== doc.doc_id),
@@ -1089,6 +1095,7 @@ export default function App() {
     kode_label: string;
     judul_bagian: string;
     tipe_tampilan: TipeTampilan;
+    deskripsi_bab?: string;
   }) => {
     if (!sectionModalState) return;
     if (sectionModalState.editingSection) {
@@ -1114,6 +1121,7 @@ export default function App() {
         judul_bagian: data.judul_bagian,
         tipe_tampilan: data.tipe_tampilan,
         urutan: siblings.length + 1,
+        deskripsi_bab: data.deskripsi_bab || '',
       };
       commitDatabase({
         ...db,
@@ -1145,6 +1153,9 @@ export default function App() {
           ...db,
           Struktur_Bagian: remainingSections,
           Isi_Jobdesk: db.Isi_Jobdesk.filter((i) => !deletedSet.has(i.section_id)),
+          Isi_Tabel_Bebas: (db.Isi_Tabel_Bebas || []).filter(
+            (t) => !deletedSet.has(t.section_id)
+          ),
           Isi_SOP: db.Isi_SOP.filter((s) => !deletedSet.has(s.section_id)),
           Isi_Panduan_FAQ: db.Isi_Panduan_FAQ.filter(
             (f) => !deletedSet.has(f.section_id)
@@ -1162,17 +1173,27 @@ export default function App() {
   };
 
   /* ==================== CONTENT ITEM CRUD ==================== */
-  const openAddContentModal = (sec: StrukturBagian) => {
-    if (sec.tipe_tampilan === 'tabel_sop') {
+  const openAddContentModal = (sec: StrukturBagian, targetType?: TipeTampilan) => {
+    const effectiveType = targetType || sec.tipe_tampilan;
+    if (effectiveType === 'tabel_bebas') {
+      setContentModal({ kind: 'free_table', section: sec });
+    } else if (effectiveType === 'tabel_sop') {
       setContentModal({ kind: 'sop', section: sec });
-    } else if (sec.tipe_tampilan === 'daftar_faq') {
+    } else if (effectiveType === 'daftar_faq') {
       setContentModal({ kind: 'faq', section: sec });
-    } else if (sec.tipe_tampilan === 'tabel_silabus') {
+    } else if (effectiveType === 'tabel_silabus') {
       setContentModal({ kind: 'silabus', section: sec });
-    } else if (sec.tipe_tampilan === 'tabel_roleplay') {
+    } else if (effectiveType === 'tabel_roleplay') {
       setContentModal({ kind: 'roleplay', section: sec });
     } else {
-      setContentModal({ kind: 'jobdesk', section: sec });
+      setContentModal({
+        kind: 'jobdesk',
+        section: sec,
+        displayType:
+          effectiveType === 'tabel_pasangan' || effectiveType === 'paragraf_bebas'
+            ? effectiveType
+            : 'list_poin',
+      });
     }
   };
 
@@ -1322,6 +1343,37 @@ export default function App() {
     setContentModal(null);
   };
 
+  const handleSaveFreeTableItem = (
+    data: Omit<IsiTabelBebas, 'tabel_id' | 'doc_id' | 'urutan'>,
+    existingId?: string
+  ) => {
+    if (!activeDocId) return;
+    const currentTables = db.Isi_Tabel_Bebas || [];
+    if (existingId) {
+      commitDatabase({
+        ...db,
+        Isi_Tabel_Bebas: currentTables.map((t) =>
+          t.tabel_id === existingId ? { ...t, ...data } : t
+        ),
+      });
+    } else {
+      const count = currentTables.filter(
+        (t) => t.section_id === data.section_id
+      ).length;
+      const newTable: IsiTabelBebas = {
+        tabel_id: createId('ftbl'),
+        doc_id: activeDocId,
+        urutan: count + 1,
+        ...data,
+      };
+      commitDatabase({
+        ...db,
+        Isi_Tabel_Bebas: [...currentTables, newTable],
+      });
+    }
+    setContentModal(null);
+  };
+
   const moveItemInSection = <
     T extends { section_id: string; urutan: number }
   >(
@@ -1346,6 +1398,37 @@ export default function App() {
     swapped.forEach((s, i) => map.set(getId(s), i + 1));
     return items.map((i) =>
       map.has(getId(i)) ? { ...i, urutan: map.get(getId(i))! } : i
+    );
+  };
+
+  const moveJobdeskItemInSection = (
+    items: IsiJobdesk[],
+    sections: StrukturBagian[],
+    targetId: string,
+    direction: 'up' | 'down'
+  ): IsiJobdesk[] => {
+    const target = items.find((i) => i.item_id === targetId);
+    if (!target) return items;
+    const sec = sections.find((s) => s.section_id === target.section_id);
+    const targetType = resolveJobdeskDisplayType(target, sec);
+    const siblings = items
+      .filter(
+        (i) =>
+          i.section_id === target.section_id &&
+          resolveJobdeskDisplayType(i, sec) === targetType
+      )
+      .sort((a, b) => a.urutan - b.urutan);
+    const idx = siblings.findIndex((i) => i.item_id === targetId);
+    const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+    if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return items;
+    const swapped = siblings.slice();
+    const tmp = swapped[idx];
+    swapped[idx] = swapped[swapIdx];
+    swapped[swapIdx] = tmp;
+    const map = new Map<string, number>();
+    swapped.forEach((s, i) => map.set(s.item_id, i + 1));
+    return items.map((i) =>
+      map.has(i.item_id) ? { ...i, urutan: map.get(i.item_id)! } : i
     );
   };
 
@@ -1441,8 +1524,31 @@ export default function App() {
   }, [activePage, activeDoc, activeKategori]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-neutral-900">
-      <TopHeader
+    <PortalLinkProvider
+      value={{
+        documents: db.Master_Dokumen,
+        sections: db.Struktur_Bagian,
+        currentDocId: activeDoc?.doc_id,
+        canViewDrafts,
+        onOpenDocLink: (docId, sectionId) => {
+          const sameDoc = docId === activeDoc?.doc_id;
+          handleOpenDocument(docId, sectionId);
+          if (sameDoc) {
+            setTimeout(() => {
+              if (sectionId) {
+                document
+                  .getElementById(`section-${sectionId}`)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } else {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }
+            }, 80);
+          }
+        },
+      }}
+    >
+      <div className="min-h-screen flex flex-col bg-white text-neutral-900">
+        <TopHeader
         activePage={activePage}
         onNavigate={(page) => {
           if ((page === 'sheets' || page === 'org') && !isEditMode) {
@@ -1540,7 +1646,12 @@ export default function App() {
             onDeleteSection={handleDeleteSection}
             onAddContentItem={openAddContentModal}
             onEditJobdeskItem={(item, sec) =>
-              setContentModal({ kind: 'jobdesk', section: sec, item })
+              setContentModal({
+                kind: 'jobdesk',
+                section: sec,
+                item,
+                displayType: resolveJobdeskDisplayType(item, sec),
+              })
             }
             onDeleteJobdeskItem={(itemId) =>
               commitDatabase({
@@ -1559,10 +1670,40 @@ export default function App() {
             onMoveJobdeskItem={(itemId, dir) =>
               commitDatabase({
                 ...db,
-                Isi_Jobdesk: moveItemInSection(
+                Isi_Jobdesk: moveJobdeskItemInSection(
                   db.Isi_Jobdesk,
-                  (i) => i.item_id,
+                  db.Struktur_Bagian,
                   itemId,
+                  dir
+                ),
+              })
+            }
+            onEditFreeTableItem={(table, sec) =>
+              setContentModal({ kind: 'free_table', section: sec, freeTable: table })
+            }
+            onDeleteFreeTableItem={(tabelId) =>
+              commitDatabase({
+                ...db,
+                Isi_Tabel_Bebas: (db.Isi_Tabel_Bebas || []).filter(
+                  (t) => t.tabel_id !== tabelId
+                ),
+              })
+            }
+            onToggleFreeTableUpdated={(tabelId) =>
+              commitDatabase({
+                ...db,
+                Isi_Tabel_Bebas: (db.Isi_Tabel_Bebas || []).map((t) =>
+                  t.tabel_id === tabelId ? { ...t, is_updated: !t.is_updated } : t
+                ),
+              })
+            }
+            onMoveFreeTableItem={(tabelId, dir) =>
+              commitDatabase({
+                ...db,
+                Isi_Tabel_Bebas: moveItemInSection(
+                  db.Isi_Tabel_Bebas || [],
+                  (t) => t.tabel_id,
+                  tabelId,
                   dir
                 ),
               })
@@ -1772,7 +1913,7 @@ export default function App() {
                 await syncDatabaseToGas(gasUrl, editPassword, db);
                 return {
                   ok: true,
-                  message: 'Seluruh 11 tab data berhasil dikirim ke Google Sheets.',
+                  message: 'Seluruh 12 tab data berhasil dikirim ke Google Sheets.',
                 };
               } catch (err) {
                 return {
@@ -1887,6 +2028,7 @@ export default function App() {
           context={contentModal}
           availableSections={activeDocSections}
           onSaveJobdesk={handleSaveJobdeskItem}
+          onSaveFreeTable={handleSaveFreeTableItem}
           onSaveSop={handleSaveSopStep}
           onSaveFaq={handleSaveFaqItem}
           onSaveSilabus={handleSaveSilabusItem}
@@ -1911,6 +2053,7 @@ export default function App() {
           onClose={() => setConfirmDelete(null)}
         />
       )}
-    </div>
+      </div>
+    </PortalLinkProvider>
   );
 }

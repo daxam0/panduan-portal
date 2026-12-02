@@ -4,7 +4,9 @@ import type {
   IsiRolePlay,
   IsiSOP,
   IsiSilabus,
+  IsiTabelBebas,
   JabatanTerkait,
+  JobdeskItemDisplayType,
   KomentarReview,
   KonfigurasiKategori,
   KonfigurasiOrganisasi,
@@ -278,6 +280,21 @@ export function duplicateDocumentBundle(
       is_updated: false,
     }));
 
+  const clonedFreeTables: IsiTabelBebas[] = (db.Isi_Tabel_Bebas || [])
+    .filter((tbl) => tbl.doc_id === sourceDocId)
+    .map((tbl) => ({
+      ...tbl,
+      tabel_id: createId('ftbl'),
+      doc_id: newDocId,
+      section_id: sectionIdMap.get(tbl.section_id) || tbl.section_id,
+      kolom_headers: (tbl.kolom_headers || []).map((col) => ({ ...col })),
+      baris_data: (tbl.baris_data || []).map((row) => ({
+        ...row,
+        cells: { ...(row.cells || {}) },
+      })),
+      is_updated: false,
+    }));
+
   return {
     newDocId,
     db: {
@@ -285,6 +302,7 @@ export function duplicateDocumentBundle(
       Master_Dokumen: [...db.Master_Dokumen, clonedDoc],
       Struktur_Bagian: [...db.Struktur_Bagian, ...clonedSections],
       Isi_Jobdesk: [...db.Isi_Jobdesk, ...clonedJobdesk],
+      Isi_Tabel_Bebas: [...(db.Isi_Tabel_Bebas || []), ...clonedFreeTables],
       Isi_SOP: [...db.Isi_SOP, ...clonedSOP],
       Isi_Panduan_FAQ: [...db.Isi_Panduan_FAQ, ...clonedFAQ],
       Isi_Silabus: [...(db.Isi_Silabus || []), ...clonedSilabus],
@@ -397,12 +415,17 @@ export function searchPortalDatabase(
 
     for (const sec of db.Struktur_Bagian) {
       if (sec.doc_id !== doc.doc_id) continue;
-      if (`${sec.kode_label} ${sec.judul_bagian}`.toLowerCase().includes(q)) {
+      const cleanDesc = stripRichTextTags(sec.deskripsi_bab || '');
+      const titleMatch = `${sec.kode_label} ${sec.judul_bagian}`.toLowerCase().includes(q);
+      const descMatch = cleanDesc.toLowerCase().includes(q);
+      if (titleMatch || descMatch) {
         matches.push({
           itemId: sec.section_id,
           sectionId: sec.section_id,
           sectionLabel: `${sec.kode_label}. ${sec.judul_bagian}`,
-          snippet: `Bab/Sub-bab: ${sec.kode_label}. ${sec.judul_bagian}`,
+          snippet: descMatch
+            ? buildSnippet(cleanDesc, q)
+            : `Bab/Sub-bab: ${sec.kode_label}. ${sec.judul_bagian}`,
           sourceType: 'judul_bagian',
           isUpdated: false,
         });
@@ -510,6 +533,36 @@ export function searchPortalDatabase(
           ),
           sourceType: 'roleplay',
           isUpdated: rp.is_updated,
+        });
+      }
+    }
+
+    for (const ft of db.Isi_Tabel_Bebas || []) {
+      if (ft.doc_id !== doc.doc_id) continue;
+      const headerTexts = (ft.kolom_headers || []).map((col) => col.judul).join(' ');
+      const cellTexts = (ft.baris_data || [])
+        .flatMap((row) =>
+          (ft.kolom_headers || []).map((col) =>
+            stripRichTextTags(row.cells?.[col.col_id] || '')
+          )
+        )
+        .filter(Boolean)
+        .join(' ');
+      const combined = `${ft.judul_tabel || ''} ${headerTexts} ${cellTexts}`;
+      if (combined.toLowerCase().includes(q)) {
+        const sec = sectionLookup.get(ft.section_id);
+        matches.push({
+          itemId: ft.tabel_id,
+          sectionId: ft.section_id,
+          sectionLabel: sec ? `${sec.kode_label}. ${sec.judul_bagian}` : 'Free Table',
+          snippet: buildSnippet(
+            ft.judul_tabel
+              ? `${ft.judul_tabel} — ${cellTexts || headerTexts}`
+              : cellTexts || headerTexts,
+            q
+          ),
+          sourceType: 'tabel_bebas',
+          isUpdated: ft.is_updated,
         });
       }
     }
@@ -1028,5 +1081,25 @@ export function formatTanggalDisplay(rawDate?: string): string {
   }
 
   return clean;
+}
+
+export function resolveJobdeskDisplayType(
+  item: IsiJobdesk,
+  section?: Pick<StrukturBagian, 'tipe_tampilan'>
+): JobdeskItemDisplayType {
+  if (
+    item.tipe_butir === 'list_poin' ||
+    item.tipe_butir === 'tabel_pasangan' ||
+    item.tipe_butir === 'paragraf_bebas'
+  ) {
+    return item.tipe_butir;
+  }
+  if (
+    section?.tipe_tampilan === 'tabel_pasangan' ||
+    section?.tipe_tampilan === 'paragraf_bebas'
+  ) {
+    return section.tipe_tampilan;
+  }
+  return 'list_poin';
 }
 

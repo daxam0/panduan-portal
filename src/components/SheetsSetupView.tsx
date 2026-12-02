@@ -28,11 +28,15 @@ const SHEET_TABS = [
   },
   {
     name: 'Struktur_Bagian',
-    cols: 'section_id, doc_id, parent_section_id, kode_label, judul_bagian, tipe_tampilan, urutan',
+    cols: 'section_id, doc_id, parent_section_id, kode_label, judul_bagian, tipe_tampilan, urutan, deskripsi_bab',
   },
   {
     name: 'Isi_Jobdesk',
-    cols: 'item_id, doc_id, section_id, urutan, label_kiri, uraian_konten, is_updated',
+    cols: 'item_id, doc_id, section_id, urutan, label_kiri, uraian_konten, is_updated, tipe_butir',
+  },
+  {
+    name: 'Isi_Tabel_Bebas',
+    cols: 'tabel_id, doc_id, section_id, urutan, judul_tabel, kolom_headers_json, baris_data_json, is_updated',
   },
   {
     name: 'Isi_SOP',
@@ -129,7 +133,7 @@ export function SheetsSetupView({
           Integrasi Google Sheets & Script Code.gs
         </h1>
         <p className="text-sm text-neutral-600 max-w-3xl">
-          Hubungkan portal ini ke Google Spreadsheet perusahaan melalui Google Apps Script Web App API agar seluruh perubahan di Mode Edit dan komentar Mode Review tersimpan terpusat di 11 tab Spreadsheet.
+          Hubungkan portal ini ke Google Spreadsheet perusahaan melalui Google Apps Script Web App API agar seluruh perubahan di Mode Edit dan komentar Mode Review tersimpan terpusat di 12 tab Spreadsheet.
         </p>
       </div>
 
@@ -238,22 +242,47 @@ export function SheetsSetupView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
           <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
-            2. Struktur 11 Tab Google Sheets
+            2. Struktur 12 Tab Google Sheets
           </h2>
           <p className="text-xs text-neutral-600 leading-relaxed">
-            Jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> di Apps Script untuk membuat tab baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Isi_RolePlay</code>, <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Konfigurasi_Kategori</code>, <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Komentar_Review</code>) dan melengkapi header kolom secara aman tanpa menghapus data lama:
+            Jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> di Apps Script untuk membuat tab baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Isi_Tabel_Bebas</code>) dan melengkapi kolom baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Struktur_Bagian.deskripsi_bab</code> &amp; <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Isi_Jobdesk.tipe_butir</code>) pada baris header secara aman tanpa menghapus data lama:
           </p>
-          <div className="space-y-3">
-            {SHEET_TABS.map((tab) => (
-              <div key={tab.name} className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1">
-                <div className="font-mono text-xs font-semibold text-[#EA580C]">
-                  {tab.name}
+          <div className="space-y-2.5">
+            {SHEET_TABS.map((tab) => {
+              const isHighlightedTab =
+                tab.name === 'Isi_Tabel_Bebas' ||
+                tab.name === 'Struktur_Bagian' ||
+                tab.name === 'Isi_Jobdesk';
+              return (
+                <div
+                  key={tab.name}
+                  className={`p-3 rounded-lg border space-y-1 ${
+                    isHighlightedTab
+                      ? 'bg-[#FFF7ED]/70 border-[#FED7AA]'
+                      : 'bg-neutral-50 border-neutral-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs font-semibold text-[#EA580C]">
+                      {tab.name}
+                    </span>
+                    {tab.name === 'Isi_Tabel_Bebas' && (
+                      <span className="text-[10px] font-semibold text-[#C2410C]">
+                        Tab Baru
+                      </span>
+                    )}
+                    {(tab.name === 'Struktur_Bagian' || tab.name === 'Isi_Jobdesk') && (
+                      <span className="text-[10px] font-semibold text-[#C2410C]">
+                        + Kolom Baru di Akhir
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-mono text-[11px] text-neutral-600 leading-relaxed break-words">
+                    {tab.cols}
+                  </p>
                 </div>
-                <p className="font-mono text-[11px] text-neutral-600 leading-relaxed break-words">
-                  {tab.cols}
-                </p>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
           <div className="p-4 rounded-lg bg-neutral-50 border border-neutral-200 space-y-1.5 text-xs text-neutral-700">

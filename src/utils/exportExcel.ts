@@ -3,14 +3,16 @@ import type {
   MasterDokumen,
   PortalDatabase,
   StrukturBagian,
+  TipeTampilan,
 } from '../types/portal';
 import {
   buildSectionTree,
   flattenSectionTree,
   formatTanggalDisplay,
   parseFaqAnswerSegments,
+  resolveJobdeskDisplayType,
 } from './portalLogic';
-import { richHtmlToReadableText } from './richText';
+import { isRichTextEmpty, richHtmlToReadableText } from './richText';
 
 const TOTAL_COLS = 9;
 // Total width ~175 chars across 9 columns so all Panduan templates map cleanly onto one cohesive grid
@@ -371,9 +373,38 @@ export async function exportDocumentToExcel(
     });
     secRow.height = 25;
 
+    if (sec.deskripsi_bab && !isRichTextEmpty(sec.deskripsi_bab)) {
+      const descText = richHtmlToReadableText(sec.deskripsi_bab);
+      if (descText) {
+        const descRow = ws.addRow([]);
+        applyMergedRangeStyle(ws, descRow.number, 1, TOTAL_COLS, descText, {
+          font: { size: 9.5, color: { argb: 'FF404040' } },
+          fill: solidFill('FFFAFAFA'),
+        });
+        descRow.height = calculateRowHeight(
+          [{ text: descText, colStart: 1, colEnd: TOTAL_COLS }],
+          15,
+          10,
+          22
+        );
+      }
+    }
+
     const jobdeskItems = db.Isi_Jobdesk.filter(
       (i) => i.section_id === sec.section_id
     ).sort((a, b) => a.urutan - b.urutan);
+    const listItems = jobdeskItems.filter(
+      (i) => resolveJobdeskDisplayType(i, sec) === 'list_poin'
+    );
+    const pairItems = jobdeskItems.filter(
+      (i) => resolveJobdeskDisplayType(i, sec) === 'tabel_pasangan'
+    );
+    const paragraphItems = jobdeskItems.filter(
+      (i) => resolveJobdeskDisplayType(i, sec) === 'paragraf_bebas'
+    );
+    const freeTables = (db.Isi_Tabel_Bebas || [])
+      .filter((t) => t.section_id === sec.section_id)
+      .sort((a, b) => a.urutan - b.urutan);
     const sopSteps = db.Isi_SOP.filter(
       (s) => s.section_id === sec.section_id
     ).sort((a, b) => a.urutan - b.urutan);
@@ -387,102 +418,189 @@ export async function exportDocumentToExcel(
       .filter((r) => r.section_id === sec.section_id)
       .sort((a, b) => a.urutan - b.urutan);
 
-    if (sec.tipe_tampilan === 'list_poin') {
-      if (jobdeskItems.length === 0) return;
-      addTableHeaderRow(ws, [
-        { label: 'No', colStart: 1, colEnd: 1, align: 'center' },
-        { label: 'Uraian Poin', colStart: 2, colEnd: TOTAL_COLS },
-      ]);
-      jobdeskItems.forEach((item, idx) => {
-        const text = richHtmlToReadableText(item.uraian_konten);
-        const r = ws.addRow([]);
-        const rowFill = item.is_updated ? solidFill('FFFFF7ED') : undefined;
-        applyMergedRangeStyle(ws, r.number, 1, 1, idx + 1, {
-          font: { bold: true, size: 9.5, color: { argb: 'FF525252' } },
-          fill: rowFill,
-          alignment: { horizontal: 'center', vertical: 'top' },
-        });
-        applyMergedRangeStyle(
-          ws,
-          r.number,
-          2,
-          TOTAL_COLS,
-          item.is_updated ? `[Diperbarui] ${text}` : text,
-          {
+    const ALL_CONTENT_TYPES: TipeTampilan[] = [
+      'list_poin',
+      'tabel_pasangan',
+      'tabel_bebas',
+      'tabel_sop',
+      'daftar_faq',
+      'tabel_silabus',
+      'tabel_roleplay',
+      'paragraf_bebas',
+    ];
+    const orderedTypes: TipeTampilan[] = [
+      sec.tipe_tampilan,
+      ...ALL_CONTENT_TYPES.filter((t) => t !== sec.tipe_tampilan),
+    ];
+
+    for (const contentType of orderedTypes) {
+      if (contentType === 'list_poin' && listItems.length > 0) {
+        addTableHeaderRow(ws, [
+          { label: 'No', colStart: 1, colEnd: 1, align: 'center' },
+          { label: 'Uraian Poin', colStart: 2, colEnd: TOTAL_COLS },
+        ]);
+        listItems.forEach((item, idx) => {
+          const text = richHtmlToReadableText(item.uraian_konten);
+          const r = ws.addRow([]);
+          const rowFill = item.is_updated ? solidFill('FFFFF7ED') : undefined;
+          applyMergedRangeStyle(ws, r.number, 1, 1, idx + 1, {
+            font: { bold: true, size: 9.5, color: { argb: 'FF525252' } },
             fill: rowFill,
-          }
-        );
-        r.height = calculateRowHeight([
-          { text, colStart: 2, colEnd: TOTAL_COLS },
-        ]);
-      });
-      return;
-    }
-
-    if (sec.tipe_tampilan === 'tabel_pasangan') {
-      if (jobdeskItems.length === 0) return;
-      addTableHeaderRow(ws, [
-        { label: 'Atribut / Aspek', colStart: 1, colEnd: 3 },
-        { label: 'Keterangan / Spesifikasi', colStart: 4, colEnd: TOTAL_COLS },
-      ]);
-      jobdeskItems.forEach((item, idx) => {
-        const leftLabel = item.label_kiri || `Atribut ${idx + 1}`;
-        const rightText = richHtmlToReadableText(item.uraian_konten);
-        const r = ws.addRow([]);
-        applyMergedRangeStyle(ws, r.number, 1, 3, leftLabel, {
-          font: { bold: true, size: 10, color: { argb: 'FF404040' } },
-          fill: solidFill(item.is_updated ? 'FFFFF7ED' : 'FFF4F4F5'),
+            alignment: { horizontal: 'center', vertical: 'top' },
+          });
+          applyMergedRangeStyle(
+            ws,
+            r.number,
+            2,
+            TOTAL_COLS,
+            item.is_updated ? `[Diperbarui] ${text}` : text,
+            {
+              fill: rowFill,
+            }
+          );
+          r.height = calculateRowHeight([
+            { text, colStart: 2, colEnd: TOTAL_COLS },
+          ]);
         });
-        applyMergedRangeStyle(
-          ws,
-          r.number,
-          4,
-          TOTAL_COLS,
-          item.is_updated ? `[Diperbarui] ${rightText}` : rightText,
-          {
-            fill: item.is_updated ? solidFill('FFFFF7ED') : undefined,
-          }
-        );
-        r.height = calculateRowHeight([
-          { text: leftLabel, colStart: 1, colEnd: 3 },
-          { text: rightText, colStart: 4, colEnd: TOTAL_COLS },
+      }
+
+      if (contentType === 'tabel_pasangan' && pairItems.length > 0) {
+        addTableHeaderRow(ws, [
+          { label: 'Atribut / Aspek', colStart: 1, colEnd: 3 },
+          { label: 'Keterangan / Spesifikasi', colStart: 4, colEnd: TOTAL_COLS },
         ]);
-      });
-      return;
-    }
-
-    if (sec.tipe_tampilan === 'paragraf_bebas') {
-      if (jobdeskItems.length === 0) return;
-      jobdeskItems.forEach((item) => {
-        const body = richHtmlToReadableText(item.uraian_konten);
-        const label = (item.label_kiri || '').trim();
-        const r = ws.addRow([]);
-        if (label) {
-          applyMergedRangeStyle(ws, r.number, 1, 3, label, {
-            font: { bold: true, size: 10, color: { argb: 'FF171717' } },
-            fill: solidFill(item.is_updated ? 'FFFFF7ED' : 'FFFAFAFA'),
+        pairItems.forEach((item, idx) => {
+          const leftLabel = item.label_kiri || `Atribut ${idx + 1}`;
+          const rightText = richHtmlToReadableText(item.uraian_konten);
+          const r = ws.addRow([]);
+          applyMergedRangeStyle(ws, r.number, 1, 3, leftLabel, {
+            font: { bold: true, size: 10, color: { argb: 'FF404040' } },
+            fill: solidFill(item.is_updated ? 'FFFFF7ED' : 'FFF4F4F5'),
           });
-          applyMergedRangeStyle(ws, r.number, 4, TOTAL_COLS, body, {
-            fill: item.is_updated ? solidFill('FFFFF7ED') : undefined,
-          });
+          applyMergedRangeStyle(
+            ws,
+            r.number,
+            4,
+            TOTAL_COLS,
+            item.is_updated ? `[Diperbarui] ${rightText}` : rightText,
+            {
+              fill: item.is_updated ? solidFill('FFFFF7ED') : undefined,
+            }
+          );
           r.height = calculateRowHeight([
-            { text: label, colStart: 1, colEnd: 3 },
-            { text: body, colStart: 4, colEnd: TOTAL_COLS },
+            { text: leftLabel, colStart: 1, colEnd: 3 },
+            { text: rightText, colStart: 4, colEnd: TOTAL_COLS },
           ]);
-        } else {
-          applyMergedRangeStyle(ws, r.number, 1, TOTAL_COLS, body, {
-            fill: item.is_updated ? solidFill('FFFFF7ED') : undefined,
-          });
-          r.height = calculateRowHeight([
-            { text: body, colStart: 1, colEnd: TOTAL_COLS },
-          ]);
-        }
-      });
-      return;
-    }
+        });
+      }
 
-    if (sec.tipe_tampilan === 'tabel_sop') {
-      if (sopSteps.length === 0) return;
+      if (contentType === 'tabel_bebas' && freeTables.length > 0) {
+        freeTables.forEach((ft) => {
+          const cols = ft.kolom_headers || [];
+          if (cols.length === 0) return;
+          const totalWidthCols = Math.max(TOTAL_COLS, cols.length);
+
+          if (ft.judul_tabel && ft.judul_tabel.trim()) {
+            const capRow = ws.addRow([]);
+            applyMergedRangeStyle(
+              ws,
+              capRow.number,
+              1,
+              totalWidthCols,
+              ft.judul_tabel.trim(),
+              {
+                font: { bold: true, size: 10, color: { argb: 'FF171717' } },
+                fill: solidFill(ft.is_updated ? 'FFFFF7ED' : 'FFFAFAFA'),
+              }
+            );
+            capRow.height = 22;
+          }
+
+          const n = cols.length;
+          const spans: Array<{ colStart: number; colEnd: number }> = [];
+          if (n <= TOTAL_COLS) {
+            const base = Math.floor(TOTAL_COLS / n);
+            const rem = TOTAL_COLS % n;
+            let cur = 1;
+            for (let i = 0; i < n; i += 1) {
+              const w = base + (i < rem ? 1 : 0);
+              spans.push({ colStart: cur, colEnd: cur + w - 1 });
+              cur += w;
+            }
+          } else {
+            for (let i = 0; i < n; i += 1) {
+              spans.push({ colStart: i + 1, colEnd: i + 1 });
+            }
+          }
+
+          addTableHeaderRow(
+            ws,
+            cols.map((col, idx) => ({
+              label: col.judul || `Kolom ${idx + 1}`,
+              colStart: spans[idx].colStart,
+              colEnd: spans[idx].colEnd,
+            }))
+          );
+
+          (ft.baris_data || []).forEach((row) => {
+            const r = ws.addRow([]);
+            const rowFill = ft.is_updated ? solidFill('FFFFF7ED') : undefined;
+            const heightSpans: Array<{
+              text: string;
+              colStart: number;
+              colEnd: number;
+            }> = [];
+
+            cols.forEach((col, idx) => {
+              const txt = richHtmlToReadableText(row.cells?.[col.col_id] || '') || '-';
+              applyMergedRangeStyle(
+                ws,
+                r.number,
+                spans[idx].colStart,
+                spans[idx].colEnd,
+                txt,
+                { fill: rowFill }
+              );
+              heightSpans.push({
+                text: txt,
+                colStart: spans[idx].colStart,
+                colEnd: spans[idx].colEnd,
+              });
+            });
+            r.height = calculateRowHeight(heightSpans);
+          });
+        });
+      }
+
+      if (contentType === 'paragraf_bebas' && paragraphItems.length > 0) {
+        paragraphItems.forEach((item) => {
+          const body = richHtmlToReadableText(item.uraian_konten);
+          const label = (item.label_kiri || '').trim();
+          const r = ws.addRow([]);
+          if (label) {
+            applyMergedRangeStyle(ws, r.number, 1, 3, label, {
+              font: { bold: true, size: 10, color: { argb: 'FF171717' } },
+              fill: solidFill(item.is_updated ? 'FFFFF7ED' : 'FFFAFAFA'),
+            });
+            applyMergedRangeStyle(ws, r.number, 4, TOTAL_COLS, body, {
+              fill: item.is_updated ? solidFill('FFFFF7ED') : undefined,
+            });
+            r.height = calculateRowHeight([
+              { text: label, colStart: 1, colEnd: 3 },
+              { text: body, colStart: 4, colEnd: TOTAL_COLS },
+            ]);
+          } else {
+            applyMergedRangeStyle(ws, r.number, 1, TOTAL_COLS, body, {
+              fill: item.is_updated ? solidFill('FFFFF7ED') : undefined,
+            });
+            r.height = calculateRowHeight([
+              { text: body, colStart: 1, colEnd: TOTAL_COLS },
+            ]);
+          }
+        });
+      }
+
+      if (contentType === 'tabel_sop' && sopSteps.length > 0) {
       addTableHeaderRow(ws, [
         { label: 'No', colStart: 1, colEnd: 1, align: 'center' },
         { label: 'Tugas Intisari', colStart: 2, colEnd: 3 },
@@ -525,11 +643,9 @@ export async function exportDocumentToExcel(
           { text: step.pic || '-', colStart: 9, colEnd: 9 },
         ]);
       });
-      return;
     }
 
-    if (sec.tipe_tampilan === 'daftar_faq') {
-      if (faqItems.length === 0) return;
+    if (contentType === 'daftar_faq' && faqItems.length > 0) {
       addTableHeaderRow(ws, [
         { label: 'No', colStart: 1, colEnd: 1, align: 'center' },
         { label: 'Sifat', colStart: 2, colEnd: 2 },
@@ -586,11 +702,9 @@ export async function exportDocumentToExcel(
           { text: noteText, colStart: 8, colEnd: 9 },
         ]);
       });
-      return;
     }
 
-    if (sec.tipe_tampilan === 'tabel_silabus') {
-      if (silabusItems.length === 0) return;
+    if (contentType === 'tabel_silabus' && silabusItems.length > 0) {
       addTableHeaderRow(ws, [
         { label: 'Bulan', colStart: 1, colEnd: 1 },
         { label: 'Minggu', colStart: 2, colEnd: 2 },
@@ -641,11 +755,9 @@ export async function exportDocumentToExcel(
           { text: note, colStart: 9, colEnd: 9 },
         ]);
       });
-      return;
     }
 
-    if (sec.tipe_tampilan === 'tabel_roleplay') {
-      if (rolePlayItems.length === 0) return;
+    if (contentType === 'tabel_roleplay' && rolePlayItems.length > 0) {
       const roleALabel = rolePlayItems[0]?.label_peran_a || 'Peran A';
       const roleBLabel = rolePlayItems[0]?.label_peran_b || 'Peran B';
       addTableHeaderRow(ws, [
@@ -683,6 +795,7 @@ export async function exportDocumentToExcel(
           { text: evalText, colStart: 8, colEnd: 9 },
         ]);
       });
+    }
     }
   };
 

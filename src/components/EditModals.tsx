@@ -1,13 +1,28 @@
-import { AlertCircle, KeyRound, MessageSquare, X } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  KeyRound,
+  MessageSquare,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import {
+  type FreeTableColumn,
+  type FreeTableRow,
   type IsiJobdesk,
   type IsiPanduanFAQ,
   type IsiRolePlay,
   type IsiSOP,
   type IsiSilabus,
+  type IsiTabelBebas,
   type JabatanTerkait,
   type JenisPerubahan,
+  type JobdeskItemDisplayType,
   type KategoriMenu,
   type KonfigurasiKategori,
   type KonfigurasiOrganisasi,
@@ -19,6 +34,7 @@ import {
   type TipeTemplate,
 } from '../types/portal';
 import {
+  createId,
   getBagianOptions,
   getDivisiOptions,
   getJabatanOptions,
@@ -32,11 +48,13 @@ import { RichTextEditor } from './RichTextEditor';
 function ModalFrame({
   title,
   subtitle,
+  maxWidthClass = 'max-w-xl',
   onClose,
   children,
 }: {
   title: string;
   subtitle?: string;
+  maxWidthClass?: string;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -47,7 +65,9 @@ function ModalFrame({
       aria-labelledby="modal-title"
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
     >
-      <div className="bg-white border border-neutral-200 rounded-xl shadow-lg w-full max-w-xl max-h-[90vh] overflow-y-auto">
+      <div
+        className={`bg-white border border-neutral-200 rounded-xl shadow-lg w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto`}
+      >
         <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-neutral-200">
           <div>
             <h2 id="modal-title" className="text-lg font-semibold text-neutral-900">
@@ -996,6 +1016,7 @@ export function SectionFormModal({
     kode_label: string;
     judul_bagian: string;
     tipe_tampilan: TipeTampilan;
+    deskripsi_bab: string;
   }) => void;
   onClose: () => void;
 }) {
@@ -1005,6 +1026,9 @@ export function SectionFormModal({
   const [judulBagian, setJudulBagian] = useState(initialSection?.judul_bagian || '');
   const [tipeTampilan, setTipeTampilan] = useState<TipeTampilan>(
     initialSection?.tipe_tampilan || parentSection?.tipe_tampilan || 'list_poin'
+  );
+  const [deskripsiBab, setDeskripsiBab] = useState(
+    initialSection?.deskripsi_bab || ''
   );
   const [error, setError] = useState('');
 
@@ -1018,6 +1042,7 @@ export function SectionFormModal({
       kode_label: kodeLabel.trim(),
       judul_bagian: judulBagian.trim(),
       tipe_tampilan: tipeTampilan,
+      deskripsi_bab: sanitizeRichHtml(deskripsiBab),
     });
   };
 
@@ -1059,6 +1084,7 @@ export function SectionFormModal({
             >
               <option value="list_poin">list_poin (Daftar Poin Bernomor)</option>
               <option value="tabel_pasangan">tabel_pasangan (Tabel 2 Kolom)</option>
+              <option value="tabel_bebas">tabel_bebas (Free Table — Kolom &amp; Header Bebas)</option>
               <option value="tabel_sop">tabel_sop (Langkah Kerja SOP)</option>
               <option value="daftar_faq">daftar_faq (Kartu Q&amp;A &amp; Skrip)</option>
               <option value="tabel_silabus">tabel_silabus (Tabel Silabus Training)</option>
@@ -1080,6 +1106,19 @@ export function SectionFormModal({
             onChange={(e) => setJudulBagian(e.target.value)}
             placeholder="Contoh: Kontrol Visual Merchandising & Size"
             className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="sec-deskripsi" className="block font-semibold text-neutral-700 mb-1">
+            Free Text / Pengantar Bab (Opsional)
+          </label>
+          <RichTextEditor
+            id="sec-deskripsi"
+            minRows={2}
+            value={deskripsiBab}
+            onChange={setDeskripsiBab}
+            placeholder="Tambahkan keterangan pembuka, konteks, atau tautan dokumen terkait untuk Bab / Sub-Bab ini..."
           />
         </div>
 
@@ -1107,16 +1146,45 @@ export function SectionFormModal({
 
 /* ==================== 5. CONTENT ITEM CREATE / EDIT MODAL ==================== */
 export type ContentModalContext =
-  | { kind: 'jobdesk'; section: StrukturBagian; item?: IsiJobdesk }
+  | {
+      kind: 'jobdesk';
+      section: StrukturBagian;
+      item?: IsiJobdesk;
+      displayType?: JobdeskItemDisplayType;
+    }
+  | { kind: 'free_table'; section: StrukturBagian; freeTable?: IsiTabelBebas }
   | { kind: 'sop'; section: StrukturBagian; step?: IsiSOP }
   | { kind: 'faq'; section: StrukturBagian; faq?: IsiPanduanFAQ }
   | { kind: 'silabus'; section: StrukturBagian; silabus?: IsiSilabus }
   | { kind: 'roleplay'; section: StrukturBagian; roleplay?: IsiRolePlay };
 
+function getContentModalTypeLabel(context: ContentModalContext): string {
+  if (context.kind === 'jobdesk') {
+    const dtype =
+      context.displayType ||
+      context.item?.tipe_butir ||
+      (context.section.tipe_tampilan === 'tabel_pasangan' ||
+      context.section.tipe_tampilan === 'paragraf_bebas'
+        ? context.section.tipe_tampilan
+        : 'list_poin');
+    if (dtype === 'tabel_pasangan') return 'Tipe Konten: Tabel 2 Kolom (tabel_pasangan)';
+    if (dtype === 'paragraf_bebas') return 'Tipe Konten: Paragraf Bebas (paragraf_bebas)';
+    return 'Tipe Konten: Daftar Poin Bernomor (list_poin)';
+  }
+  if (context.kind === 'free_table') {
+    return 'Tipe Konten: Free Table — Header & Kolom Bebas (tabel_bebas)';
+  }
+  if (context.kind === 'sop') return 'Tipe Konten: Langkah Kerja SOP (tabel_sop)';
+  if (context.kind === 'faq') return 'Tipe Konten: Kartu Q&A & Skrip (daftar_faq)';
+  if (context.kind === 'silabus') return 'Tipe Konten: Tabel Silabus (tabel_silabus)';
+  return 'Tipe Konten: Simulasi Role Play (tabel_roleplay)';
+}
+
 export function ContentItemModal({
   context,
   availableSections,
   onSaveJobdesk,
+  onSaveFreeTable,
   onSaveSop,
   onSaveFaq,
   onSaveSilabus,
@@ -1127,6 +1195,10 @@ export function ContentItemModal({
   availableSections: Array<{ node: StrukturBagian; depth: number }>;
   onSaveJobdesk: (
     data: Omit<IsiJobdesk, 'item_id' | 'doc_id' | 'urutan'>,
+    existingId?: string
+  ) => void;
+  onSaveFreeTable: (
+    data: Omit<IsiTabelBebas, 'tabel_id' | 'doc_id' | 'urutan'>,
     existingId?: string
   ) => void;
   onSaveSop: (
@@ -1151,22 +1223,58 @@ export function ContentItemModal({
   const [isUpdated, setIsUpdated] = useState(
     context.kind === 'jobdesk'
       ? context.item?.is_updated ?? false
-      : context.kind === 'sop'
-        ? context.step?.is_updated ?? false
-        : context.kind === 'faq'
-          ? context.faq?.is_updated ?? false
-          : context.kind === 'silabus'
-            ? context.silabus?.is_updated ?? false
-            : context.roleplay?.is_updated ?? false
+      : context.kind === 'free_table'
+        ? context.freeTable?.is_updated ?? false
+        : context.kind === 'sop'
+          ? context.step?.is_updated ?? false
+          : context.kind === 'faq'
+            ? context.faq?.is_updated ?? false
+            : context.kind === 'silabus'
+              ? context.silabus?.is_updated ?? false
+              : context.roleplay?.is_updated ?? false
   );
 
   // Jobdesk / Paragraf fields
+  const resolvedJobdeskType: JobdeskItemDisplayType =
+    context.kind === 'jobdesk'
+      ? context.displayType ||
+        context.item?.tipe_butir ||
+        (context.section.tipe_tampilan === 'tabel_pasangan' ||
+        context.section.tipe_tampilan === 'paragraf_bebas'
+          ? context.section.tipe_tampilan
+          : 'list_poin')
+      : 'list_poin';
+
   const [labelKiri, setLabelKiri] = useState(
     context.kind === 'jobdesk' ? context.item?.label_kiri || '' : ''
   );
   const [uraianKonten, setUraianKonten] = useState(
     context.kind === 'jobdesk' ? context.item?.uraian_konten || '' : ''
   );
+
+  // Free Table fields
+  const [ftJudul, setFtJudul] = useState(
+    context.kind === 'free_table' ? context.freeTable?.judul_tabel || '' : ''
+  );
+  const [ftColumns, setFtColumns] = useState<FreeTableColumn[]>(() => {
+    if (context.kind === 'free_table' && context.freeTable?.kolom_headers?.length) {
+      return context.freeTable.kolom_headers.map((col) => ({ ...col }));
+    }
+    return [
+      { col_id: createId('col'), judul: 'Kolom 1' },
+      { col_id: createId('col'), judul: 'Kolom 2' },
+      { col_id: createId('col'), judul: 'Kolom 3' },
+    ];
+  });
+  const [ftRows, setFtRows] = useState<FreeTableRow[]>(() => {
+    if (context.kind === 'free_table' && context.freeTable?.baris_data?.length) {
+      return context.freeTable.baris_data.map((r) => ({
+        row_id: r.row_id,
+        cells: { ...r.cells },
+      }));
+    }
+    return [{ row_id: createId('row'), cells: {} }];
+  });
 
   // SOP fields
   const [tugasIntisari, setTugasIntisari] = useState(
@@ -1182,7 +1290,7 @@ export function ContentItemModal({
     context.kind === 'sop' ? context.step?.periode_situasi || 'Harian' : 'Harian'
   );
   const [pic, setPic] = useState(
-    context.kind === 'sop' ? context.step?.pic || 'SPV & JS' : 'SPV & JS'
+    context.kind === 'sop' ? context.step?.pic || '' : ''
   );
 
   // FAQ fields
@@ -1251,6 +1359,72 @@ export function ContentItemModal({
 
   const [error, setError] = useState('');
 
+  const addFtColumn = () => {
+    setFtColumns((prev) => [
+      ...prev,
+      { col_id: createId('col'), judul: `Kolom ${prev.length + 1}` },
+    ]);
+  };
+
+  const removeFtColumn = (colId: string) => {
+    if (ftColumns.length <= 1) return;
+    setFtColumns((prev) => prev.filter((c) => c.col_id !== colId));
+    setFtRows((prev) =>
+      prev.map((row) => {
+        const nextCells = { ...row.cells };
+        delete nextCells[colId];
+        return { ...row, cells: nextCells };
+      })
+    );
+  };
+
+  const moveFtColumn = (idx: number, dir: -1 | 1) => {
+    const swapIdx = idx + dir;
+    if (swapIdx < 0 || swapIdx >= ftColumns.length) return;
+    setFtColumns((prev) => {
+      const next = prev.slice();
+      const tmp = next[idx];
+      next[idx] = next[swapIdx];
+      next[swapIdx] = tmp;
+      return next;
+    });
+  };
+
+  const updateFtColTitle = (colId: string, judul: string) => {
+    setFtColumns((prev) =>
+      prev.map((c) => (c.col_id === colId ? { ...c, judul } : c))
+    );
+  };
+
+  const addFtRow = () => {
+    setFtRows((prev) => [...prev, { row_id: createId('row'), cells: {} }]);
+  };
+
+  const removeFtRow = (rowId: string) => {
+    if (ftRows.length <= 1) return;
+    setFtRows((prev) => prev.filter((r) => r.row_id !== rowId));
+  };
+
+  const moveFtRow = (idx: number, dir: -1 | 1) => {
+    const swapIdx = idx + dir;
+    if (swapIdx < 0 || swapIdx >= ftRows.length) return;
+    setFtRows((prev) => {
+      const next = prev.slice();
+      const tmp = next[idx];
+      next[idx] = next[swapIdx];
+      next[swapIdx] = tmp;
+      return next;
+    });
+  };
+
+  const updateFtCell = (rowId: string, colId: string, html: string) => {
+    setFtRows((prev) =>
+      prev.map((r) =>
+        r.row_id === rowId ? { ...r, cells: { ...r.cells, [colId]: html } } : r
+      )
+    );
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (context.kind === 'jobdesk') {
@@ -1261,11 +1435,48 @@ export function ContentItemModal({
       onSaveJobdesk(
         {
           section_id: targetSectionId,
+          tipe_butir: resolvedJobdeskType,
           label_kiri: labelKiri.trim(),
           uraian_konten: sanitizeRichHtml(uraianKonten),
           is_updated: isUpdated,
         },
         context.item?.item_id
+      );
+    } else if (context.kind === 'free_table') {
+      const cleanedCols = ftColumns.map((c) => ({
+        col_id: c.col_id,
+        judul: c.judul.trim(),
+      }));
+      if (cleanedCols.length === 0 || cleanedCols.some((c) => !c.judul)) {
+        setError('Semua header kolom tabel wajib diisi.');
+        return;
+      }
+      if (ftRows.length === 0) {
+        setError('Tambahkan minimal 1 baris data tabel.');
+        return;
+      }
+      const cleanedRows: FreeTableRow[] = ftRows.map((row) => {
+        const cleanedCells: Record<string, string> = {};
+        for (const col of cleanedCols) {
+          const val = sanitizeRichHtml(row.cells[col.col_id] || '');
+          if (val) {
+            cleanedCells[col.col_id] = val;
+          }
+        }
+        return {
+          row_id: row.row_id,
+          cells: cleanedCells,
+        };
+      });
+      onSaveFreeTable(
+        {
+          section_id: targetSectionId,
+          judul_tabel: ftJudul.trim(),
+          kolom_headers: cleanedCols,
+          baris_data: cleanedRows,
+          is_updated: isUpdated,
+        },
+        context.freeTable?.tabel_id
       );
     } else if (context.kind === 'sop') {
       if (!tugasIntisari.trim() || isRichTextEmpty(uraianTugas)) {
@@ -1279,7 +1490,7 @@ export function ContentItemModal({
           uraian_tugas: sanitizeRichHtml(uraianTugas),
           output_standar_hasil: sanitizeRichHtml(outputStandar),
           periode_situasi: periodeSituasi.trim() || 'Harian',
-          pic: pic.trim() || 'Tim Toko',
+          pic: pic.trim(),
           is_updated: isUpdated,
         },
         context.step?.step_id
@@ -1348,6 +1559,8 @@ export function ContentItemModal({
   return (
     <ModalFrame
       title={`Kelola Butir (${context.section.kode_label}. ${context.section.judul_bagian})`}
+      subtitle={getContentModalTypeLabel(context)}
+      maxWidthClass={context.kind === 'free_table' ? 'max-w-4xl' : 'max-w-xl'}
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
@@ -1372,11 +1585,11 @@ export function ContentItemModal({
 
         {context.kind === 'jobdesk' && (
           <>
-            {(context.section.tipe_tampilan === 'tabel_pasangan' ||
-              context.section.tipe_tampilan === 'paragraf_bebas') && (
+            {(resolvedJobdeskType === 'tabel_pasangan' ||
+              resolvedJobdeskType === 'paragraf_bebas') && (
               <div>
                 <label htmlFor="jd-label" className="block font-semibold text-neutral-700 mb-1">
-                  {context.section.tipe_tampilan === 'tabel_pasangan'
+                  {resolvedJobdeskType === 'tabel_pasangan'
                     ? 'Label Kiri (Contoh: Tanggung Jawab / Hardskill)'
                     : 'Sub-Judul Paragraf (Opsional)'}
                 </label>
@@ -1398,10 +1611,183 @@ export function ContentItemModal({
                 minRows={4}
                 value={uraianKonten}
                 onChange={setUraianKonten}
-                placeholder="Ketik uraian konten. Gunakan toolbar di atas untuk Tebal, Miring, Garis Bawah, Numbering, atau Bulleting..."
+                placeholder="Ketik uraian konten. Gunakan toolbar di atas untuk Tebal, Miring, Garis Bawah, Numbering, Bulleting, atau Tautan Dokumen..."
               />
             </div>
           </>
+        )}
+
+        {context.kind === 'free_table' && (
+          <div className="space-y-4">
+            <div>
+              <label htmlFor="ft-judul" className="block font-semibold text-neutral-700 mb-1">
+                Judul / Keterangan Tabel (Opsional)
+              </label>
+              <input
+                id="ft-judul"
+                type="text"
+                value={ftJudul}
+                onChange={(e) => setFtJudul(e.target.value)}
+                placeholder="Contoh: Matriks Jadwal Shift & Tanggung Jawab / Daftar Kode Ukuran"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+              />
+            </div>
+
+            {/* Konfigurasi Kolom & Header */}
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-semibold text-neutral-900">
+                    Header Kolom Tabel ({ftColumns.length} Kolom)
+                  </h3>
+                  <p className="text-[11px] text-neutral-500">
+                    Tambah, hapus, atau ubah urutan judul kolom sesuai kebutuhan tabel Anda.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addFtColumn}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                  <span>Tambah Kolom</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {ftColumns.map((col, colIdx) => (
+                  <div
+                    key={col.col_id}
+                    className="flex items-center gap-1.5 bg-white border border-neutral-200 rounded-lg p-1.5"
+                  >
+                    <span className="font-mono text-[11px] font-semibold text-neutral-400 pl-1.5 shrink-0">
+                      #{colIdx + 1}
+                    </span>
+                    <input
+                      type="text"
+                      value={col.judul}
+                      onChange={(e) => updateFtColTitle(col.col_id, e.target.value)}
+                      placeholder={`Judul Kolom ${colIdx + 1}`}
+                      aria-label={`Judul Kolom ${colIdx + 1}`}
+                      className="flex-1 min-w-0 px-2 py-1 text-xs border border-neutral-200 rounded focus:outline-none focus:border-[#EA580C]"
+                    />
+                    <button
+                      type="button"
+                      disabled={colIdx === 0}
+                      onClick={() => moveFtColumn(colIdx, -1)}
+                      title="Geser Kolom ke Kiri"
+                      className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={colIdx === ftColumns.length - 1}
+                      onClick={() => moveFtColumn(colIdx, 1)}
+                      title="Geser Kolom ke Kanan"
+                      className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={ftColumns.length <= 1}
+                      onClick={() => removeFtColumn(col.col_id)}
+                      title="Hapus Kolom"
+                      className="p-1 text-neutral-400 hover:text-red-700 disabled:opacity-30 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Daftar Baris Data */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold text-neutral-900">
+                  Isi Baris Tabel ({ftRows.length} Baris)
+                </h3>
+                <button
+                  type="button"
+                  onClick={addFtRow}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] hover:bg-[#FFEDD5] text-xs font-semibold text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Tambah Baris</span>
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {ftRows.map((row, rowIdx) => (
+                  <div
+                    key={row.row_id}
+                    className="rounded-xl border border-neutral-200 bg-white overflow-hidden"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-neutral-50 border-b border-neutral-200">
+                      <span className="font-mono text-[11px] font-semibold text-neutral-700">
+                        Baris {rowIdx + 1}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          disabled={rowIdx === 0}
+                          onClick={() => moveFtRow(rowIdx, -1)}
+                          title="Geser Baris ke Atas"
+                          className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={rowIdx === ftRows.length - 1}
+                          onClick={() => moveFtRow(rowIdx, 1)}
+                          title="Geser Baris ke Bawah"
+                          className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                        >
+                          <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={ftRows.length <= 1}
+                          onClick={() => removeFtRow(row.row_id)}
+                          title="Hapus Baris"
+                          className="p-1 rounded hover:bg-red-50 text-neutral-400 hover:text-red-700 disabled:opacity-30 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`p-3 grid grid-cols-1 ${
+                        ftColumns.length >= 2 ? 'md:grid-cols-2' : ''
+                      } gap-3`}
+                    >
+                      {ftColumns.map((col, cIdx) => (
+                        <div key={`${row.row_id}-${col.col_id}`}>
+                          <label
+                            htmlFor={`ft-${row.row_id}-${col.col_id}`}
+                            className="block font-semibold text-neutral-700 mb-1"
+                          >
+                            {col.judul.trim() || `Kolom ${cIdx + 1}`}
+                          </label>
+                          <RichTextEditor
+                            id={`ft-${row.row_id}-${col.col_id}`}
+                            minRows={2}
+                            value={row.cells[col.col_id] || ''}
+                            onChange={(html) => updateFtCell(row.row_id, col.col_id, html)}
+                            placeholder={`Isi ${col.judul.trim() || `Kolom ${cIdx + 1}`}...`}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
 
         {context.kind === 'sop' && (
@@ -1465,7 +1851,7 @@ export function ContentItemModal({
                   type="text"
                   value={pic}
                   onChange={(e) => setPic(e.target.value)}
-                  placeholder="SPV & JS / KAS"
+                  placeholder="Contoh: SPV & JS / Kasir"
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
                 />
               </div>

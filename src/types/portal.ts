@@ -27,6 +27,7 @@ export type StatusBadge = 'Normal' | 'BARU' | 'REVISI';
 export type TipeTampilan =
   | 'list_poin'
   | 'tabel_pasangan'
+  | 'tabel_bebas'
   | 'tabel_sop'
   | 'daftar_faq'
   | 'tabel_silabus'
@@ -93,7 +94,13 @@ export interface StrukturBagian {
   judul_bagian: string;
   tipe_tampilan: TipeTampilan;
   urutan: number;
+  deskripsi_bab?: string;
 }
+
+export type JobdeskItemDisplayType =
+  | 'list_poin'
+  | 'tabel_pasangan'
+  | 'paragraf_bebas';
 
 export interface IsiJobdesk {
   item_id: string;
@@ -102,6 +109,28 @@ export interface IsiJobdesk {
   urutan: number;
   label_kiri: string;
   uraian_konten: string;
+  is_updated: boolean;
+  tipe_butir?: JobdeskItemDisplayType;
+}
+
+export interface FreeTableColumn {
+  col_id: string;
+  judul: string;
+}
+
+export interface FreeTableRow {
+  row_id: string;
+  cells: Record<string, string>;
+}
+
+export interface IsiTabelBebas {
+  tabel_id: string;
+  doc_id: string;
+  section_id: string;
+  urutan: number;
+  judul_tabel: string;
+  kolom_headers: FreeTableColumn[];
+  baris_data: FreeTableRow[];
   is_updated: boolean;
 }
 
@@ -191,6 +220,7 @@ export interface PortalDatabase {
   Master_Dokumen: MasterDokumen[];
   Struktur_Bagian: StrukturBagian[];
   Isi_Jobdesk: IsiJobdesk[];
+  Isi_Tabel_Bebas?: IsiTabelBebas[];
   Isi_SOP: IsiSOP[];
   Isi_Panduan_FAQ: IsiPanduanFAQ[];
   Isi_Silabus: IsiSilabus[];
@@ -210,7 +240,15 @@ export interface SearchMatchItem {
   sectionId: string;
   sectionLabel: string;
   snippet: string;
-  sourceType: 'judul_bagian' | 'jobdesk' | 'sop' | 'faq' | 'silabus' | 'roleplay' | 'dokumen';
+  sourceType:
+    | 'judul_bagian'
+    | 'jobdesk'
+    | 'tabel_bebas'
+    | 'sop'
+    | 'faq'
+    | 'silabus'
+    | 'roleplay'
+    | 'dokumen';
   isUpdated: boolean;
 }
 

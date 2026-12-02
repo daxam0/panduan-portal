@@ -32,6 +32,7 @@ import {
   renameJabatanInOrg,
   renameKategoriConfig,
   reorderSiblingSection,
+  resolveJobdeskDisplayType,
   searchPortalDatabase,
   updateKategoriTemplate,
 } from './portalLogic';
@@ -1053,6 +1054,172 @@ test('buildDocumentPdf builds shared A4 Portrait and Landscape PDF instances ide
   assert.equal(landscape.filename, portrait.filename);
   assert.equal(landscape.pdf.getNumberOfPages() >= 1, true);
 });
+
+test('rich text sanitizer preserves internal document/section hyperlinks and strips unsafe external hrefs', () => {
+  const input =
+    '<p>Lihat <a href="javascript:alert(1)" data-doc-id="doc-sop-1" data-section-id="sec-b" onclick="hack()"><strong>SOP/O/01</strong> · Kasir</a> dan <a href="https://evil.example">tautan luar</a>.</p>';
+  const clean = sanitizeRichHtml(input);
+  assert.equal(clean.includes('javascript:'), false);
+  assert.equal(clean.includes('href='), false);
+  assert.equal(clean.includes('onclick'), false);
+  assert.equal(
+    clean,
+    '<p>Lihat <a data-doc-id="doc-sop-1" data-section-id="sec-b"><strong>SOP/O/01</strong> · Kasir</a> dan tautan luar.</p>'
+  );
+
+  const blocks = richHtmlToRenderBlocks(clean);
+  assert.equal(blocks.length, 1);
+  const boldLinkRun = blocks[0].runs.find((r) => r.text === 'SOP/O/01');
+  assert.deepEqual(boldLinkRun?.style, {
+    bold: true,
+    underline: true,
+    link: { docId: 'doc-sop-1', sectionId: 'sec-b' },
+  });
+});
+
+test('Free Table, Bab Free Text, and mixed multi-type content work across search, duplication, and A4 PDF export', () => {
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        doc_id: 'doc-panduan-1',
+        tipe_template: 'e-Book Bebas',
+        kategori_menu: 'Panduan Umum',
+        judul_dokumen: 'Panduan Audit Display',
+        kode_dokumen: 'PND/O/09',
+        bagian: 'Toko',
+        jabatan_terkait: 'SA',
+        divisi: 'Operasional Toko',
+        versi_revisi: 'Rev. 1',
+        tanggal_revisi: '2026-12-01',
+        tanggal_berlaku: '2026-12-01',
+        dibuat_oleh: 'Pusat',
+        disetujui_oleh: 'Direksi',
+        status_badge: 'BARU',
+        catatan_pembuka: '',
+        alur_singkat: '',
+      },
+    ],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-mix-1',
+        doc_id: 'doc-panduan-1',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Standar Rak & Tabel SLA',
+        tipe_tampilan: 'tabel_bebas',
+        urutan: 1,
+        deskripsi_bab:
+          '<p>Keterangan pembuka bab merujuk ke <a data-doc-id="doc-panduan-1" data-section-id="sec-mix-1">Bab A</a>.</p>',
+      },
+    ],
+    Isi_Jobdesk: [
+      {
+        item_id: 'jd-mix-1',
+        doc_id: 'doc-panduan-1',
+        section_id: 'sec-mix-1',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten: '<p>Cek label harga setiap pagi.</p>',
+        is_updated: false,
+        tipe_butir: 'list_poin',
+      },
+      {
+        item_id: 'jd-legacy-default',
+        doc_id: 'doc-panduan-1',
+        section_id: 'sec-mix-1',
+        urutan: 2,
+        label_kiri: 'Catatan',
+        uraian_konten: '<p>Paragraf tambahan dalam bab tabel.</p>',
+        is_updated: false,
+        tipe_butir: 'paragraf_bebas',
+      },
+    ],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ftbl-1',
+        doc_id: 'doc-panduan-1',
+        section_id: 'sec-mix-1',
+        urutan: 1,
+        judul_tabel: 'Matriks Target Display',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Area' },
+          { col_id: 'c2', judul: 'Produk' },
+          { col_id: 'c3', judul: 'Target Stok' },
+          { col_id: 'c4', judul: 'PIC' },
+          { col_id: 'c5', judul: 'Keterangan' },
+        ],
+        baris_data: [
+          {
+            row_id: 'r1',
+            cells: {
+              c1: '<p>Rak Depan</p>',
+              c2: '<p><strong>Sepatu Wanita</strong></p>',
+              c3: '<p>12 pasang</p>',
+              c4: '<p>SA</p>',
+              c5: '<p>Rapi sebelum jam buka</p>',
+            },
+          },
+        ],
+        is_updated: true,
+      },
+    ],
+    Isi_SOP: [
+      {
+        step_id: 'sop-empty-pic',
+        doc_id: 'doc-panduan-1',
+        section_id: 'sec-mix-1',
+        urutan: 1,
+        tugas_intisari: 'Cek Kebersihan',
+        uraian_tugas: '<p>Lap kaca etalase.</p>',
+        output_standar_hasil: '<p>Etalase bersih</p>',
+        periode_situasi: 'Harian',
+        pic: '',
+        is_updated: false,
+      },
+    ],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  assert.equal(resolveJobdeskDisplayType(db.Isi_Jobdesk[0], db.Struktur_Bagian[0]), 'list_poin');
+  assert.equal(resolveJobdeskDisplayType(db.Isi_Jobdesk[1], db.Struktur_Bagian[0]), 'paragraf_bebas');
+
+  const descHits = searchPortalDatabase(db, 'Keterangan pembuka');
+  assert.equal(descHits.length, 1);
+  assert.equal(descHits[0].matches[0].sourceType, 'judul_bagian');
+
+  const ftHits = searchPortalDatabase(db, 'Sepatu Wanita');
+  assert.equal(ftHits.length, 1);
+  assert.equal(ftHits[0].matches.some((m) => m.sourceType === 'tabel_bebas'), true);
+
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    db,
+    'doc-panduan-1',
+    'Panduan Audit Display Online',
+    'PND/O/10',
+    'Admin'
+  );
+  const clonedFt = (clonedDb.Isi_Tabel_Bebas || []).filter((t) => t.doc_id === newDocId);
+  assert.equal(clonedFt.length, 1);
+  assert.equal(clonedFt[0].is_updated, false);
+  assert.equal(clonedFt[0].kolom_headers.length, 5);
+  const clonedSec = clonedDb.Struktur_Bagian.find((s) => s.doc_id === newDocId)!;
+  assert.equal(clonedSec.deskripsi_bab?.includes('Keterangan pembuka'), true);
+
+  // Auto orientation picks landscape for 5+ column Free Table
+  const autoPdf = buildDocumentPdf(db.Master_Dokumen[0], db);
+  assert.equal(Math.round(autoPdf.pdf.internal.pageSize.getWidth()), 297);
+  assert.equal(autoPdf.pdf.getNumberOfPages() >= 1, true);
+
+  const portraitPdf = buildDocumentPdf(db.Master_Dokumen[0], db, 'portrait');
+  assert.equal(Math.round(portraitPdf.pdf.internal.pageSize.getWidth()), 210);
+});
+
 
 
 
