@@ -5,12 +5,14 @@ import {
   addDivisiToOrg,
   addJabatanToOrg,
   addKategoriConfig,
+  applyFreeTableColumnPercentage,
   buildSectionTree,
   deleteBagianFromOrg,
   deleteDivisiFromOrg,
   deleteJabatanFromOrg,
   deleteKategoriConfig,
   deleteSectionCascade,
+  distributeEqualPercentages,
   duplicateDocumentBundle,
   flattenSectionTree,
   formatTanggalDisplay,
@@ -24,20 +26,26 @@ import {
   getOpenReviewCountForDoc,
   getVisibleDocuments,
   isDocumentPublished,
+  mapPercentagesToExcelSpans,
   moveKategoriConfig,
+  normalizeFreeTableColumnsWithWidths,
   normalizeGoogleDrivePdfUrl,
   parseFaqAnswerSegments,
+  rebalanceFreeTableColumnsOnStructureChange,
   renameBagianInOrg,
   renameDivisiInOrg,
   renameJabatanInOrg,
   renameKategoriConfig,
   reorderSiblingSection,
+  resolveFreeTableColumnWidths,
   resolveJobdeskDisplayType,
   searchPortalDatabase,
   updateKategoriTemplate,
 } from './portalLogic';
 import {
+  FREE_TABLE_COLUMN_COLORS,
   HIGHLIGHT_COLORS,
+  getFreeTableColumnColorTheme,
   getHighlightRgb,
   getHighlightTwClass,
   isRichTextEmpty,
@@ -1219,6 +1227,287 @@ test('Free Table, Bab Free Text, and mixed multi-type content work across search
   const portraitPdf = buildDocumentPdf(db.Master_Dokumen[0], db, 'portrait');
   assert.equal(Math.round(portraitPdf.pdf.internal.pageSize.getWidth()), 210);
 });
+
+test('Free Table column percentage auto-balances across 2, 3, and N columns and maps to Excel & PDF', () => {
+  // 1. Legacy columns without lebar_persen fallback to equal split summing to 100%
+  assert.deepEqual(distributeEqualPercentages(2), [50, 50]);
+  assert.deepEqual(distributeEqualPercentages(3), [34, 33, 33]);
+  assert.deepEqual(
+    resolveFreeTableColumnWidths([
+      { col_id: 'c1', judul: 'Kolom 1' },
+      { col_id: 'c2', judul: 'Kolom 2' },
+    ]),
+    [50, 50]
+  );
+
+  // 2. Two columns: setting Col 1 to 40% auto-sets Col 2 to 60%
+  const twoCols = [
+    { col_id: 'c1', judul: 'Aspek' },
+    { col_id: 'c2', judul: 'Keterangan' },
+  ];
+  const twoRes = applyFreeTableColumnPercentage(twoCols, new Set(), 'c1', 40);
+  assert.deepEqual(
+    twoRes.columns.map((c) => c.lebar_persen),
+    [40, 60]
+  );
+
+  // 3. Three columns: setting Col 1 to 40% auto-sets Col 2 & 3 to 30% each
+  const threeCols = [
+    { col_id: 'c1', judul: 'A' },
+    { col_id: 'c2', judul: 'B' },
+    { col_id: 'c3', judul: 'C' },
+  ];
+  const threeRes1 = applyFreeTableColumnPercentage(threeCols, new Set(), 'c1', 40);
+  assert.deepEqual(
+    threeRes1.columns.map((c) => c.lebar_persen),
+    [40, 30, 30]
+  );
+  assert.equal(threeRes1.lockedColIds.has('c1'), true);
+  assert.equal(threeRes1.lockedColIds.has('c2'), false);
+
+  // 4. Sequential lock: setting Col 2 to 25% leaves Col 1 at 40% and auto-sets Col 3 to 35%
+  const threeRes2 = applyFreeTableColumnPercentage(
+    threeRes1.columns,
+    threeRes1.lockedColIds,
+    'c2',
+    25
+  );
+  assert.deepEqual(
+    threeRes2.columns.map((c) => c.lebar_persen),
+    [40, 25, 35]
+  );
+
+  // 5. Editing when all columns are locked redistributes remainder proportionally and keeps sum = 100%
+  const allLockedRes = applyFreeTableColumnPercentage(
+    [
+      { col_id: 'c1', judul: 'A', lebar_persen: 40 },
+      { col_id: 'c2', judul: 'B', lebar_persen: 30 },
+      { col_id: 'c3', judul: 'C', lebar_persen: 30 },
+    ],
+    new Set(['c1', 'c2', 'c3']),
+    'c1',
+    50
+  );
+  assert.deepEqual(
+    allLockedRes.columns.map((c) => c.lebar_persen),
+    [50, 25, 25]
+  );
+
+  // 6. Structure change (add / remove column) preserves 100% sum and respects locked columns
+  const withAddedCol = rebalanceFreeTableColumnsOnStructureChange(
+    [...threeRes1.columns, { col_id: 'c4', judul: 'D' }],
+    threeRes1.lockedColIds
+  );
+  assert.deepEqual(
+    withAddedCol.columns.map((c) => c.lebar_persen),
+    [40, 20, 20, 20]
+  );
+
+  const withRemovedCol = rebalanceFreeTableColumnsOnStructureChange(
+    withAddedCol.columns.filter((c) => c.col_id !== 'c4'),
+    withAddedCol.lockedColIds
+  );
+  assert.deepEqual(
+    withRemovedCol.columns.map((c) => c.lebar_persen),
+    [40, 30, 30]
+  );
+
+  // 7. Normalization preserves valid custom widths summing to 100
+  const normalized = normalizeFreeTableColumnsWithWidths([
+    { col_id: 'c1', judul: 'A', lebar_persen: 40 },
+    { col_id: 'c2', judul: 'B', lebar_persen: 60 },
+  ]);
+  assert.deepEqual(
+    normalized.map((c) => c.lebar_persen),
+    [40, 60]
+  );
+
+  // 8. Excel 9-column span mapping for [40, 60] and [40, 30, 30] covers 1..9 cleanly
+  const spansTwo = mapPercentagesToExcelSpans([40, 60]);
+  assert.equal(spansTwo.length, 2);
+  assert.equal(spansTwo[0].colStart, 1);
+  assert.equal(spansTwo[0].colEnd + 1, spansTwo[1].colStart);
+  assert.equal(spansTwo[1].colEnd, 9);
+
+  const spansThree = mapPercentagesToExcelSpans([40, 30, 30]);
+  assert.equal(spansThree.length, 3);
+  assert.equal(spansThree[0].colStart, 1);
+  assert.equal(spansThree[0].colEnd + 1, spansThree[1].colStart);
+  assert.equal(spansThree[1].colEnd + 1, spansThree[2].colStart);
+  assert.equal(spansThree[2].colEnd, 9);
+
+  // 9. PDF export uses custom widths cleanly without overflow errors
+  const doc: PortalDatabase['Master_Dokumen'][number] = {
+    doc_id: 'doc-ft-pct',
+    tipe_template: 'e-Book Bebas',
+    kategori_menu: 'Panduan Umum',
+    judul_dokumen: 'Panduan Matriks Proporsional',
+    kode_dokumen: 'PND/O/12',
+    bagian: 'Toko',
+    jabatan_terkait: 'Semua',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-02',
+    tanggal_berlaku: '2026-12-02',
+    dibuat_oleh: 'Pusat',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'BARU',
+    catatan_pembuka: '',
+    alur_singkat: '',
+  };
+  const db: PortalDatabase = {
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-ft-pct',
+        doc_id: 'doc-ft-pct',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Tabel Persentase Kolom',
+        tipe_tampilan: 'tabel_bebas',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ft-pct-1',
+        doc_id: 'doc-ft-pct',
+        section_id: 'sec-ft-pct',
+        urutan: 1,
+        judul_tabel: 'Proporsi 40 / 30 / 30',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Uraian Utama', lebar_persen: 40 },
+          { col_id: 'c2', judul: 'Target', lebar_persen: 30 },
+          { col_id: 'c3', judul: 'PIC', lebar_persen: 30 },
+        ],
+        baris_data: [
+          {
+            row_id: 'r1',
+            cells: {
+              c1: '<p>Display sepatu koleksi baru di etalase depan.</p>',
+              c2: '<p>100% rapi pukul 09.00</p>',
+              c3: '<p>SA</p>',
+            },
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  const pdfOut = buildDocumentPdf(doc, db, 'portrait');
+  assert.equal(pdfOut.pdf.getNumberOfPages() >= 1, true);
+});
+
+test('Free Table column colors match all 7 Highlight colors with stronger headers, softer cells, and PDF/duplicate support', () => {
+  assert.deepEqual(
+    FREE_TABLE_COLUMN_COLORS.map((c) => c.key),
+    HIGHLIGHT_COLORS.map((c) => c.key)
+  );
+  assert.equal(getFreeTableColumnColorTheme(undefined), undefined);
+  assert.equal(getFreeTableColumnColorTheme('invalid-key'), undefined);
+
+  for (const theme of FREE_TABLE_COLUMN_COLORS) {
+    const headerLuminance = theme.headerRgb[0] + theme.headerRgb[1] + theme.headerRgb[2];
+    const cellLuminance = theme.cellRgb[0] + theme.cellRgb[1] + theme.cellRgb[2];
+    // Header color must be stronger/deeper (lower RGB sum) than the softer body cell tint
+    assert.equal(headerLuminance < cellLuminance, true, `${theme.key} header should be darker than cell`);
+    assert.deepEqual(getFreeTableColumnColorTheme(theme.key), theme);
+  }
+
+  const doc: PortalDatabase['Master_Dokumen'][number] = {
+    doc_id: 'doc-ft-color',
+    tipe_template: 'e-Book Bebas',
+    kategori_menu: 'Panduan Umum',
+    judul_dokumen: 'Panduan Matriks Warna Kolom',
+    kode_dokumen: 'PND/O/14',
+    bagian: 'Toko',
+    jabatan_terkait: 'Semua',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-02',
+    tanggal_berlaku: '2026-12-02',
+    dibuat_oleh: 'Pusat',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'BARU',
+    catatan_pembuka: '',
+    alur_singkat: '',
+  };
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-ft-color',
+        doc_id: 'doc-ft-color',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Tabel Warna',
+        tipe_tampilan: 'tabel_bebas',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ft-color-1',
+        doc_id: 'doc-ft-color',
+        section_id: 'sec-ft-color',
+        urutan: 1,
+        judul_tabel: 'Kolom Berwarna',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Wajib', lebar_persen: 40, warna: 'orange' },
+          { col_id: 'c2', judul: 'Catatan', lebar_persen: 30, warna: 'yellow' },
+          { col_id: 'c3', judul: 'Normal', lebar_persen: 30 },
+        ],
+        baris_data: [
+          {
+            row_id: 'r1',
+            cells: {
+              c1: '<p>Cek stok harian.</p>',
+              c2: '<p>Catat selisih.</p>',
+              c3: '<p>SPV</p>',
+            },
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    db,
+    'doc-ft-color',
+    'Salinan Matriks Warna',
+    'PND/O/15',
+    'SPV'
+  );
+  const clonedFt = (clonedDb.Isi_Tabel_Bebas || []).find((t) => t.doc_id === newDocId);
+  assert.equal(clonedFt?.kolom_headers[0].warna, 'orange');
+  assert.equal(clonedFt?.kolom_headers[1].warna, 'yellow');
+  assert.equal(clonedFt?.kolom_headers[2].warna, undefined);
+
+  const pdfOut = buildDocumentPdf(doc, db, 'portrait');
+  assert.equal(pdfOut.pdf.getNumberOfPages() >= 1, true);
+});
+
 
 
 

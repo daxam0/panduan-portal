@@ -30,9 +30,14 @@ import type {
 } from '../types/portal';
 import {
   parseFaqAnswerSegments,
+  resolveFreeTableColumnWidths,
   resolveJobdeskDisplayType,
 } from '../utils/portalLogic';
-import { isRichTextEmpty, stripRichTextTags } from '../utils/richText';
+import {
+  getFreeTableColumnColorTheme,
+  isRichTextEmpty,
+  stripRichTextTags,
+} from '../utils/richText';
 import { InlinePointComments, type ReviewCommentInput } from './ReviewPanel';
 import { RichTextContent } from './RichTextContent';
 
@@ -621,12 +626,12 @@ export function SectionRenderer({
                 const colCount = ft.kolom_headers.length;
                 const minWidthClass =
                   colCount <= 2
-                    ? 'min-w-[540px]'
-                    : colCount === 3
-                      ? 'min-w-[720px]'
-                      : colCount === 4
-                        ? 'min-w-[880px]'
-                        : 'min-w-[1040px]';
+                    ? 'min-w-[440px] lg:min-w-0'
+                    : colCount <= 4
+                      ? 'min-w-[600px] lg:min-w-0'
+                      : 'min-w-[820px] xl:min-w-0';
+
+                const colWidthsPct = resolveFreeTableColumnWidths(ft.kolom_headers);
 
                 return (
                   <div
@@ -687,14 +692,33 @@ export function SectionRenderer({
                     </div>
 
                     <div className="overflow-x-auto bg-white">
-                      <table className={`w-full text-left border-collapse text-xs sm:text-sm ${minWidthClass}`}>
+                      <table className={`w-full table-fixed text-left border-collapse text-xs sm:text-sm ${minWidthClass}`}>
+                        <colgroup>
+                          {ft.kolom_headers.map((col, colIdx) => (
+                            <col key={`col-${col.col_id}`} style={{ width: `${colWidthsPct[colIdx]}%` }} />
+                          ))}
+                        </colgroup>
                         <thead>
                           <tr className="bg-neutral-50/90 border-b-2 border-neutral-200 divide-x divide-neutral-200/80 text-xs font-semibold text-neutral-700 uppercase tracking-wide">
-                            {ft.kolom_headers.map((col, colIdx) => (
-                              <th key={col.col_id} className="px-3.5 py-2.5 min-w-[140px]">
-                                {col.judul || `Kolom ${colIdx + 1}`}
-                              </th>
-                            ))}
+                            {ft.kolom_headers.map((col, colIdx) => {
+                              const colorTheme = getFreeTableColumnColorTheme(col.warna);
+                              return (
+                                <th
+                                  key={col.col_id}
+                                  style={
+                                    colorTheme
+                                      ? {
+                                          backgroundColor: colorTheme.headerHex,
+                                          color: colorTheme.headerTextHex,
+                                        }
+                                      : undefined
+                                  }
+                                  className="px-3.5 py-2.5 break-words"
+                                >
+                                  {col.judul || `Kolom ${colIdx + 1}`}
+                                </th>
+                              );
+                            })}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-neutral-200">
@@ -705,9 +729,15 @@ export function SectionRenderer({
                             >
                               {ft.kolom_headers.map((col) => {
                                 const cellHtml = row.cells[col.col_id] || '';
+                                const colorTheme = getFreeTableColumnColorTheme(col.warna);
                                 return (
                                   <td
                                     key={col.col_id}
+                                    style={
+                                      colorTheme
+                                        ? { backgroundColor: colorTheme.cellHex }
+                                        : undefined
+                                    }
                                     className="px-3.5 py-3 align-top text-neutral-800 leading-relaxed"
                                   >
                                     {!isRichTextEmpty(cellHtml) ? (

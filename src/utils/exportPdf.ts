@@ -11,10 +11,12 @@ import {
   flattenSectionTree,
   formatTanggalDisplay,
   parseFaqAnswerSegments,
+  resolveFreeTableColumnWidths,
   resolveJobdeskDisplayType,
 } from './portalLogic';
 import {
   DEFAULT_TEXT_ALIGN,
+  getFreeTableColumnColorTheme,
   getHighlightRgb,
   isRichTextEmpty,
   richHtmlToRenderBlocks,
@@ -1085,16 +1087,18 @@ export function buildDocumentPdf(
         const colCount = cols.length;
         const fontSize = colCount >= 5 ? 7.5 : 8.5;
         const cellPad = colCount >= 5 ? 1.8 : 2.5;
-        const equalColW = secW / colCount;
+        const colWidthsPct = resolveFreeTableColumnWidths(cols);
+        const colWidthsMm = colWidthsPct.map((pct) => (secW * pct) / 100);
         const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
 
         const bodyRows = (ft.baris_data || []).map((row) => {
           const rowSpecs: Array<PreparedRichCell | null> = [];
-          const rowCells = cols.map((col) => {
+          const rowCells = cols.map((col, colIdx) => {
             const rawCell = row.cells?.[col.col_id] || '';
+            const colorTheme = getFreeTableColumnColorTheme(col.warna);
             const prep = prepareTableCell(
               richHtmlToRenderBlocks(rawCell),
-              equalColW,
+              colWidthsMm[colIdx],
               cellPad,
               fontSize,
               [38, 38, 38]
@@ -1104,9 +1108,11 @@ export function buildDocumentPdf(
               content: prep.spec ? '' : '-',
               styles: {
                 minCellHeight: prep.minHeight,
-                fillColor: (ft.is_updated
-                  ? [255, 247, 237]
-                  : [255, 255, 255]) as [number, number, number],
+                fillColor: (colorTheme
+                  ? colorTheme.cellRgb
+                  : ft.is_updated
+                    ? [255, 247, 237]
+                    : [255, 255, 255]) as [number, number, number],
               },
             };
           });
@@ -1114,9 +1120,24 @@ export function buildDocumentPdf(
           return rowCells;
         });
 
+        const headCells = cols.map((c, idx) => {
+          const colorTheme = getFreeTableColumnColorTheme(c.warna);
+          const label = pdfSafeText(c.judul || `Kolom ${idx + 1}`);
+          if (!colorTheme) {
+            return label;
+          }
+          return {
+            content: label,
+            styles: {
+              fillColor: colorTheme.headerRgb,
+              textColor: colorTheme.headerTextRgb,
+            },
+          };
+        });
+
         const columnStyles: Record<number, { cellWidth: number }> = {};
         cols.forEach((_c, idx) => {
-          columnStyles[idx] = { cellWidth: equalColW };
+          columnStyles[idx] = { cellWidth: colWidthsMm[idx] };
         });
 
         const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
@@ -1149,7 +1170,7 @@ export function buildDocumentPdf(
             fontStyle: 'bold',
             fontSize: colCount >= 5 ? 7.2 : 8,
           },
-          head: [cols.map((c, idx) => pdfSafeText(c.judul || `Kolom ${idx + 1}`))],
+          head: [headCells],
           body: bodyRows,
           columnStyles,
           ...richHooks,

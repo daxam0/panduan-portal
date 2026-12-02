@@ -1,3 +1,5 @@
+import type { HighlightColorKey } from '../utils/richText';
+
 export type TipeTemplate =
   | 'Jobdesk'
   | 'SOP Alur Kerja'
@@ -116,6 +118,8 @@ export interface IsiJobdesk {
 export interface FreeTableColumn {
   col_id: string;
   judul: string;
+  lebar_persen?: number;
+  warna?: HighlightColorKey;
 }
 
 export interface FreeTableRow {

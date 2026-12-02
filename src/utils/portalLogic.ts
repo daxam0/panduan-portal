@@ -1,4 +1,5 @@
 import type {
+  FreeTableColumn,
   IsiJobdesk,
   IsiPanduanFAQ,
   IsiRolePlay,
@@ -1102,4 +1103,373 @@ export function resolveJobdeskDisplayType(
   }
   return 'list_poin';
 }
+
+/* ==================== FREE TABLE COLUMN WIDTH ENGINE ==================== */
+
+export const MIN_FREE_TABLE_COL_PERCENT = 5;
+
+export function getMinFreeTableColPercent(colCount: number): number {
+  if (colCount <= 0) return 100;
+  return Math.max(1, Math.min(MIN_FREE_TABLE_COL_PERCENT, Math.floor(100 / colCount)));
+}
+
+/**
+ * Membagi total integer secara merata (sisa dibagi +1 pada kolom awal).
+ */
+export function distributeIntRemainder(total: number, count: number): number[] {
+  if (count <= 0) return [];
+  const safeTotal = Math.max(0, Math.round(total));
+  const base = Math.floor(safeTotal / count);
+  const rem = safeTotal - base * count;
+  return Array.from({ length: count }, (_, idx) => base + (idx < rem ? 1 : 0));
+}
+
+export function distributeEqualPercentages(count: number): number[] {
+  return distributeIntRemainder(100, count);
+}
+
+function allocateProportionalIntegers(
+  weights: number[],
+  total: number,
+  minEach: number
+): number[] {
+  const n = weights.length;
+  if (n === 0) return [];
+  if (n === 1) return [Math.max(minEach, Math.round(total))];
+
+  const safeTotal = Math.max(n * minEach, Math.round(total));
+  const sanitized = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 1));
+  const clampedMinIndices = new Set<number>();
+
+  while (clampedMinIndices.size < n) {
+    const freeIndices: number[] = [];
+    for (let i = 0; i < n; i += 1) {
+      if (!clampedMinIndices.has(i)) freeIndices.push(i);
+    }
+    const remBudget = safeTotal - clampedMinIndices.size * minEach;
+    const sumFree = freeIndices.reduce((acc, idx) => acc + sanitized[idx], 0);
+    if (sumFree <= 0) {
+      const split = distributeIntRemainder(remBudget, freeIndices.length);
+      const out = new Array<number>(n).fill(minEach);
+      freeIndices.forEach((idx, pos) => {
+        out[idx] = split[pos];
+      });
+      return out;
+    }
+
+    const scaledFree = freeIndices.map((idx) => (sanitized[idx] / sumFree) * remBudget);
+    const newlyClamped: number[] = [];
+    scaledFree.forEach((val, pos) => {
+      if (val < minEach) {
+        newlyClamped.push(freeIndices[pos]);
+      }
+    });
+
+    if (newlyClamped.length > 0 && freeIndices.length > newlyClamped.length) {
+      newlyClamped.forEach((idx) => clampedMinIndices.add(idx));
+      continue;
+    }
+
+    const out = new Array<number>(n).fill(minEach);
+    const floored = scaledFree.map((val) => Math.max(minEach, Math.floor(val)));
+    freeIndices.forEach((idx, pos) => {
+      out[idx] = floored[pos];
+    });
+    let remainder = safeTotal - out.reduce((acc, v) => acc + v, 0);
+
+    const byFraction = freeIndices
+      .map((idx, pos) => ({ idx, frac: scaledFree[pos] - Math.floor(scaledFree[pos]) }))
+      .sort((a, b) => b.frac - a.frac || a.idx - b.idx);
+
+    let cursor = 0;
+    while (remainder > 0 && byFraction.length > 0) {
+      out[byFraction[cursor % byFraction.length].idx] += 1;
+      remainder -= 1;
+      cursor += 1;
+    }
+    return out;
+  }
+
+  return new Array<number>(n).fill(minEach);
+}
+
+/**
+ * Mengembalikan persentase integer untuk setiap kolom yang dijamin berjumlah tepat 100%.
+ * Jika kolom belum memiliki lebar_persen valid (data lama / baru), otomatis dibagi rata.
+ */
+export function resolveFreeTableColumnWidths(columns: FreeTableColumn[]): number[] {
+  const n = columns.length;
+  if (n === 0) return [];
+  if (n === 1) return [100];
+
+  const minPct = getMinFreeTableColPercent(n);
+  const hasAllValid = columns.every(
+    (c) => typeof c.lebar_persen === 'number' && Number.isFinite(c.lebar_persen) && c.lebar_persen > 0
+  );
+  if (!hasAllValid) {
+    return distributeEqualPercentages(n);
+  }
+
+  const raw = columns.map((c) => Number(c.lebar_persen));
+  if (raw.every((v) => Number.isInteger(v) && v >= minPct) && raw.reduce((a, b) => a + b, 0) === 100) {
+    return raw;
+  }
+
+  return allocateProportionalIntegers(raw, 100, minPct);
+}
+
+export function normalizeFreeTableColumnsWithWidths(
+  columns: FreeTableColumn[]
+): FreeTableColumn[] {
+  const widths = resolveFreeTableColumnWidths(columns);
+  return columns.map((col, idx) => ({
+    ...col,
+    lebar_persen: widths[idx],
+  }));
+}
+
+export function areColumnWidthsEqualSplit(columns: FreeTableColumn[]): boolean {
+  if (columns.length <= 1) return true;
+  const resolved = resolveFreeTableColumnWidths(columns);
+  const equal = distributeEqualPercentages(columns.length);
+  return resolved.every((w, idx) => w === equal[idx]);
+}
+
+/**
+ * Mengubah persentase satu kolom lalu membagi otomatis sisa persentase:
+ * - Mengunci kolom yang baru diubah
+ * - Membagi rata sisa ke kolom lain yang belum dikunci
+ * - Jika semua kolom lain sudah terkunci, membagi sisa 100 - target secara proporsional
+ */
+export function applyFreeTableColumnPercentage(
+  columns: FreeTableColumn[],
+  lockedColIds: Set<string>,
+  targetColId: string,
+  rawPercent: number
+): { columns: FreeTableColumn[]; lockedColIds: Set<string> } {
+  const n = columns.length;
+  if (n === 0) return { columns: [], lockedColIds: new Set() };
+  if (n === 1) {
+    return {
+      columns: [{ ...columns[0], lebar_persen: 100 }],
+      lockedColIds: new Set([columns[0].col_id]),
+    };
+  }
+
+  const currentWidths = resolveFreeTableColumnWidths(columns);
+  const minPct = getMinFreeTableColPercent(n);
+  const nextLocked = new Set(lockedColIds);
+  nextLocked.add(targetColId);
+
+  const targetIdx = columns.findIndex((c) => c.col_id === targetColId);
+  if (targetIdx === -1) {
+    return {
+      columns: normalizeFreeTableColumnsWithWidths(columns),
+      lockedColIds: nextLocked,
+    };
+  }
+
+  const unlockedOtherIndices: number[] = [];
+  const lockedOtherIndices: number[] = [];
+  columns.forEach((col, idx) => {
+    if (idx === targetIdx) return;
+    if (nextLocked.has(col.col_id)) {
+      lockedOtherIndices.push(idx);
+    } else {
+      unlockedOtherIndices.push(idx);
+    }
+  });
+
+  const requested = Math.round(Number.isFinite(rawPercent) ? rawPercent : minPct);
+  const nextWidths = currentWidths.slice();
+
+  if (unlockedOtherIndices.length > 0) {
+    const rawLockedSum = lockedOtherIndices.reduce((acc, idx) => acc + currentWidths[idx], 0);
+    const maxAllowedLocked = 100 - (1 + unlockedOtherIndices.length) * minPct;
+    let lockedValues = lockedOtherIndices.map((idx) => currentWidths[idx]);
+    if (rawLockedSum > maxAllowedLocked) {
+      lockedValues = allocateProportionalIntegers(lockedValues, maxAllowedLocked, minPct);
+    }
+    lockedOtherIndices.forEach((colIdx, pos) => {
+      nextWidths[colIdx] = lockedValues[pos];
+    });
+    const finalLockedSum = lockedValues.reduce((acc, v) => acc + v, 0);
+    const maxTarget = Math.max(minPct, 100 - finalLockedSum - unlockedOtherIndices.length * minPct);
+    const clampedTarget = Math.max(minPct, Math.min(maxTarget, requested));
+    nextWidths[targetIdx] = clampedTarget;
+
+    const rem = 100 - finalLockedSum - clampedTarget;
+    const splitUnlocked = distributeIntRemainder(rem, unlockedOtherIndices.length);
+    unlockedOtherIndices.forEach((colIdx, pos) => {
+      nextWidths[colIdx] = splitUnlocked[pos];
+    });
+  } else {
+    const otherIndices = columns
+      .map((_, idx) => idx)
+      .filter((idx) => idx !== targetIdx);
+    const maxTarget = Math.max(minPct, 100 - otherIndices.length * minPct);
+    const clampedTarget = Math.max(minPct, Math.min(maxTarget, requested));
+    nextWidths[targetIdx] = clampedTarget;
+
+    const rem = 100 - clampedTarget;
+    const otherWeights = otherIndices.map((idx) => currentWidths[idx]);
+    const redistributed = allocateProportionalIntegers(otherWeights, rem, minPct);
+    otherIndices.forEach((colIdx, pos) => {
+      nextWidths[colIdx] = redistributed[pos];
+    });
+  }
+
+  return {
+    columns: columns.map((col, idx) => ({
+      ...col,
+      lebar_persen: nextWidths[idx],
+    })),
+    lockedColIds: nextLocked,
+  };
+}
+
+/**
+ * Menjaga total tetap 100% saat kolom ditambah, dihapus, atau kunci kolom dilepas.
+ */
+export function rebalanceFreeTableColumnsOnStructureChange(
+  columns: FreeTableColumn[],
+  lockedColIds: Set<string>,
+  unlockedOverrideIds: string[] = []
+): { columns: FreeTableColumn[]; lockedColIds: Set<string> } {
+  const n = columns.length;
+  if (n === 0) return { columns: [], lockedColIds: new Set() };
+  if (n === 1) {
+    return {
+      columns: [{ ...columns[0], lebar_persen: 100 }],
+      lockedColIds: new Set(),
+    };
+  }
+
+  const overrideSet = new Set(unlockedOverrideIds);
+  const validLocked = new Set(
+    columns
+      .map((c) => c.col_id)
+      .filter((id) => lockedColIds.has(id) && !overrideSet.has(id))
+  );
+
+  if (validLocked.size === 0) {
+    const equal = distributeEqualPercentages(n);
+    return {
+      columns: columns.map((col, idx) => ({ ...col, lebar_persen: equal[idx] })),
+      lockedColIds: validLocked,
+    };
+  }
+
+  const minPct = getMinFreeTableColPercent(n);
+
+  if (validLocked.size === n) {
+    const weights = columns.map((c) =>
+      typeof c.lebar_persen === 'number' && c.lebar_persen > 0 ? c.lebar_persen : 100 / n
+    );
+    const normalized = allocateProportionalIntegers(weights, 100, minPct);
+    return {
+      columns: columns.map((col, idx) => ({ ...col, lebar_persen: normalized[idx] })),
+      lockedColIds: validLocked,
+    };
+  }
+
+  const lockedIndices: number[] = [];
+  const unlockedIndices: number[] = [];
+  columns.forEach((col, idx) => {
+    if (validLocked.has(col.col_id)) {
+      lockedIndices.push(idx);
+    } else {
+      unlockedIndices.push(idx);
+    }
+  });
+
+  const maxLockedSum = 100 - unlockedIndices.length * minPct;
+  const rawLockedWeights = lockedIndices.map((idx) => {
+    const v = columns[idx].lebar_persen;
+    return typeof v === 'number' && Number.isFinite(v) && v >= minPct ? v : minPct;
+  });
+  const rawLockedSum = rawLockedWeights.reduce((acc, v) => acc + v, 0);
+  const finalLocked =
+    rawLockedSum > maxLockedSum
+      ? allocateProportionalIntegers(rawLockedWeights, maxLockedSum, minPct)
+      : rawLockedWeights.map((v) => Math.round(v));
+
+  const rem = 100 - finalLocked.reduce((acc, v) => acc + v, 0);
+  const splitUnlocked = distributeIntRemainder(rem, unlockedIndices.length);
+
+  const resultWidths = new Array<number>(n).fill(minPct);
+  lockedIndices.forEach((colIdx, pos) => {
+    resultWidths[colIdx] = finalLocked[pos];
+  });
+  unlockedIndices.forEach((colIdx, pos) => {
+    resultWidths[colIdx] = splitUnlocked[pos];
+  });
+
+  return {
+    columns: columns.map((col, idx) => ({ ...col, lebar_persen: resultWidths[idx] })),
+    lockedColIds: validLocked,
+  };
+}
+
+/**
+ * Memetakan persentase kolom Free Table ke rentang kolom grid Excel (1..9)
+ * dengan error proporsi minimal menggunakan dynamic programming.
+ */
+export function mapPercentagesToExcelSpans(
+  percentages: number[],
+  gridWidths: number[] = [9, 13, 22, 24, 34, 15, 26, 18, 16]
+): Array<{ colStart: number; colEnd: number }> {
+  const n = percentages.length;
+  const m = gridWidths.length;
+  if (n === 0) return [];
+  if (n >= m) {
+    return percentages.map((_, idx) => ({ colStart: idx + 1, colEnd: idx + 1 }));
+  }
+  if (n === 1) {
+    return [{ colStart: 1, colEnd: m }];
+  }
+
+  const totalGridWidth = gridWidths.reduce((acc, w) => acc + w, 0);
+  const sumPct = percentages.reduce((acc, p) => acc + (p > 0 ? p : 0), 0) || 100;
+  const targetWidths = percentages.map((p) => ((p > 0 ? p : sumPct / n) / sumPct) * totalGridWidth);
+
+  const prefix: number[] = [0];
+  for (let j = 0; j < m; j += 1) {
+    prefix.push(prefix[j] + gridWidths[j]);
+  }
+
+  const INF = Number.POSITIVE_INFINITY;
+  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(INF));
+  const choice: number[][] = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+  dp[0][0] = 0;
+
+  for (let i = 1; i <= n; i += 1) {
+    const minEnd = i;
+    const maxEnd = m - (n - i);
+    for (let j = minEnd; j <= maxEnd; j += 1) {
+      const minPrev = i - 1;
+      const maxPrev = j - 1;
+      for (let prev = minPrev; prev <= maxPrev; prev += 1) {
+        if (dp[i - 1][prev] === INF) continue;
+        const spanWidth = prefix[j] - prefix[prev];
+        const diff = spanWidth - targetWidths[i - 1];
+        const cost = dp[i - 1][prev] + diff * diff;
+        if (cost < dp[i][j]) {
+          dp[i][j] = cost;
+          choice[i][j] = prev;
+        }
+      }
+    }
+  }
+
+  const spans: Array<{ colStart: number; colEnd: number }> = new Array(n);
+  let curEnd = m;
+  for (let i = n; i >= 1; i -= 1) {
+    const prevEnd = choice[i][curEnd];
+    spans[i - 1] = { colStart: prevEnd + 1, colEnd: curEnd };
+    curEnd = prevEnd;
+  }
+  return spans;
+}
+
 

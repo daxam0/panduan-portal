@@ -88,6 +88,105 @@ export function getHighlightTwClass(key?: HighlightColorKey): string {
   return found ? found.twBgClass : 'bg-[#FEF08A]';
 }
 
+export interface FreeTableColumnColorTheme {
+  key: HighlightColorKey;
+  label: string;
+  swatchHex: string;
+  headerHex: string;
+  headerRgb: [number, number, number];
+  headerTextHex: string;
+  headerTextRgb: [number, number, number];
+  cellHex: string;
+  cellRgb: [number, number, number];
+}
+
+export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
+  {
+    key: 'yellow',
+    label: 'Kuning',
+    swatchHex: '#FEF08A',
+    headerHex: '#FDE047',
+    headerRgb: [253, 224, 71],
+    headerTextHex: '#422006',
+    headerTextRgb: [66, 32, 6],
+    cellHex: '#FEFCE8',
+    cellRgb: [254, 252, 232],
+  },
+  {
+    key: 'gray',
+    label: 'Abu',
+    swatchHex: '#E5E7EB',
+    headerHex: '#D1D5DB',
+    headerRgb: [209, 213, 219],
+    headerTextHex: '#1F2937',
+    headerTextRgb: [31, 41, 55],
+    cellHex: '#F3F4F6',
+    cellRgb: [243, 244, 246],
+  },
+  {
+    key: 'green',
+    label: 'Hijau',
+    swatchHex: '#BBF7D0',
+    headerHex: '#86EFAC',
+    headerRgb: [134, 239, 172],
+    headerTextHex: '#14532D',
+    headerTextRgb: [20, 83, 45],
+    cellHex: '#F0FDF4',
+    cellRgb: [240, 253, 244],
+  },
+  {
+    key: 'orange',
+    label: 'Orange',
+    swatchHex: '#FED7AA',
+    headerHex: '#FDBA74',
+    headerRgb: [253, 186, 116],
+    headerTextHex: '#431407',
+    headerTextRgb: [67, 20, 7],
+    cellHex: '#FFF7ED',
+    cellRgb: [255, 247, 237],
+  },
+  {
+    key: 'red',
+    label: 'Merah',
+    swatchHex: '#FECACA',
+    headerHex: '#FCA5A5',
+    headerRgb: [252, 165, 165],
+    headerTextHex: '#450A0A',
+    headerTextRgb: [69, 10, 10],
+    cellHex: '#FEF2F2',
+    cellRgb: [254, 242, 242],
+  },
+  {
+    key: 'pink',
+    label: 'Pink',
+    swatchHex: '#FBCFE8',
+    headerHex: '#F9A8D4',
+    headerRgb: [249, 168, 212],
+    headerTextHex: '#500724',
+    headerTextRgb: [80, 7, 36],
+    cellHex: '#FDF2F8',
+    cellRgb: [253, 242, 248],
+  },
+  {
+    key: 'lightblue',
+    label: 'Biru Muda',
+    swatchHex: '#BAE6FD',
+    headerHex: '#7DD3FC',
+    headerRgb: [125, 211, 252],
+    headerTextHex: '#0C4A6E',
+    headerTextRgb: [12, 74, 110],
+    cellHex: '#F0F9FF',
+    cellRgb: [240, 249, 255],
+  },
+];
+
+export function getFreeTableColumnColorTheme(
+  key?: string
+): FreeTableColumnColorTheme | undefined {
+  if (!key) return undefined;
+  return FREE_TABLE_COLUMN_COLORS.find((c) => c.key === key);
+}
+
 function parseRgbColor(cssVal: string): [number, number, number] | null {
   const clean = cssVal.trim().toLowerCase();
   if (

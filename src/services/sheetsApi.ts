@@ -8,6 +8,7 @@ import type {
   MasterDokumen,
   PortalDatabase,
 } from '../types/portal';
+import { isValidHighlightKey } from '../utils/richText';
 
 const STORAGE_DB_KEY = 'donatello_portal_db_v2';
 const STORAGE_GAS_URL_KEY = 'donatello_portal_gas_url_v1';
@@ -54,10 +55,20 @@ function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
       []
     );
     const kolom_headers: FreeTableColumn[] = rawCols
-      .map((c, cIdx) => ({
-        col_id: String(c?.col_id || `col-${cIdx + 1}`),
-        judul: String(c?.judul || `Kolom ${cIdx + 1}`),
-      }))
+      .map((c, cIdx) => {
+        const rawWidth = Number(c?.lebar_persen);
+        const rawWarna = typeof c?.warna === 'string' ? c.warna.trim().toLowerCase() : '';
+        return {
+          col_id: String(c?.col_id || `col-${cIdx + 1}`),
+          judul: String(c?.judul || `Kolom ${cIdx + 1}`),
+          ...(Number.isFinite(rawWidth) && rawWidth > 0
+            ? { lebar_persen: Math.round(rawWidth) }
+            : {}),
+          ...(rawWarna && isValidHighlightKey(rawWarna)
+            ? { warna: rawWarna }
+            : {}),
+        };
+      })
       .filter((c) => Boolean(c.col_id));
 
     const rawRows = parseJsonOrArray<FreeTableRow[]>(

@@ -9,10 +9,16 @@ import {
   buildSectionTree,
   flattenSectionTree,
   formatTanggalDisplay,
+  mapPercentagesToExcelSpans,
   parseFaqAnswerSegments,
+  resolveFreeTableColumnWidths,
   resolveJobdeskDisplayType,
 } from './portalLogic';
-import { isRichTextEmpty, richHtmlToReadableText } from './richText';
+import {
+  getFreeTableColumnColorTheme,
+  isRichTextEmpty,
+  richHtmlToReadableText,
+} from './richText';
 
 const TOTAL_COLS = 9;
 // Total width ~175 chars across 9 columns so all Panduan templates map cleanly onto one cohesive grid
@@ -38,6 +44,10 @@ function solidFill(argb: string): ExcelJS.Fill {
     pattern: 'solid',
     fgColor: { argb },
   };
+}
+
+function hexToArgb(hex: string): string {
+  return `FF${hex.replace('#', '').toUpperCase()}`;
 }
 
 function sanitizeFilename(raw: string): string {
@@ -137,14 +147,25 @@ function applyMergedRangeStyle(
 
 function addTableHeaderRow(
   ws: ExcelJS.Worksheet,
-  columns: Array<{ label: string; colStart: number; colEnd: number; align?: 'left' | 'center' | 'right' }>
+  columns: Array<{
+    label: string;
+    colStart: number;
+    colEnd: number;
+    align?: 'left' | 'center' | 'right';
+    fillHex?: string;
+    textHex?: string;
+  }>
 ) {
   const row = ws.addRow([]);
   const rowNum = row.number;
   for (const col of columns) {
     applyMergedRangeStyle(ws, rowNum, col.colStart, col.colEnd, col.label, {
-      font: { bold: true, size: 9, color: { argb: 'FF525252' } },
-      fill: solidFill('FFF5F5F5'),
+      font: {
+        bold: true,
+        size: 9,
+        color: { argb: col.textHex ? hexToArgb(col.textHex) : 'FF525252' },
+      },
+      fill: solidFill(col.fillHex ? hexToArgb(col.fillHex) : 'FFF5F5F5'),
       alignment: {
         vertical: 'middle',
         horizontal: col.align || 'left',
@@ -517,29 +538,24 @@ export async function exportDocumentToExcel(
           }
 
           const n = cols.length;
-          const spans: Array<{ colStart: number; colEnd: number }> = [];
-          if (n <= TOTAL_COLS) {
-            const base = Math.floor(TOTAL_COLS / n);
-            const rem = TOTAL_COLS % n;
-            let cur = 1;
-            for (let i = 0; i < n; i += 1) {
-              const w = base + (i < rem ? 1 : 0);
-              spans.push({ colStart: cur, colEnd: cur + w - 1 });
-              cur += w;
-            }
-          } else {
-            for (let i = 0; i < n; i += 1) {
-              spans.push({ colStart: i + 1, colEnd: i + 1 });
-            }
-          }
+          const colWidthsPct = resolveFreeTableColumnWidths(cols);
+          const spans: Array<{ colStart: number; colEnd: number }> =
+            n <= TOTAL_COLS
+              ? mapPercentagesToExcelSpans(colWidthsPct, GRID_COLUMN_WIDTHS)
+              : cols.map((_, i) => ({ colStart: i + 1, colEnd: i + 1 }));
 
           addTableHeaderRow(
             ws,
-            cols.map((col, idx) => ({
-              label: col.judul || `Kolom ${idx + 1}`,
-              colStart: spans[idx].colStart,
-              colEnd: spans[idx].colEnd,
-            }))
+            cols.map((col, idx) => {
+              const colorTheme = getFreeTableColumnColorTheme(col.warna);
+              return {
+                label: col.judul || `Kolom ${idx + 1}`,
+                colStart: spans[idx].colStart,
+                colEnd: spans[idx].colEnd,
+                fillHex: colorTheme?.headerHex,
+                textHex: colorTheme?.headerTextHex,
+              };
+            })
           );
 
           (ft.baris_data || []).forEach((row) => {
@@ -553,13 +569,16 @@ export async function exportDocumentToExcel(
 
             cols.forEach((col, idx) => {
               const txt = richHtmlToReadableText(row.cells?.[col.col_id] || '') || '-';
+              const colorTheme = getFreeTableColumnColorTheme(col.warna);
               applyMergedRangeStyle(
                 ws,
                 r.number,
                 spans[idx].colStart,
                 spans[idx].colEnd,
                 txt,
-                { fill: rowFill }
+                {
+                  fill: colorTheme ? solidFill(hexToArgb(colorTheme.cellHex)) : rowFill,
+                }
               );
               heightSpans.push({
                 text: txt,

@@ -4,13 +4,19 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  Check,
+  ChevronDown,
   KeyRound,
+  Lock,
   MessageSquare,
+  Palette,
   Plus,
+  RotateCcw,
   Trash2,
+  Unlock,
   X,
 } from 'lucide-react';
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   type FreeTableColumn,
   type FreeTableRow,
@@ -34,15 +40,28 @@ import {
   type TipeTemplate,
 } from '../types/portal';
 import {
+  applyFreeTableColumnPercentage,
+  areColumnWidthsEqualSplit,
   createId,
+  distributeEqualPercentages,
   getBagianOptions,
   getDivisiOptions,
   getJabatanOptions,
   getKategoriOptions,
+  getMinFreeTableColPercent,
   getSortedKategoriList,
+  normalizeFreeTableColumnsWithWidths,
   normalizeGoogleDrivePdfUrl,
+  rebalanceFreeTableColumnsOnStructureChange,
+  resolveFreeTableColumnWidths,
 } from '../utils/portalLogic';
-import { isRichTextEmpty, sanitizeRichHtml } from '../utils/richText';
+import {
+  FREE_TABLE_COLUMN_COLORS,
+  getFreeTableColumnColorTheme,
+  isRichTextEmpty,
+  sanitizeRichHtml,
+  type HighlightColorKey,
+} from '../utils/richText';
 import { RichTextEditor } from './RichTextEditor';
 
 function ModalFrame({
@@ -1258,14 +1277,50 @@ export function ContentItemModal({
   );
   const [ftColumns, setFtColumns] = useState<FreeTableColumn[]>(() => {
     if (context.kind === 'free_table' && context.freeTable?.kolom_headers?.length) {
-      return context.freeTable.kolom_headers.map((col) => ({ ...col }));
+      return normalizeFreeTableColumnsWithWidths(
+        context.freeTable.kolom_headers.map((col) => ({ ...col }))
+      );
     }
+    const equal = distributeEqualPercentages(3);
     return [
-      { col_id: createId('col'), judul: 'Kolom 1' },
-      { col_id: createId('col'), judul: 'Kolom 2' },
-      { col_id: createId('col'), judul: 'Kolom 3' },
+      { col_id: createId('col'), judul: 'Kolom 1', lebar_persen: equal[0] },
+      { col_id: createId('col'), judul: 'Kolom 2', lebar_persen: equal[1] },
+      { col_id: createId('col'), judul: 'Kolom 3', lebar_persen: equal[2] },
     ];
   });
+  const [ftLockedColIds, setFtLockedColIds] = useState<Set<string>>(() => {
+    if (context.kind === 'free_table' && context.freeTable?.kolom_headers?.length) {
+      const normalized = normalizeFreeTableColumnsWithWidths(context.freeTable.kolom_headers);
+      if (!areColumnWidthsEqualSplit(normalized)) {
+        return new Set(normalized.map((col) => col.col_id));
+      }
+    }
+    return new Set();
+  });
+  const [ftDraftWidths, setFtDraftWidths] = useState<Record<string, string>>({});
+  const [openFtColorColId, setOpenFtColorColId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!openFtColorColId) return;
+    const handlePointerDown = (ev: MouseEvent) => {
+      const target = ev.target;
+      if (target instanceof Element && target.closest('[data-ft-color-popover="true"]')) {
+        return;
+      }
+      setOpenFtColorColId(null);
+    };
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setOpenFtColorColId(null);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openFtColorColId]);
   const [ftRows, setFtRows] = useState<FreeTableRow[]>(() => {
     if (context.kind === 'free_table' && context.freeTable?.baris_data?.length) {
       return context.freeTable.baris_data.map((r) => ({
@@ -1360,15 +1415,24 @@ export function ContentItemModal({
   const [error, setError] = useState('');
 
   const addFtColumn = () => {
-    setFtColumns((prev) => [
-      ...prev,
-      { col_id: createId('col'), judul: `Kolom ${prev.length + 1}` },
-    ]);
+    const newColId = createId('col');
+    const nextCols = [
+      ...ftColumns,
+      { col_id: newColId, judul: `Kolom ${ftColumns.length + 1}` },
+    ];
+    const rebalanced = rebalanceFreeTableColumnsOnStructureChange(nextCols, ftLockedColIds);
+    setFtColumns(rebalanced.columns);
+    setFtLockedColIds(rebalanced.lockedColIds);
+    setFtDraftWidths({});
   };
 
   const removeFtColumn = (colId: string) => {
     if (ftColumns.length <= 1) return;
-    setFtColumns((prev) => prev.filter((c) => c.col_id !== colId));
+    const nextCols = ftColumns.filter((c) => c.col_id !== colId);
+    const rebalanced = rebalanceFreeTableColumnsOnStructureChange(nextCols, ftLockedColIds);
+    setFtColumns(rebalanced.columns);
+    setFtLockedColIds(rebalanced.lockedColIds);
+    setFtDraftWidths({});
     setFtRows((prev) =>
       prev.map((row) => {
         const nextCells = { ...row.cells };
@@ -1394,6 +1458,69 @@ export function ContentItemModal({
     setFtColumns((prev) =>
       prev.map((c) => (c.col_id === colId ? { ...c, judul } : c))
     );
+  };
+
+  const updateFtColColor = (colId: string, warna?: HighlightColorKey) => {
+    setFtColumns((prev) =>
+      prev.map((c) => (c.col_id === colId ? { ...c, warna } : c))
+    );
+  };
+
+  const handleFtWidthInputChange = (colId: string, rawVal: string) => {
+    const sanitized = rawVal.replace(/[^\d]/g, '').slice(0, 3);
+    setFtDraftWidths((prev) => ({ ...prev, [colId]: sanitized }));
+    if (!sanitized) return;
+    const parsed = Number.parseInt(sanitized, 10);
+    const minPct = getMinFreeTableColPercent(ftColumns.length);
+    if (Number.isFinite(parsed) && parsed >= minPct) {
+      const updated = applyFreeTableColumnPercentage(ftColumns, ftLockedColIds, colId, parsed);
+      setFtColumns(updated.columns);
+      setFtLockedColIds(updated.lockedColIds);
+    }
+  };
+
+  const handleFtWidthInputBlur = (colId: string) => {
+    const draft = ftDraftWidths[colId];
+    setFtDraftWidths((prev) => {
+      const next = { ...prev };
+      delete next[colId];
+      return next;
+    });
+    if (draft === undefined) return;
+    const minPct = getMinFreeTableColPercent(ftColumns.length);
+    const parsed = Number.parseInt(draft, 10);
+    const targetPct = Number.isFinite(parsed) ? parsed : minPct;
+    const updated = applyFreeTableColumnPercentage(ftColumns, ftLockedColIds, colId, targetPct);
+    setFtColumns(updated.columns);
+    setFtLockedColIds(updated.lockedColIds);
+  };
+
+  const toggleFtColLock = (colId: string) => {
+    if (ftColumns.length <= 1) return;
+    if (ftLockedColIds.has(colId)) {
+      const rebalanced = rebalanceFreeTableColumnsOnStructureChange(ftColumns, ftLockedColIds, [
+        colId,
+      ]);
+      setFtColumns(rebalanced.columns);
+      setFtLockedColIds(rebalanced.lockedColIds);
+    } else {
+      const nextLocked = new Set(ftLockedColIds);
+      nextLocked.add(colId);
+      setFtLockedColIds(nextLocked);
+    }
+    setFtDraftWidths({});
+  };
+
+  const resetFtColWidthsEqual = () => {
+    const equal = distributeEqualPercentages(ftColumns.length);
+    setFtColumns((prev) =>
+      prev.map((col, idx) => ({
+        ...col,
+        lebar_persen: equal[idx],
+      }))
+    );
+    setFtLockedColIds(new Set());
+    setFtDraftWidths({});
   };
 
   const addFtRow = () => {
@@ -1443,9 +1570,12 @@ export function ContentItemModal({
         context.item?.item_id
       );
     } else if (context.kind === 'free_table') {
-      const cleanedCols = ftColumns.map((c) => ({
+      const normalizedCols = normalizeFreeTableColumnsWithWidths(ftColumns);
+      const cleanedCols: FreeTableColumn[] = normalizedCols.map((c) => ({
         col_id: c.col_id,
         judul: c.judul.trim(),
+        lebar_persen: c.lebar_persen,
+        ...(c.warna ? { warna: c.warna } : {}),
       }));
       if (cleanedCols.length === 0 || cleanedCols.some((c) => !c.judul)) {
         setError('Semua header kolom tabel wajib diisi.');
@@ -1633,75 +1763,341 @@ export function ContentItemModal({
               />
             </div>
 
-            {/* Konfigurasi Kolom & Header */}
-            <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 className="text-xs font-semibold text-neutral-900">
-                    Header Kolom Tabel ({ftColumns.length} Kolom)
-                  </h3>
-                  <p className="text-[11px] text-neutral-500">
-                    Tambah, hapus, atau ubah urutan judul kolom sesuai kebutuhan tabel Anda.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={addFtColumn}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
-                  <span>Tambah Kolom</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {ftColumns.map((col, colIdx) => (
-                  <div
-                    key={col.col_id}
-                    className="flex items-center gap-1.5 bg-white border border-neutral-200 rounded-lg p-1.5"
-                  >
-                    <span className="font-mono text-[11px] font-semibold text-neutral-400 pl-1.5 shrink-0">
-                      #{colIdx + 1}
-                    </span>
-                    <input
-                      type="text"
-                      value={col.judul}
-                      onChange={(e) => updateFtColTitle(col.col_id, e.target.value)}
-                      placeholder={`Judul Kolom ${colIdx + 1}`}
-                      aria-label={`Judul Kolom ${colIdx + 1}`}
-                      className="flex-1 min-w-0 px-2 py-1 text-xs border border-neutral-200 rounded focus:outline-none focus:border-[#EA580C]"
-                    />
-                    <button
-                      type="button"
-                      disabled={colIdx === 0}
-                      onClick={() => moveFtColumn(colIdx, -1)}
-                      title="Geser Kolom ke Kiri"
-                      className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={colIdx === ftColumns.length - 1}
-                      onClick={() => moveFtColumn(colIdx, 1)}
-                      title="Geser Kolom ke Kanan"
-                      className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
-                    >
-                      <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={ftColumns.length <= 1}
-                      onClick={() => removeFtColumn(col.col_id)}
-                      title="Hapus Kolom"
-                      className="p-1 text-neutral-400 hover:text-red-700 disabled:opacity-30 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-                    </button>
+            {/* Konfigurasi Kolom, Header & Lebar Persentase */}
+            {(() => {
+              const resolvedWidths = resolveFreeTableColumnWidths(ftColumns);
+              const totalPercent = resolvedWidths.reduce((acc, w) => acc + w, 0);
+              const minPct = getMinFreeTableColPercent(ftColumns.length);
+              return (
+                <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="text-xs font-semibold text-neutral-900">
+                          Header & Lebar Kolom ({ftColumns.length} Kolom)
+                        </h3>
+                        <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                          Total: {totalPercent}%
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                        Ubah % pada satu kolom — kolom lain yang berstatus Otomatis akan dibagi rata hingga total tetap 100%.
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {ftColumns.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={resetFtColWidthsEqual}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                          title="Reset seluruh kolom menjadi pembagian rata"
+                        >
+                          <RotateCcw className="w-3.5 h-3.5 text-neutral-500" aria-hidden="true" />
+                          <span>Bagi Rata Otomatis</span>
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={addFtColumn}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                        <span>Tambah Kolom</span>
+                      </button>
+                    </div>
                   </div>
-                ))}
-              </div>
-            </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {ftColumns.map((col, colIdx) => {
+                      const pct = resolvedWidths[colIdx] ?? 0;
+                      const isLocked = ftLockedColIds.has(col.col_id);
+                      const displayVal =
+                        ftDraftWidths[col.col_id] !== undefined
+                          ? ftDraftWidths[col.col_id]
+                          : String(pct);
+                      return (
+                        <div
+                          key={col.col_id}
+                          className={`bg-white border rounded-lg p-2 space-y-2 transition-colors ${
+                            isLocked ? 'border-[#FED7AA]' : 'border-neutral-200'
+                          }`}
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-mono text-[11px] font-semibold text-neutral-400 pl-1 shrink-0">
+                              #{colIdx + 1}
+                            </span>
+                            <input
+                              type="text"
+                              value={col.judul}
+                              onChange={(e) => updateFtColTitle(col.col_id, e.target.value)}
+                              placeholder={`Judul Kolom ${colIdx + 1}`}
+                              aria-label={`Judul Kolom ${colIdx + 1}`}
+                              className="flex-1 min-w-0 px-2 py-1 text-xs border border-neutral-200 rounded focus:outline-none focus:border-[#EA580C]"
+                            />
+                            <button
+                              type="button"
+                              disabled={colIdx === 0}
+                              onClick={() => moveFtColumn(colIdx, -1)}
+                              title="Geser Kolom ke Kiri"
+                              className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={colIdx === ftColumns.length - 1}
+                              onClick={() => moveFtColumn(colIdx, 1)}
+                              title="Geser Kolom ke Kanan"
+                              className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={ftColumns.length <= 1}
+                              onClick={() => removeFtColumn(col.col_id)}
+                              title="Hapus Kolom"
+                              className="p-1 text-neutral-400 hover:text-red-700 disabled:opacity-30 cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100">
+                            <label
+                              htmlFor={`ft-width-${col.col_id}`}
+                              className="flex items-center gap-1 text-[11px] text-neutral-600"
+                            >
+                              <span>Lebar:</span>
+                              <div className="inline-flex items-center border border-neutral-200 rounded bg-neutral-50 focus-within:border-[#EA580C] focus-within:bg-white">
+                                <input
+                                  id={`ft-width-${col.col_id}`}
+                                  type="text"
+                                  inputMode="numeric"
+                                  disabled={ftColumns.length <= 1}
+                                  value={displayVal}
+                                  onChange={(e) =>
+                                    handleFtWidthInputChange(col.col_id, e.target.value)
+                                  }
+                                  onBlur={() => handleFtWidthInputBlur(col.col_id)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      (e.currentTarget as HTMLInputElement).blur();
+                                    }
+                                  }}
+                                  aria-label={`Lebar Persen Kolom ${colIdx + 1} (minimal ${minPct}%)`}
+                                  className="w-11 px-1.5 py-0.5 text-right font-mono tabular-nums text-xs font-semibold text-neutral-900 bg-transparent focus:outline-none disabled:opacity-60"
+                                />
+                                <span className="pr-1.5 font-mono text-[11px] text-neutral-500">
+                                  %
+                                </span>
+                              </div>
+                            </label>
+
+                            {ftColumns.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() => toggleFtColLock(col.col_id)}
+                                title={
+                                  isLocked
+                                    ? 'Dikunci manual — klik untuk ubah ke pembagian otomatis'
+                                    : 'Otomatis ikut dibagi — klik untuk mengunci persentase kolom ini'
+                                }
+                                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                                  isLocked
+                                    ? 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]'
+                                    : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                                }`}
+                              >
+                                {isLocked ? (
+                                  <>
+                                    <Lock className="w-3 h-3" aria-hidden="true" />
+                                    <span>Manual</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Unlock className="w-3 h-3" aria-hidden="true" />
+                                    <span>Otomatis</span>
+                                  </>
+                                )}
+                              </button>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100">
+                            <span className="text-[11px] text-neutral-600 shrink-0">Warna:</span>
+                            <div className="relative" data-ft-color-popover="true">
+                              {(() => {
+                                const activeTheme = getFreeTableColumnColorTheme(col.warna);
+                                const isOpen = openFtColorColId === col.col_id;
+                                return (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setOpenFtColorColId((prev) =>
+                                          prev === col.col_id ? null : col.col_id
+                                        )
+                                      }
+                                      aria-expanded={isOpen}
+                                      aria-label={`Pilih warna Kolom ${colIdx + 1}`}
+                                      title="Pilih warna header & isi kolom"
+                                      className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                                        isOpen
+                                          ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
+                                          : 'border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-700'
+                                      }`}
+                                    >
+                                      {activeTheme ? (
+                                        <span
+                                          className="w-3.5 h-3.5 rounded-[3px] border border-neutral-300 shrink-0"
+                                          style={{
+                                            background: `linear-gradient(to bottom, ${activeTheme.headerHex} 50%, ${activeTheme.cellHex} 50%)`,
+                                          }}
+                                          aria-hidden="true"
+                                        />
+                                      ) : (
+                                        <Palette className="w-3.5 h-3.5 text-neutral-500 shrink-0" aria-hidden="true" />
+                                      )}
+                                      <span>{activeTheme ? activeTheme.label : 'Normal'}</span>
+                                      <ChevronDown className="w-3 h-3 text-neutral-400 shrink-0" aria-hidden="true" />
+                                    </button>
+
+                                    {isOpen && (
+                                      <div className="absolute right-0 top-full mt-1.5 z-30 w-48 p-2.5 bg-white rounded-xl border border-neutral-200 shadow-lg space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-[11px] font-semibold text-neutral-800">
+                                            Warna Kolom
+                                          </span>
+                                          <span className="text-[10px] text-neutral-400">
+                                            Header · Isi
+                                          </span>
+                                        </div>
+
+                                        <div className="grid grid-cols-4 gap-1.5">
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              updateFtColColor(col.col_id, undefined);
+                                              setOpenFtColorColId(null);
+                                            }}
+                                            title="Normal (Tanpa warna)"
+                                            aria-label={`Kolom ${colIdx + 1}: Normal`}
+                                            aria-pressed={!col.warna}
+                                            className={`h-7 rounded-md border flex items-center justify-center text-[10px] font-medium cursor-pointer transition-all ${
+                                              !col.warna
+                                                ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] ring-2 ring-[#EA580C]/30'
+                                                : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-400'
+                                            }`}
+                                          >
+                                            Off
+                                          </button>
+                                          {FREE_TABLE_COLUMN_COLORS.map((colorOpt) => {
+                                            const isSelected = col.warna === colorOpt.key;
+                                            return (
+                                              <button
+                                                key={colorOpt.key}
+                                                type="button"
+                                                onClick={() => {
+                                                  updateFtColColor(col.col_id, colorOpt.key);
+                                                  setOpenFtColorColId(null);
+                                                }}
+                                                title={colorOpt.label}
+                                                aria-label={`Kolom ${colIdx + 1}: Warna ${colorOpt.label}`}
+                                                aria-pressed={isSelected}
+                                                style={{
+                                                  background: `linear-gradient(to bottom, ${colorOpt.headerHex} 50%, ${colorOpt.cellHex} 50%)`,
+                                                }}
+                                                className={`h-7 rounded-md border flex items-center justify-center cursor-pointer transition-all ${
+                                                  isSelected
+                                                    ? 'border-[#EA580C] ring-2 ring-[#EA580C]/40'
+                                                    : 'border-neutral-300 hover:border-neutral-500'
+                                                }`}
+                                              >
+                                                {isSelected && (
+                                                  <Check
+                                                    className="w-3.5 h-3.5 drop-shadow-[0_0_2px_rgba(255,255,255,0.9)]"
+                                                    style={{ color: colorOpt.headerTextHex }}
+                                                    aria-hidden="true"
+                                                  />
+                                                )}
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      </div>
+                                    )}
+                                  </>
+                                );
+                              })()}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Pratinjau Proporsi & Warna Kolom */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[11px] text-neutral-500">
+                      <span>Pratinjau Proporsi & Warna Kolom</span>
+                      <span className="font-mono tabular-nums">100% Lebar Tabel</span>
+                    </div>
+                    <div className="rounded-lg overflow-hidden border border-neutral-200 bg-white">
+                      <div className="flex w-full divide-x divide-neutral-200 border-b border-neutral-200">
+                        {ftColumns.map((col, colIdx) => {
+                          const pct = resolvedWidths[colIdx] ?? 0;
+                          const isLocked = ftLockedColIds.has(col.col_id);
+                          const colorTheme = getFreeTableColumnColorTheme(col.warna);
+                          return (
+                            <div
+                              key={`prev-head-${col.col_id}`}
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: colorTheme ? colorTheme.headerHex : '#F5F5F5',
+                                color: colorTheme ? colorTheme.headerTextHex : '#262626',
+                              }}
+                              className="px-2 py-1.5 min-w-0 transition-all"
+                            >
+                              <div className="truncate text-[11px] font-semibold">
+                                {col.judul.trim() || `Kolom ${colIdx + 1}`}
+                              </div>
+                              <div
+                                className="font-mono tabular-nums text-[10px] font-semibold opacity-80"
+                                style={{
+                                  color: !colorTheme && isLocked ? '#C2410C' : undefined,
+                                }}
+                              >
+                                {pct}%
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      <div className="flex w-full divide-x divide-neutral-200">
+                        {ftColumns.map((col, colIdx) => {
+                          const pct = resolvedWidths[colIdx] ?? 0;
+                          const colorTheme = getFreeTableColumnColorTheme(col.warna);
+                          return (
+                            <div
+                              key={`prev-cell-${col.col_id}`}
+                              style={{
+                                width: `${pct}%`,
+                                backgroundColor: colorTheme ? colorTheme.cellHex : '#FFFFFF',
+                              }}
+                              className="px-2 py-1 min-w-0 text-[10px] text-neutral-500 truncate transition-all"
+                            >
+                              Isi baris...
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Daftar Baris Data */}
             <div className="space-y-3">
