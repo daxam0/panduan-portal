@@ -26,10 +26,13 @@ import { DEFAULT_KATEGORI } from './data/defaultKategori';
 import { DEFAULT_ORGANISASI } from './data/defaultOrganisasi';
 import {
   fetchFromGas,
-  getSavedGasUrl,
+  fetchRuntimeConfig,
+  getBuildEnvGasUrl,
+  getLocalOverrideGasUrl,
   loadLocalDatabase,
   pingGas,
   resetLocalDatabase,
+  resolveEffectiveGasUrl,
   saveGasUrl,
   saveLocalDatabase,
   syncDatabaseToGas,
@@ -68,6 +71,7 @@ import {
   isDocumentPublished,
   reorderSiblingSection,
   resolveJobdeskDisplayType,
+  updateReviewCommentText,
 } from './utils/portalLogic';
 import {
   buildPortalPath,
@@ -79,7 +83,17 @@ import {
 
 export default function App() {
   const [db, setDb] = useState<PortalDatabase>(() => loadLocalDatabase());
-  const [gasUrl, setGasUrl] = useState<string>(() => getSavedGasUrl());
+  const [localGasUrl, setLocalGasUrl] = useState<string>(() =>
+    getLocalOverrideGasUrl()
+  );
+  const [runtimeEnvGasUrl, setRuntimeEnvGasUrl] = useState<string>('');
+  const buildEnvGasUrl = getBuildEnvGasUrl();
+  const globalEnvGasUrl = buildEnvGasUrl || runtimeEnvGasUrl;
+  const gasUrl = resolveEffectiveGasUrl({
+    localUrl: localGasUrl,
+    buildEnvUrl: buildEnvGasUrl,
+    runtimeEnvUrl: runtimeEnvGasUrl,
+  });
 
   const initialRoute = useMemo(() => {
     const categories = getKnownCategoriesForRouting(
@@ -272,6 +286,21 @@ export default function App() {
       docId: null,
     });
   };
+
+  // Load global Apps Script URL from server runtime config if not already set via build env
+  useEffect(() => {
+    if (buildEnvGasUrl) return;
+    let cancelled = false;
+    (async () => {
+      const cfg = await fetchRuntimeConfig();
+      if (!cancelled && cfg.gasUrl) {
+        setRuntimeEnvGasUrl(cfg.gasUrl);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [buildEnvGasUrl]);
 
   // Load initial data from Google Sheets if configured
   useEffect(() => {
@@ -696,6 +725,44 @@ export default function App() {
           err instanceof Error
             ? err.message
             : 'Gagal mengirim komentar review ke Sheets'
+        );
+      } finally {
+        setIsSyncing(false);
+      }
+    }
+  };
+
+  const handleEditReviewComment = async (reviewId: string, nextText: string) => {
+    if (!isReviewMode && !isEditMode) return;
+    const { updated, changedComment } = updateReviewCommentText(
+      db.Komentar_Review,
+      reviewId,
+      nextText
+    );
+    if (!changedComment) return;
+
+    const nextDb: PortalDatabase = {
+      ...db,
+      Komentar_Review: updated,
+    };
+
+    if (isEditMode) {
+      await commitDatabase(nextDb);
+      return;
+    }
+
+    setDb(nextDb);
+    saveLocalDatabase(nextDb);
+    if (gasUrl && isReviewMode && reviewPassword) {
+      setIsSyncing(true);
+      setSyncError(null);
+      try {
+        await upsertReviewCommentToGas(gasUrl, reviewPassword, changedComment);
+      } catch (err) {
+        setSyncError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal memperbarui komentar review ke Sheets'
         );
       } finally {
         setIsSyncing(false);
@@ -1612,6 +1679,7 @@ export default function App() {
             isReviewMode={isReviewMode}
             reviewerSession={reviewerSession}
             onAddReviewComment={handleAddReviewComment}
+            onEditReviewComment={handleEditReviewComment}
             onUpdateReviewStatus={handleUpdateReviewStatus}
             onDeleteReviewComment={handleDeleteReviewComment}
             focusSectionId={focusSectionId}
@@ -1859,12 +1927,18 @@ export default function App() {
         {activePage === 'sheets' && isEditMode && (
           <SheetsSetupView
             gasUrl={gasUrl}
+            globalEnvGasUrl={globalEnvGasUrl}
+            hasLocalOverride={Boolean(localGasUrl)}
             isEditMode={isEditMode}
             isSyncing={isSyncing}
             onSaveGasUrl={(url) => {
               const clean = url.trim();
-              setGasUrl(clean);
               saveGasUrl(clean);
+              setLocalGasUrl(clean);
+            }}
+            onResetToGlobalUrl={() => {
+              saveGasUrl('');
+              setLocalGasUrl('');
             }}
             onTestConnection={async (url) => {
               if (!url) {

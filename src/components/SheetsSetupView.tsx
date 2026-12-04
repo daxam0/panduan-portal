@@ -3,18 +3,22 @@ import {
   Copy,
   Database,
   Download,
+  Globe,
   RefreshCw,
   RotateCcw,
   UploadCloud,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { APPS_SCRIPT_CODE } from '../data/appsScriptCode';
 
 interface SheetsSetupViewProps {
   gasUrl: string;
+  globalEnvGasUrl: string;
+  hasLocalOverride: boolean;
   isEditMode: boolean;
   isSyncing: boolean;
   onSaveGasUrl: (url: string) => void;
+  onResetToGlobalUrl: () => void;
   onTestConnection: (url: string) => Promise<{ ok: boolean; message: string }>;
   onLoadFromSheets: () => Promise<{ ok: boolean; message: string }>;
   onSyncNowToSheets: () => Promise<{ ok: boolean; message: string }>;
@@ -74,9 +78,12 @@ const SHEET_TABS = [
 
 export function SheetsSetupView({
   gasUrl,
+  globalEnvGasUrl,
+  hasLocalOverride,
   isEditMode,
   isSyncing,
   onSaveGasUrl,
+  onResetToGlobalUrl,
   onTestConnection,
   onLoadFromSheets,
   onSyncNowToSheets,
@@ -85,15 +92,33 @@ export function SheetsSetupView({
   const [urlInput, setUrlInput] = useState(gasUrl);
   const [feedback, setFeedback] = useState<{ ok: boolean; text: string } | null>(null);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedEnvKey, setCopiedEnvKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    setUrlInput(gasUrl);
+  }, [gasUrl]);
 
   const handleSave = () => {
-    onSaveGasUrl(urlInput);
+    const clean = urlInput.trim();
+    onSaveGasUrl(clean);
     setFeedback({
       ok: true,
-      text: urlInput.trim()
-        ? 'URL Google Apps Script disimpan di browser.'
-        : 'Koneksi URL Apps Script dihapus (menggunakan penyimpanan lokal browser).',
+      text: clean
+        ? 'URL Google Apps Script disimpan di browser ini. Agar otomatis aktif di semua profil Chrome & perangkat lain, pasang juga URL ini di Environment Variables Vercel (VITE_GAS_WEB_APP_URL).'
+        : globalEnvGasUrl
+          ? 'Override browser dihapus — kembali memakai URL Global Production (Vercel).'
+          : 'Koneksi URL Apps Script di browser ini dihapus.',
     });
+  };
+
+  const handleCopyEnvText = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedEnvKey(key);
+      setTimeout(() => setCopiedEnvKey(null), 1800);
+    } catch {
+      // ignore
+    }
   };
 
   const handleTest = async () => {
@@ -143,13 +168,39 @@ export function SheetsSetupView({
           <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
             1. Koneksi Web App Google Apps Script
           </h2>
-          <span
-            className={`text-xs font-medium ${
-              gasUrl ? 'text-emerald-700' : 'text-neutral-500'
-            }`}
-          >
-            {gasUrl ? 'URL Apps Script tersimpan' : 'Belum terhubung ke Google Sheets'}
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            {globalEnvGasUrl && !hasLocalOverride ? (
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                <Globe className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Aktif Global (Environment Server / Vercel)</span>
+              </span>
+            ) : (
+              <span
+                className={`text-xs font-medium ${
+                  gasUrl ? 'text-emerald-700' : 'text-neutral-500'
+                }`}
+              >
+                {gasUrl
+                  ? 'URL Apps Script tersimpan (khusus browser ini)'
+                  : 'Belum terhubung ke Google Sheets'}
+              </span>
+            )}
+            {globalEnvGasUrl && hasLocalOverride && (
+              <button
+                type="button"
+                onClick={() => {
+                  onResetToGlobalUrl();
+                  setFeedback({
+                    ok: true,
+                    text: 'Kembali menggunakan URL Apps Script Global dari server/Vercel.',
+                  });
+                }}
+                className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+              >
+                Gunakan URL Global
+              </button>
+            )}
+          </div>
         </div>
         <div className="space-y-2">
           <label htmlFor="gas-url-input" className="block text-xs font-semibold text-neutral-700">
@@ -178,6 +229,66 @@ export function SheetsSetupView({
             >
               Tes Koneksi
             </button>
+          </div>
+        </div>
+
+        {/* Info Global Production Vercel */}
+        <div className="p-3.5 rounded-lg bg-neutral-50 border border-neutral-200 space-y-2 text-xs text-neutral-700">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 font-semibold text-neutral-900">
+              <Globe className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+              <span>
+                Agar Otomatis Terhubung di Semua Profil Chrome, HP &amp; Perangkat Lain
+              </span>
+            </div>
+            {urlInput.trim() && (
+              <button
+                type="button"
+                onClick={() => handleCopyEnvText('url', urlInput.trim())}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-300 bg-white hover:bg-neutral-100 text-[11px] font-medium text-neutral-800 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                {copiedEnvKey === 'url' ? (
+                  <>
+                    <Check className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                    <span>URL Tersalin</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3 h-3" aria-hidden="true" />
+                    <span>Salin URL ini</span>
+                  </>
+                )}
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-neutral-600 leading-relaxed">
+            Tombol <strong>Simpan URL</strong> hanya menyimpan koneksi di browser saat ini. Untuk Production (Vercel), tambahkan Environment Variable berikut di{' '}
+            <strong>Vercel → Project Settings → Environment Variables</strong> lalu klik <strong>Redeploy</strong> sekali saja:
+          </p>
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <code className="font-mono bg-white px-2 py-1 rounded border border-neutral-200 text-neutral-900">
+              VITE_GAS_WEB_APP_URL
+            </code>
+            <button
+              type="button"
+              onClick={() => handleCopyEnvText('key', 'VITE_GAS_WEB_APP_URL')}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded border border-neutral-200 bg-white hover:bg-neutral-100 text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              {copiedEnvKey === 'key' ? (
+                <>
+                  <Check className="w-3 h-3 text-emerald-700" aria-hidden="true" />
+                  <span>Tersalin</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3 h-3" aria-hidden="true" />
+                  <span>Salin Nama Variable</span>
+                </>
+              )}
+            </button>
+            <span className="text-neutral-500">
+              (isi nilainya dengan URL Apps Script <code className="font-mono">/exec</code> di atas)
+            </span>
           </div>
         </div>
 

@@ -228,6 +228,13 @@ function doPost(e) {
           existing.push(nextNew);
         } else {
           var prev = existing[foundIdx];
+          var prevStatus = prev.status_review ? String(prev.status_review).trim() : 'Terbuka';
+          if (!isAdmin && prevStatus !== 'Terbuka') {
+            return jsonResponse({
+              ok: false,
+              message: 'Komentar tidak dapat diedit karena status sudah diubah Admin (' + prevStatus + ').'
+            });
+          }
           existing[foundIdx] = isAdmin
             ? incoming
             : Object.assign({}, prev, {

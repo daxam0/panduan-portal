@@ -59,6 +59,7 @@ interface DocumentReaderProps {
   isReviewMode: boolean;
   reviewerSession: ReviewerSession | null;
   onAddReviewComment: (input: ReviewCommentInput) => Promise<void>;
+  onEditReviewComment: (reviewId: string, nextText: string) => Promise<void>;
   onUpdateReviewStatus: (
     reviewId: string,
     status: StatusReview,
@@ -111,6 +112,7 @@ export function DocumentReader({
   isReviewMode,
   reviewerSession,
   onAddReviewComment,
+  onEditReviewComment,
   onUpdateReviewStatus,
   onDeleteReviewComment,
   focusSectionId,
@@ -833,6 +835,7 @@ export function DocumentReader({
               isEditMode={isEditMode}
               reviewerSession={reviewerSession}
               onAddComment={onAddReviewComment}
+              onEditComment={onEditReviewComment}
               onUpdateStatus={onUpdateReviewStatus}
               onDeleteComment={onDeleteReviewComment}
               onJumpToTarget={jumpToTarget}
@@ -888,6 +891,7 @@ export function DocumentReader({
                   reviewerSession={reviewerSession}
                   reviewComments={docComments}
                   onAddReviewComment={onAddReviewComment}
+                  onEditReviewComment={onEditReviewComment}
                   onUpdateReviewStatus={onUpdateReviewStatus}
                   onDeleteReviewComment={onDeleteReviewComment}
                   highlightItemId={focusItemId}

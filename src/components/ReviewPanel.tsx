@@ -1,10 +1,13 @@
 import {
+  Check,
   CheckCircle2,
   CornerDownRight,
   MessageSquare,
   MessageSquarePlus,
+  Pencil,
   Send,
   Trash2,
+  X,
 } from 'lucide-react';
 import { useMemo, useState, type FormEvent } from 'react';
 import type {
@@ -17,7 +20,7 @@ import type {
   StatusReview,
   StrukturBagian,
 } from '../types/portal';
-import { formatTanggalDisplay } from '../utils/portalLogic';
+import { canEditReviewComment, formatTanggalDisplay } from '../utils/portalLogic';
 import { stripRichTextTags } from '../utils/richText';
 
 export interface ReviewCommentInput {
@@ -43,15 +46,85 @@ const JENIS_STYLE: Record<JenisMasukanReview, string> = {
   'Catatan Umum': 'bg-amber-50 border-amber-200 text-amber-800',
 };
 
+const STATUS_TITLE: Record<StatusReview, string> = {
+  Terbuka: 'Terbuka — Komentar masih dapat diedit oleh reviewer',
+  Diterima: 'Diterima (Akan Direvisi) — Komentar dikunci oleh tindak lanjut Admin',
+  Selesai: 'Selesai Ditindaklanjuti — Komentar dikunci oleh tindak lanjut Admin',
+  Ditolak: 'Ditolak — Komentar dikunci oleh tindak lanjut Admin',
+};
+
 function StatusTag({ status }: { status: StatusReview }) {
   return (
     <span
+      title={STATUS_TITLE[status] || STATUS_TITLE.Terbuka}
       className={`inline-flex items-center px-1.5 py-0.5 rounded border text-[10px] font-semibold uppercase tracking-wide whitespace-nowrap ${
         STATUS_STYLE[status] || STATUS_STYLE.Terbuka
       }`}
     >
       {status}
     </span>
+  );
+}
+
+function ReviewerCommentEditForm({
+  initialText,
+  onSave,
+  onCancel,
+}: {
+  initialText: string;
+  onSave: (nextText: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [draft, setDraft] = useState(initialText);
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    const trimmed = draft.trim();
+    if (!trimmed) return;
+    if (trimmed === initialText.trim()) {
+      onCancel();
+      return;
+    }
+    setSaving(true);
+    try {
+      await onSave(trimmed);
+      onCancel();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-2 pt-1">
+      <textarea
+        rows={3}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        placeholder="Perbarui isi komentar review..."
+        aria-label="Edit isi komentar review"
+        className="w-full px-3 py-2 text-xs border border-neutral-300 rounded-lg bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
+      />
+      <div className="flex items-center justify-end gap-1.5">
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+        >
+          <X className="w-3 h-3" aria-hidden="true" />
+          <span>Batal</span>
+        </button>
+        <button
+          type="submit"
+          disabled={saving || !draft.trim()}
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-[#EA580C] hover:bg-[#C2410C] text-white text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+        >
+          <Check className="w-3 h-3" aria-hidden="true" />
+          <span>{saving ? 'Menyimpan...' : 'Simpan'}</span>
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -151,6 +224,7 @@ export function InlinePointComments({
   isEditMode,
   reviewerSession,
   onAddComment,
+  onEditComment,
   onUpdateStatus,
   onDeleteComment,
 }: {
@@ -165,6 +239,7 @@ export function InlinePointComments({
   isEditMode: boolean;
   reviewerSession: ReviewerSession | null;
   onAddComment: (input: ReviewCommentInput) => Promise<void>;
+  onEditComment: (reviewId: string, nextText: string) => Promise<void>;
   onUpdateStatus: (
     reviewId: string,
     status: StatusReview,
@@ -174,6 +249,7 @@ export function InlinePointComments({
 }) {
   const [text, setText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   if (!isReviewMode && !isEditMode) return null;
   if (!isOpen) return null;
@@ -222,31 +298,55 @@ export function InlinePointComments({
         </p>
       ) : (
         <div className="space-y-2">
-          {comments.map((c) => (
-            <div
-              key={c.review_id}
-              className="p-2.5 rounded-md bg-white border border-neutral-200 space-y-1.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="font-semibold text-neutral-900">
-                    {c.nama_reviewer}
-                  </span>
-                  {c.jabatan_reviewer && (
-                    <span className="text-neutral-500">
-                      ({c.jabatan_reviewer})
+          {comments.map((c) => {
+            const canEdit = canEditReviewComment(c, isReviewMode);
+            const isEditing = canEdit && editingId === c.review_id;
+            return (
+              <div
+                key={c.review_id}
+                className="p-2.5 rounded-md bg-white border border-neutral-200 space-y-1.5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-semibold text-neutral-900">
+                      {c.nama_reviewer}
                     </span>
-                  )}
-                  <span className="font-mono text-[10px] text-neutral-400 tabular-nums">
-                    · {formatTanggalDisplay(c.tanggal_komentar)}
-                  </span>
+                    {c.jabatan_reviewer && (
+                      <span className="text-neutral-500">
+                        ({c.jabatan_reviewer})
+                      </span>
+                    )}
+                    <span className="font-mono text-[10px] text-neutral-400 tabular-nums">
+                      · {formatTanggalDisplay(c.tanggal_komentar)}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {canEdit && !isEditing && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(c.review_id)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-200 bg-white hover:border-[#EA580C]/50 hover:bg-[#FFF7ED] text-[10px] font-semibold text-neutral-600 hover:text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
+                        title="Edit komentar (hanya selama status masih Terbuka)"
+                      >
+                        <Pencil className="w-2.5 h-2.5" aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                    <StatusTag status={c.status_review} />
+                  </div>
                 </div>
-                <StatusTag status={c.status_review} />
-              </div>
 
-              <p className="text-xs text-neutral-800 whitespace-pre-line leading-relaxed">
-                {c.isi_komentar}
-              </p>
+                {isEditing ? (
+                  <ReviewerCommentEditForm
+                    initialText={c.isi_komentar}
+                    onSave={(nextText) => onEditComment(c.review_id, nextText)}
+                    onCancel={() => setEditingId(null)}
+                  />
+                ) : (
+                  <p className="text-xs text-neutral-800 whitespace-pre-line leading-relaxed">
+                    {c.isi_komentar}
+                  </p>
+                )}
 
               {c.catatan_admin && (
                 <div className="p-2 rounded bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-700 flex items-start gap-1.5">
@@ -271,7 +371,8 @@ export function InlinePointComments({
                 />
               )}
             </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -376,6 +477,7 @@ export function DocumentReviewPanel({
   isEditMode,
   reviewerSession,
   onAddComment,
+  onEditComment,
   onUpdateStatus,
   onDeleteComment,
   onJumpToTarget,
@@ -388,6 +490,7 @@ export function DocumentReviewPanel({
   isEditMode: boolean;
   reviewerSession: ReviewerSession | null;
   onAddComment: (input: ReviewCommentInput) => Promise<void>;
+  onEditComment: (reviewId: string, nextText: string) => Promise<void>;
   onUpdateStatus: (
     reviewId: string,
     status: StatusReview,
@@ -405,6 +508,7 @@ export function DocumentReviewPanel({
   const [targetItemId, setTargetItemId] = useState<string>('SECTION_ALL');
   const [isiKomentar, setIsiKomentar] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const effectiveSectionId =
     targetSectionId === 'NEW_ROOT'
@@ -681,6 +785,8 @@ export function DocumentReviewPanel({
         <div className="space-y-2.5">
           {filteredComments.map((c) => {
             const canJump = Boolean(c.section_id || c.target_item_id);
+            const canEdit = canEditReviewComment(c, isReviewMode);
+            const isEditing = canEdit && editingId === c.review_id;
             return (
               <article
                 key={c.review_id}
@@ -711,12 +817,33 @@ export function DocumentReviewPanel({
                       </span>
                     )}
                   </div>
-                  <StatusTag status={c.status_review} />
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {canEdit && !isEditing && (
+                      <button
+                        type="button"
+                        onClick={() => setEditingId(c.review_id)}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-200 bg-white hover:border-[#EA580C]/50 hover:bg-[#FFF7ED] text-[11px] font-semibold text-neutral-600 hover:text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
+                        title="Edit komentar (hanya selama status masih Terbuka)"
+                      >
+                        <Pencil className="w-3 h-3" aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+                    )}
+                    <StatusTag status={c.status_review} />
+                  </div>
                 </div>
 
-                <p className="text-xs sm:text-[13px] text-neutral-800 whitespace-pre-line leading-relaxed">
-                  {c.isi_komentar}
-                </p>
+                {isEditing ? (
+                  <ReviewerCommentEditForm
+                    initialText={c.isi_komentar}
+                    onSave={(nextText) => onEditComment(c.review_id, nextText)}
+                    onCancel={() => setEditingId(null)}
+                  />
+                ) : (
+                  <p className="text-xs sm:text-[13px] text-neutral-800 whitespace-pre-line leading-relaxed">
+                    {c.isi_komentar}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
                   <span className="font-semibold text-neutral-700">

@@ -7,6 +7,7 @@ import {
   addKategoriConfig,
   applyFreeTableColumnPercentage,
   buildSectionTree,
+  canEditReviewComment,
   deleteBagianFromOrg,
   deleteDivisiFromOrg,
   deleteJabatanFromOrg,
@@ -41,6 +42,7 @@ import {
   resolveJobdeskDisplayType,
   searchPortalDatabase,
   updateKategoriTemplate,
+  updateReviewCommentText,
 } from './portalLogic';
 import {
   FREE_TABLE_COLUMN_COLORS,
@@ -62,6 +64,7 @@ import { buildDocumentPdf } from './exportPdf';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
+import { resolveEffectiveGasUrl } from '../services/sheetsApi';
 import type { KomentarReview, PortalDatabase, StrukturBagian } from '../types/portal';
 
 const sampleSections: StrukturBagian[] = [
@@ -1506,6 +1509,139 @@ test('Free Table column colors match all 7 Highlight colors with stronger header
 
   const pdfOut = buildDocumentPdf(doc, db, 'portrait');
   assert.equal(pdfOut.pdf.getNumberOfPages() >= 1, true);
+});
+
+test('Mode Review comment edit rules allow editing Terbuka comments and lock Diterima, Selesai, and Ditolak', () => {
+  const baseReviews: KomentarReview[] = [
+    {
+      review_id: 'rev-open',
+      doc_id: 'doc-1',
+      section_id: 'sec-a',
+      target_item_id: 'sop-1',
+      target_source_type: 'item',
+      jenis_masukan: 'Komentar Poin',
+      target_label: 'C. Langkah 5',
+      isi_komentar: 'Komentar awal sebelum revisi',
+      nama_reviewer: 'Anggi',
+      jabatan_reviewer: 'Supervisor Regional',
+      tanggal_komentar: '2026-12-02',
+      status_review: 'Terbuka',
+      catatan_admin: '',
+    },
+    {
+      review_id: 'rev-accepted',
+      doc_id: 'doc-1',
+      section_id: 'sec-a',
+      target_item_id: 'sop-2',
+      target_source_type: 'item',
+      jenis_masukan: 'Komentar Poin',
+      target_label: 'C. Langkah 6',
+      isi_komentar: 'Sudah diterima admin',
+      nama_reviewer: 'Anggi',
+      jabatan_reviewer: 'Supervisor Regional',
+      tanggal_komentar: '2026-12-02',
+      status_review: 'Diterima',
+      catatan_admin: 'Akan direvisi',
+    },
+    {
+      review_id: 'rev-done',
+      doc_id: 'doc-1',
+      section_id: 'sec-a',
+      target_item_id: 'sop-3',
+      target_source_type: 'item',
+      jenis_masukan: 'Komentar Poin',
+      target_label: 'C. Langkah 7',
+      isi_komentar: 'Sudah selesai ditindaklanjuti',
+      nama_reviewer: 'Anggi',
+      jabatan_reviewer: 'Supervisor Regional',
+      tanggal_komentar: '2026-12-02',
+      status_review: 'Selesai',
+      catatan_admin: 'Sudah diperbarui',
+    },
+    {
+      review_id: 'rev-rejected',
+      doc_id: 'doc-1',
+      section_id: 'sec-a',
+      target_item_id: 'sop-4',
+      target_source_type: 'item',
+      jenis_masukan: 'Komentar Poin',
+      target_label: 'C. Langkah 8',
+      isi_komentar: 'Ditolak admin',
+      nama_reviewer: 'Anggi',
+      jabatan_reviewer: 'Supervisor Regional',
+      tanggal_komentar: '2026-12-02',
+      status_review: 'Ditolak',
+      catatan_admin: 'Tetap sesuai kebijakan',
+    },
+  ];
+
+  // Mode Review can edit only 'Terbuka'
+  assert.equal(canEditReviewComment(baseReviews[0], true), true);
+  assert.equal(canEditReviewComment(baseReviews[1], true), false);
+  assert.equal(canEditReviewComment(baseReviews[2], true), false);
+  assert.equal(canEditReviewComment(baseReviews[3], true), false);
+
+  // Outside Mode Review (e.g. Lihat / Edit mode) reviewer inline edit button is disabled
+  assert.equal(canEditReviewComment(baseReviews[0], false), false);
+
+  // Updating Terbuka comment succeeds and trims whitespace while preserving metadata
+  const openEdit = updateReviewCommentText(baseReviews, 'rev-open', '  Komentar telah diperjelas  ');
+  assert.equal(openEdit.changedComment?.isi_komentar, 'Komentar telah diperjelas');
+  assert.equal(openEdit.changedComment?.status_review, 'Terbuka');
+  assert.equal(openEdit.updated[0].isi_komentar, 'Komentar telah diperjelas');
+
+  // Empty text edit is rejected
+  const emptyEdit = updateReviewCommentText(baseReviews, 'rev-open', '   ');
+  assert.equal(emptyEdit.changedComment, null);
+  assert.equal(emptyEdit.updated[0].isi_komentar, 'Komentar awal sebelum revisi');
+
+  // Locked statuses cannot be modified
+  for (const lockedId of ['rev-accepted', 'rev-done', 'rev-rejected']) {
+    const blocked = updateReviewCommentText(baseReviews, lockedId, 'Percobaan ubah paksa');
+    assert.equal(blocked.changedComment, null);
+  }
+});
+
+test('resolveEffectiveGasUrl prioritizes local browser override, then build env, then runtime env', () => {
+  const localUrl = 'https://script.google.com/macros/s/LOCAL_TEST/exec';
+  const buildUrl = 'https://script.google.com/macros/s/BUILD_PROD/exec';
+  const runtimeUrl = 'https://script.google.com/macros/s/RUNTIME_PROD/exec';
+
+  assert.equal(
+    resolveEffectiveGasUrl({
+      localUrl,
+      buildEnvUrl: buildUrl,
+      runtimeEnvUrl: runtimeUrl,
+    }),
+    localUrl
+  );
+
+  assert.equal(
+    resolveEffectiveGasUrl({
+      localUrl: '   ',
+      buildEnvUrl: buildUrl,
+      runtimeEnvUrl: runtimeUrl,
+    }),
+    buildUrl
+  );
+
+  assert.equal(
+    resolveEffectiveGasUrl({
+      localUrl: '',
+      buildEnvUrl: '',
+      runtimeEnvUrl: runtimeUrl,
+    }),
+    runtimeUrl
+  );
+
+  assert.equal(
+    resolveEffectiveGasUrl({
+      localUrl: '',
+      buildEnvUrl: '',
+      runtimeEnvUrl: '',
+    }),
+    ''
+  );
 });
 
 

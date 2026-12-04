@@ -15,9 +15,41 @@ const isProduction = process.env.NODE_ENV === 'production';
 
 app.use(express.json({ limit: '5mb' }));
 
+function getValidatedEnvGasUrl(): string {
+  const raw = (
+    process.env.GAS_WEB_APP_URL ||
+    process.env.VITE_GAS_WEB_APP_URL ||
+    ''
+  ).trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (
+      parsed.protocol === 'https:' &&
+      parsed.hostname.toLowerCase() === 'script.google.com'
+    ) {
+      return parsed.toString();
+    }
+  } catch {
+    // ignore malformed URL
+  }
+  return '';
+}
+
 // Health check
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true });
+});
+
+// Public portal runtime configuration (global Apps Script Web App URL if configured)
+app.get('/api/config', (_req, res) => {
+  const gasUrl = getValidatedEnvGasUrl();
+  res.setHeader('Cache-Control', 'no-store');
+  res.json({
+    ok: true,
+    gasUrl,
+    hasEnvGasUrl: Boolean(gasUrl),
+  });
 });
 
 // Server-side password verification for Mode Edit and Mode Review (local or GAS relay)
@@ -35,10 +67,15 @@ app.post('/api/auth/verify', async (req, res) => {
       return;
     }
 
-    if (typeof gasUrl === 'string' && gasUrl.trim().length > 0) {
+    const effectiveGasUrl =
+      typeof gasUrl === 'string' && gasUrl.trim().length > 0
+        ? gasUrl.trim()
+        : getValidatedEnvGasUrl();
+
+    if (effectiveGasUrl.length > 0) {
       let parsedGasUrl: URL;
       try {
-        parsedGasUrl = new URL(gasUrl.trim());
+        parsedGasUrl = new URL(effectiveGasUrl);
       } catch {
         res.status(400).json({ ok: false, message: 'Format URL Apps Script tidak valid.' });
         return;

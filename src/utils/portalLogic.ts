@@ -1050,6 +1050,46 @@ export function getCommentsForTarget(
   );
 }
 
+export function canEditReviewComment(
+  comment: Pick<KomentarReview, 'status_review'>,
+  isReviewMode: boolean
+): boolean {
+  if (!isReviewMode) return false;
+  const status = (comment.status_review || 'Terbuka').trim();
+  return status === 'Terbuka';
+}
+
+export function updateReviewCommentText(
+  reviews: KomentarReview[] | undefined,
+  reviewId: string,
+  nextText: string
+): { updated: KomentarReview[]; changedComment: KomentarReview | null } {
+  const list = reviews || [];
+  const trimmed = nextText.trim();
+  if (!trimmed) {
+    return { updated: list, changedComment: null };
+  }
+
+  let changedComment: KomentarReview | null = null;
+  const updated = list.map((comment) => {
+    if (comment.review_id !== reviewId) return comment;
+    if ((comment.status_review || 'Terbuka').trim() !== 'Terbuka') {
+      return comment;
+    }
+    if (comment.isi_komentar === trimmed) {
+      return comment;
+    }
+    const nextComment: KomentarReview = {
+      ...comment,
+      isi_komentar: trimmed,
+    };
+    changedComment = nextComment;
+    return nextComment;
+  });
+
+  return { updated, changedComment };
+}
+
 /* ==================== FORMAT TANGGAL TAMPILAN ==================== */
 
 const SHORT_MONTHS_ID = [

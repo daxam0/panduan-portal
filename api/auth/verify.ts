@@ -56,7 +56,13 @@ export default async function handler(
   try {
     const body = parseJsonBody(req.body);
     const password = typeof body.password === 'string' ? body.password : '';
-    const gasUrl = typeof body.gasUrl === 'string' ? body.gasUrl.trim() : '';
+    const clientGasUrl = typeof body.gasUrl === 'string' ? body.gasUrl.trim() : '';
+    const envGasUrl = (
+      process.env.GAS_WEB_APP_URL ||
+      process.env.VITE_GAS_WEB_APP_URL ||
+      ''
+    ).trim();
+    const gasUrl = clientGasUrl || envGasUrl;
     const authMode = body.mode === 'review' ? 'review' : 'edit';
 
     if (password.trim().length === 0) {

@@ -140,11 +140,61 @@ function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
   };
 }
 
-export function getSavedGasUrl(): string {
+export function getBuildEnvGasUrl(): string {
   try {
-    return localStorage.getItem(STORAGE_GAS_URL_KEY) || '';
+    const metaEnv = (
+      import.meta as unknown as { env?: Record<string, string | undefined> }
+    )?.env;
+    return (metaEnv?.VITE_GAS_WEB_APP_URL || '').trim();
   } catch {
     return '';
+  }
+}
+
+export function getLocalOverrideGasUrl(): string {
+  try {
+    return (localStorage.getItem(STORAGE_GAS_URL_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function resolveEffectiveGasUrl(params: {
+  localUrl?: string;
+  buildEnvUrl?: string;
+  runtimeEnvUrl?: string;
+}): string {
+  const localClean = (params.localUrl || '').trim();
+  if (localClean) return localClean;
+  const buildClean = (params.buildEnvUrl || '').trim();
+  if (buildClean) return buildClean;
+  return (params.runtimeEnvUrl || '').trim();
+}
+
+export function getSavedGasUrl(runtimeEnvUrl = ''): string {
+  return resolveEffectiveGasUrl({
+    localUrl: getLocalOverrideGasUrl(),
+    buildEnvUrl: getBuildEnvGasUrl(),
+    runtimeEnvUrl,
+  });
+}
+
+export async function fetchRuntimeConfig(): Promise<{
+  gasUrl: string;
+  hasEnvGasUrl: boolean;
+}> {
+  try {
+    const res = await fetch('/api/config', { cache: 'no-store' });
+    if (!res.ok) return { gasUrl: '', hasEnvGasUrl: false };
+    const data = (await res.json()) as {
+      ok?: boolean;
+      gasUrl?: string;
+      hasEnvGasUrl?: boolean;
+    };
+    const url = typeof data.gasUrl === 'string' ? data.gasUrl.trim() : '';
+    return { gasUrl: url, hasEnvGasUrl: Boolean(url) };
+  } catch {
+    return { gasUrl: '', hasEnvGasUrl: false };
   }
 }
 

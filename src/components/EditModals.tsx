@@ -6,6 +6,8 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   MessageSquare,
@@ -122,6 +124,7 @@ export function PasswordModal({
   onClose: () => void;
 }) {
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -165,13 +168,27 @@ export function PasswordModal({
             />
             <input
               id="edit-password-input"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               autoFocus
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan password..."
-              className="w-full pl-9 pr-3 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+              className="w-full pl-9 pr-10 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              aria-pressed={showPassword}
+              title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              className="absolute right-2.5 p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
           {!hasGasConnection && (
             <p className="text-[11px] text-neutral-500">
@@ -234,6 +251,7 @@ export function ReviewPasswordModal({
   );
   const [jabatanCustom, setJabatanCustom] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -347,12 +365,26 @@ export function ReviewPasswordModal({
             />
             <input
               id="review-password-input"
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan password review..."
-              className="w-full pl-9 pr-3 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+              className="w-full pl-9 pr-10 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
             />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              aria-pressed={showPassword}
+              title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
+              className="absolute right-2.5 p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+            >
+              {showPassword ? (
+                <EyeOff className="w-4 h-4" aria-hidden="true" />
+              ) : (
+                <Eye className="w-4 h-4" aria-hidden="true" />
+              )}
+            </button>
           </div>
           <p className="text-[11px] text-neutral-500">
             Mode Review hanya mengizinkan pemberian komentar &amp; usulan perubahan tanpa mengubah isi panduan.

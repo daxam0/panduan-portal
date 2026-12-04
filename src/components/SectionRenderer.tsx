@@ -61,6 +61,7 @@ interface SectionRendererProps {
   reviewerSession: ReviewerSession | null;
   reviewComments: KomentarReview[];
   onAddReviewComment: (input: ReviewCommentInput) => Promise<void>;
+  onEditReviewComment: (reviewId: string, nextText: string) => Promise<void>;
   onUpdateReviewStatus: (
     reviewId: string,
     status: StatusReview,
@@ -110,6 +111,7 @@ export function SectionRenderer({
   reviewerSession,
   reviewComments,
   onAddReviewComment,
+  onEditReviewComment,
   onUpdateReviewStatus,
   onDeleteReviewComment,
   highlightItemId,
@@ -393,6 +395,7 @@ export function SectionRenderer({
           isEditMode={isEditMode}
           reviewerSession={reviewerSession}
           onAddComment={onAddReviewComment}
+          onEditComment={onEditReviewComment}
           onUpdateStatus={onUpdateReviewStatus}
           onDeleteComment={onDeleteReviewComment}
         />
@@ -502,6 +505,7 @@ export function SectionRenderer({
                         isEditMode={isEditMode}
                         reviewerSession={reviewerSession}
                         onAddComment={onAddReviewComment}
+                        onEditComment={onEditReviewComment}
                         onUpdateStatus={onUpdateReviewStatus}
                         onDeleteComment={onDeleteReviewComment}
                       />
@@ -587,21 +591,24 @@ export function SectionRenderer({
                           {canCommentOrSeeComments && isCommentOpen && (
                             <tr>
                               <td colSpan={2} className="px-4 pb-4 bg-white">
-                                <InlinePointComments
-                                  sectionId={node.section_id}
-                                  targetItemId={item.item_id}
-                                  targetSourceType="item"
-                                  targetLabel={targetLabel}
-                                  comments={itemComments}
-                                  isOpen={isCommentOpen}
-                                  onClose={() => toggleCommentPanel(item.item_id)}
-                                  isReviewMode={isReviewMode}
-                                  isEditMode={isEditMode}
-                                  reviewerSession={reviewerSession}
-                                  onAddComment={onAddReviewComment}
-                                  onUpdateStatus={onUpdateReviewStatus}
-                                  onDeleteComment={onDeleteReviewComment}
-                                />
+                                <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
+                                  <InlinePointComments
+                                    sectionId={node.section_id}
+                                    targetItemId={item.item_id}
+                                    targetSourceType="item"
+                                    targetLabel={targetLabel}
+                                    comments={itemComments}
+                                    isOpen={isCommentOpen}
+                                    onClose={() => toggleCommentPanel(item.item_id)}
+                                    isReviewMode={isReviewMode}
+                                    isEditMode={isEditMode}
+                                    reviewerSession={reviewerSession}
+                                    onAddComment={onAddReviewComment}
+                                    onEditComment={onEditReviewComment}
+                                    onUpdateStatus={onUpdateReviewStatus}
+                                    onDeleteComment={onDeleteReviewComment}
+                                  />
+                                </div>
                               </td>
                             </tr>
                           )}
@@ -768,6 +775,7 @@ export function SectionRenderer({
                           isEditMode={isEditMode}
                           reviewerSession={reviewerSession}
                           onAddComment={onAddReviewComment}
+                          onEditComment={onEditReviewComment}
                           onUpdateStatus={onUpdateReviewStatus}
                           onDeleteComment={onDeleteReviewComment}
                         />
@@ -857,6 +865,7 @@ export function SectionRenderer({
                         isEditMode={isEditMode}
                         reviewerSession={reviewerSession}
                         onAddComment={onAddReviewComment}
+                        onEditComment={onEditReviewComment}
                         onUpdateStatus={onUpdateReviewStatus}
                         onDeleteComment={onDeleteReviewComment}
                       />
@@ -978,21 +987,24 @@ export function SectionRenderer({
                           {canCommentOrSeeComments && isCommentOpen && (
                             <tr>
                               <td colSpan={7} className="px-4 pb-4 bg-white">
-                                <InlinePointComments
-                                  sectionId={node.section_id}
-                                  targetItemId={step.step_id}
-                                  targetSourceType="item"
-                                  targetLabel={targetLabel}
-                                  comments={stepComments}
-                                  isOpen={isCommentOpen}
-                                  onClose={() => toggleCommentPanel(step.step_id)}
-                                  isReviewMode={isReviewMode}
-                                  isEditMode={isEditMode}
-                                  reviewerSession={reviewerSession}
-                                  onAddComment={onAddReviewComment}
-                                  onUpdateStatus={onUpdateReviewStatus}
-                                  onDeleteComment={onDeleteReviewComment}
-                                />
+                                <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
+                                  <InlinePointComments
+                                    sectionId={node.section_id}
+                                    targetItemId={step.step_id}
+                                    targetSourceType="item"
+                                    targetLabel={targetLabel}
+                                    comments={stepComments}
+                                    isOpen={isCommentOpen}
+                                    onClose={() => toggleCommentPanel(step.step_id)}
+                                    isReviewMode={isReviewMode}
+                                    isEditMode={isEditMode}
+                                    reviewerSession={reviewerSession}
+                                    onAddComment={onAddReviewComment}
+                                    onEditComment={onEditReviewComment}
+                                    onUpdateStatus={onUpdateReviewStatus}
+                                    onDeleteComment={onDeleteReviewComment}
+                                  />
+                                </div>
                               </td>
                             </tr>
                           )}
@@ -1156,6 +1168,7 @@ export function SectionRenderer({
                         isEditMode={isEditMode}
                         reviewerSession={reviewerSession}
                         onAddComment={onAddReviewComment}
+                        onEditComment={onEditReviewComment}
                         onUpdateStatus={onUpdateReviewStatus}
                         onDeleteComment={onDeleteReviewComment}
                       />
@@ -1295,21 +1308,24 @@ export function SectionRenderer({
                             {canCommentOrSeeComments && isCommentOpen && (
                               <tr>
                                 <td colSpan={8} className="px-4 pb-4 bg-white">
-                                  <InlinePointComments
-                                    sectionId={node.section_id}
-                                    targetItemId={sil.silabus_id}
-                                    targetSourceType="item"
-                                    targetLabel={targetLabel}
-                                    comments={silComments}
-                                    isOpen={isCommentOpen}
-                                    onClose={() => toggleCommentPanel(sil.silabus_id)}
-                                    isReviewMode={isReviewMode}
-                                    isEditMode={isEditMode}
-                                    reviewerSession={reviewerSession}
-                                    onAddComment={onAddReviewComment}
-                                    onUpdateStatus={onUpdateReviewStatus}
-                                    onDeleteComment={onDeleteReviewComment}
-                                  />
+                                  <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
+                                    <InlinePointComments
+                                      sectionId={node.section_id}
+                                      targetItemId={sil.silabus_id}
+                                      targetSourceType="item"
+                                      targetLabel={targetLabel}
+                                      comments={silComments}
+                                      isOpen={isCommentOpen}
+                                      onClose={() => toggleCommentPanel(sil.silabus_id)}
+                                      isReviewMode={isReviewMode}
+                                      isEditMode={isEditMode}
+                                      reviewerSession={reviewerSession}
+                                      onAddComment={onAddReviewComment}
+                                      onEditComment={onEditReviewComment}
+                                      onUpdateStatus={onUpdateReviewStatus}
+                                      onDeleteComment={onDeleteReviewComment}
+                                    />
+                                  </div>
                                 </td>
                               </tr>
                             )}
@@ -1467,21 +1483,24 @@ export function SectionRenderer({
                           {canCommentOrSeeComments && isCommentOpen && (
                             <tr>
                               <td colSpan={5} className="px-4 pb-4 bg-white">
-                                <InlinePointComments
-                                  sectionId={node.section_id}
-                                  targetItemId={rp.roleplay_id}
-                                  targetSourceType="item"
-                                  targetLabel={targetLabel}
-                                  comments={rpComments}
-                                  isOpen={isCommentOpen}
-                                  onClose={() => toggleCommentPanel(rp.roleplay_id)}
-                                  isReviewMode={isReviewMode}
-                                  isEditMode={isEditMode}
-                                  reviewerSession={reviewerSession}
-                                  onAddComment={onAddReviewComment}
-                                  onUpdateStatus={onUpdateReviewStatus}
-                                  onDeleteComment={onDeleteReviewComment}
-                                />
+                                <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
+                                  <InlinePointComments
+                                    sectionId={node.section_id}
+                                    targetItemId={rp.roleplay_id}
+                                    targetSourceType="item"
+                                    targetLabel={targetLabel}
+                                    comments={rpComments}
+                                    isOpen={isCommentOpen}
+                                    onClose={() => toggleCommentPanel(rp.roleplay_id)}
+                                    isReviewMode={isReviewMode}
+                                    isEditMode={isEditMode}
+                                    reviewerSession={reviewerSession}
+                                    onAddComment={onAddReviewComment}
+                                    onEditComment={onEditReviewComment}
+                                    onUpdateStatus={onUpdateReviewStatus}
+                                    onDeleteComment={onDeleteReviewComment}
+                                  />
+                                </div>
                               </td>
                             </tr>
                           )}
@@ -1512,6 +1531,7 @@ export function SectionRenderer({
               reviewerSession={reviewerSession}
               reviewComments={reviewComments}
               onAddReviewComment={onAddReviewComment}
+              onEditReviewComment={onEditReviewComment}
               onUpdateReviewStatus={onUpdateReviewStatus}
               onDeleteReviewComment={onDeleteReviewComment}
               highlightItemId={highlightItemId}
