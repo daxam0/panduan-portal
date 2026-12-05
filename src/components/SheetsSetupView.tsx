@@ -28,7 +28,7 @@ interface SheetsSetupViewProps {
 const SHEET_TABS = [
   {
     name: 'Master_Dokumen',
-    cols: 'doc_id, tipe_template, kategori_menu, judul_dokumen, kode_dokumen, jabatan_terkait, divisi, versi_revisi, tanggal_revisi, tanggal_berlaku, dibuat_oleh, disetujui_oleh, status_badge, catatan_pembuka, alur_singkat, pdf_url, bagian, is_published',
+    cols: 'doc_id, tipe_template, kategori_menu, judul_dokumen, kode_dokumen, jabatan_terkait, divisi, versi_revisi, tanggal_revisi, tanggal_berlaku, dibuat_oleh, disetujui_oleh, status_badge, catatan_pembuka, alur_singkat, pdf_url, bagian, is_published, legenda_warna_json',
   },
   {
     name: 'Struktur_Bagian',
@@ -36,7 +36,7 @@ const SHEET_TABS = [
   },
   {
     name: 'Isi_Jobdesk',
-    cols: 'item_id, doc_id, section_id, urutan, label_kiri, uraian_konten, is_updated, tipe_butir',
+    cols: 'item_id, doc_id, section_id, urutan, label_kiri, uraian_konten, is_updated, tipe_butir, warna',
   },
   {
     name: 'Isi_Tabel_Bebas',
@@ -44,19 +44,19 @@ const SHEET_TABS = [
   },
   {
     name: 'Isi_SOP',
-    cols: 'step_id, doc_id, section_id, urutan, tugas_intisari, uraian_tugas, output_standar_hasil, periode_situasi, pic, is_updated',
+    cols: 'step_id, doc_id, section_id, urutan, tugas_intisari, uraian_tugas, output_standar_hasil, periode_situasi, pic, is_updated, warna',
   },
   {
     name: 'Isi_Panduan_FAQ',
-    cols: 'faq_id, doc_id, section_id, sifat, urutan, kondisi_pertanyaan, standar_jawaban_tindakan, catatan_pengecualian, is_updated',
+    cols: 'faq_id, doc_id, section_id, sifat, urutan, kondisi_pertanyaan, standar_jawaban_tindakan, catatan_pengecualian, is_updated, warna',
   },
   {
     name: 'Isi_Silabus',
-    cols: 'silabus_id, doc_id, section_id, urutan, bulan, minggu, kegiatan_utama, sub_kegiatan_utama, kegiatan_operasional, durasi, indikator_capaian, catatan_penyesuaian, is_updated',
+    cols: 'silabus_id, doc_id, section_id, urutan, bulan, minggu, kegiatan_utama, sub_kegiatan_utama, kegiatan_operasional, durasi, indikator_capaian, catatan_penyesuaian, is_updated, warna',
   },
   {
     name: 'Isi_RolePlay',
-    cols: 'roleplay_id, doc_id, section_id, urutan, skenario_tahap, label_peran_a, aksi_peran_a, label_peran_b, aksi_peran_b, catatan_evaluasi, is_updated',
+    cols: 'roleplay_id, doc_id, section_id, urutan, skenario_tahap, label_peran_a, aksi_peran_a, label_peran_b, aksi_peran_b, catatan_evaluasi, is_updated, warna',
   },
   {
     name: 'Log_Perubahan',
@@ -355,20 +355,23 @@ export function SheetsSetupView({
           <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
             2. Struktur 12 Tab Google Sheets
           </h2>
-          <p className="text-xs text-neutral-600 leading-relaxed">
-            Jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> di Apps Script untuk membuat tab baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Isi_Tabel_Bebas</code>) dan melengkapi kolom baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Struktur_Bagian.deskripsi_bab</code> &amp; <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Isi_Jobdesk.tipe_butir</code>) pada baris header secara aman tanpa menghapus data lama:
+          <p className="text-[11px] text-neutral-600 leading-relaxed">
+            Salin pembaruan <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Code.gs</code>, jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> sekali untuk menambah kolom akhir baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">legenda_warna_json</code> &amp; <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">warna</code>) tanpa menghapus data lama, lalu lakukan <strong>Manage deployments → New version</strong>.
           </p>
           <div className="space-y-2.5">
             {SHEET_TABS.map((tab) => {
-              const isHighlightedTab =
-                tab.name === 'Isi_Tabel_Bebas' ||
-                tab.name === 'Struktur_Bagian' ||
-                tab.name === 'Isi_Jobdesk';
+              const hasNewEndCol =
+                tab.name === 'Master_Dokumen' ||
+                tab.name === 'Isi_Jobdesk' ||
+                tab.name === 'Isi_SOP' ||
+                tab.name === 'Isi_Panduan_FAQ' ||
+                tab.name === 'Isi_Silabus' ||
+                tab.name === 'Isi_RolePlay';
               return (
                 <div
                   key={tab.name}
                   className={`p-3 rounded-lg border space-y-1 ${
-                    isHighlightedTab
+                    hasNewEndCol
                       ? 'bg-[#FFF7ED]/70 border-[#FED7AA]'
                       : 'bg-neutral-50 border-neutral-200'
                   }`}
@@ -377,12 +380,7 @@ export function SheetsSetupView({
                     <span className="font-mono text-xs font-semibold text-[#EA580C]">
                       {tab.name}
                     </span>
-                    {tab.name === 'Isi_Tabel_Bebas' && (
-                      <span className="text-[10px] font-semibold text-[#C2410C]">
-                        Tab Baru
-                      </span>
-                    )}
-                    {(tab.name === 'Struktur_Bagian' || tab.name === 'Isi_Jobdesk') && (
+                    {hasNewEndCol && (
                       <span className="text-[10px] font-semibold text-[#C2410C]">
                         + Kolom Baru di Akhir
                       </span>

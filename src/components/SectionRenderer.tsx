@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import type {
+  DocumentColorLegend,
   IsiJobdesk,
   IsiPanduanFAQ,
   IsiRolePlay,
@@ -31,13 +32,17 @@ import type {
 import {
   parseFaqAnswerSegments,
   resolveFreeTableColumnWidths,
+  resolveItemColor,
   resolveJobdeskDisplayType,
+  type ResolvedItemColor,
 } from '../utils/portalLogic';
 import {
   getFreeTableColumnColorTheme,
   isRichTextEmpty,
   stripRichTextTags,
+  type HighlightColorKey,
 } from '../utils/richText';
+import { ColorMarkPopoverButton } from './ColorMarkPicker';
 import { InlinePointComments, type ReviewCommentInput } from './ReviewPanel';
 import { RichTextContent } from './RichTextContent';
 
@@ -56,6 +61,7 @@ interface SectionRendererProps {
   node: SectionNode;
   depth: number;
   db: PortalDatabase;
+  docLegend?: DocumentColorLegend;
   isEditMode: boolean;
   isReviewMode: boolean;
   reviewerSession: ReviewerSession | null;
@@ -79,26 +85,36 @@ interface SectionRendererProps {
   onEditJobdeskItem: (item: IsiJobdesk, section: StrukturBagian) => void;
   onDeleteJobdeskItem: (itemId: string) => void;
   onToggleJobdeskUpdated: (itemId: string) => void;
+  onChangeJobdeskColor: (itemId: string, warna?: HighlightColorKey) => void;
   onMoveJobdeskItem: (itemId: string, direction: 'up' | 'down') => void;
   onEditFreeTableItem: (table: IsiTabelBebas, section: StrukturBagian) => void;
   onDeleteFreeTableItem: (tabelId: string) => void;
   onToggleFreeTableUpdated: (tabelId: string) => void;
+  onChangeFreeTableRowColor: (
+    tabelId: string,
+    rowId: string,
+    warna?: HighlightColorKey
+  ) => void;
   onMoveFreeTableItem: (tabelId: string, direction: 'up' | 'down') => void;
   onEditSopStep: (step: IsiSOP, section: StrukturBagian) => void;
   onDeleteSopStep: (stepId: string) => void;
   onToggleSopUpdated: (stepId: string) => void;
+  onChangeSopColor: (stepId: string, warna?: HighlightColorKey) => void;
   onMoveSopStep: (stepId: string, direction: 'up' | 'down') => void;
   onEditFaqItem: (faq: IsiPanduanFAQ, section: StrukturBagian) => void;
   onDeleteFaqItem: (faqId: string) => void;
   onToggleFaqUpdated: (faqId: string) => void;
+  onChangeFaqColor: (faqId: string, warna?: HighlightColorKey) => void;
   onMoveFaqItem: (faqId: string, direction: 'up' | 'down') => void;
   onEditSilabusItem: (item: IsiSilabus, section: StrukturBagian) => void;
   onDeleteSilabusItem: (silabusId: string) => void;
   onToggleSilabusUpdated: (silabusId: string) => void;
+  onChangeSilabusColor: (silabusId: string, warna?: HighlightColorKey) => void;
   onMoveSilabusItem: (silabusId: string, direction: 'up' | 'down') => void;
   onEditRolePlayItem: (item: IsiRolePlay, section: StrukturBagian) => void;
   onDeleteRolePlayItem: (roleplayId: string) => void;
   onToggleRolePlayUpdated: (roleplayId: string) => void;
+  onChangeRolePlayColor: (roleplayId: string, warna?: HighlightColorKey) => void;
   onMoveRolePlayItem: (roleplayId: string, direction: 'up' | 'down') => void;
 }
 
@@ -106,6 +122,7 @@ export function SectionRenderer({
   node,
   depth,
   db,
+  docLegend,
   isEditMode,
   isReviewMode,
   reviewerSession,
@@ -125,26 +142,32 @@ export function SectionRenderer({
   onEditJobdeskItem,
   onDeleteJobdeskItem,
   onToggleJobdeskUpdated,
+  onChangeJobdeskColor,
   onMoveJobdeskItem,
   onEditFreeTableItem,
   onDeleteFreeTableItem,
   onToggleFreeTableUpdated,
+  onChangeFreeTableRowColor,
   onMoveFreeTableItem,
   onEditSopStep,
   onDeleteSopStep,
   onToggleSopUpdated,
+  onChangeSopColor,
   onMoveSopStep,
   onEditFaqItem,
   onDeleteFaqItem,
   onToggleFaqUpdated,
+  onChangeFaqColor,
   onMoveFaqItem,
   onEditSilabusItem,
   onDeleteSilabusItem,
   onToggleSilabusUpdated,
+  onChangeSilabusColor,
   onMoveSilabusItem,
   onEditRolePlayItem,
   onDeleteRolePlayItem,
   onToggleRolePlayUpdated,
+  onChangeRolePlayColor,
   onMoveRolePlayItem,
 }: SectionRendererProps) {
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -433,6 +456,11 @@ export function SectionRenderer({
             <ol key="list_poin" className="space-y-2.5">
               {listItems.map((item, idx) => {
                 const isTarget = highlightItemId === item.item_id;
+                const resolvedColor = resolveItemColor(
+                  item.warna,
+                  docLegend,
+                  isEditMode
+                );
                 const itemComments = getCommentsFor(item.item_id);
                 const isCommentOpen = Boolean(openComments[item.item_id]);
                 const targetLabel = `${node.kode_label}.${idx + 1} — ${stripRichTextTags(item.uraian_konten).slice(0, 60)}`;
@@ -443,9 +471,11 @@ export function SectionRenderer({
                     className={`p-3.5 rounded-lg border transition-colors ${
                       isTarget
                         ? 'bg-[#FFEDD5]/75 border-[#FB923C]'
-                        : item.is_updated
-                          ? 'bg-[#FFF7ED]/80 border-[#FED7AA]'
-                          : 'bg-white border-neutral-200'
+                        : resolvedColor
+                          ? `${resolvedColor.theme.twSoftBgClass} ${resolvedColor.theme.twSoftBorderClass}`
+                          : item.is_updated
+                            ? 'bg-[#FFF7ED]/80 border-[#FED7AA]'
+                            : 'bg-white border-neutral-200'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -453,12 +483,20 @@ export function SectionRenderer({
                         <span className="font-mono text-xs font-semibold text-neutral-500 pt-0.5 tabular-nums shrink-0">
                           {idx + 1}.
                         </span>
-                        <div className="space-y-1">
-                          {item.is_updated && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
-                              <Sparkles className="w-3 h-3" aria-hidden="true" />
-                              <span>Baru / Diperbarui</span>
-                            </span>
+                        <div className="space-y-1.5">
+                          {(resolvedColor || item.is_updated) && (
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <ColorLegendTag
+                                resolved={resolvedColor}
+                                isEditMode={isEditMode}
+                              />
+                              {item.is_updated && (
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                  <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                  <span>Baru / Diperbarui</span>
+                                </span>
+                              )}
+                            </div>
                           )}
                           <RichTextContent
                             content={item.uraian_konten}
@@ -479,6 +517,9 @@ export function SectionRenderer({
                             <ItemActionToolbar
                               label={`butir ${idx + 1}`}
                               isUpdated={item.is_updated}
+                              warna={item.warna}
+                              docLegend={docLegend}
+                              onChangeColor={(c) => onChangeJobdeskColor(item.item_id, c)}
                               canUp={idx > 0}
                               canDown={idx < listItems.length - 1}
                               onToggleUpdated={() => onToggleJobdeskUpdated(item.item_id)}
@@ -526,35 +567,49 @@ export function SectionRenderer({
                   <tbody className="divide-y divide-neutral-200">
                     {pairItems.map((item, idx) => {
                       const isTarget = highlightItemId === item.item_id;
+                      const resolvedColor = resolveItemColor(
+                        item.warna,
+                        docLegend,
+                        isEditMode
+                      );
+                      const rowBg = isTarget
+                        ? 'bg-[#FFEDD5]/75'
+                        : resolvedColor
+                          ? resolvedColor.theme.twSoftBgClass
+                          : item.is_updated
+                            ? 'bg-[#FFF7ED]/80'
+                            : 'hover:bg-neutral-50/70';
+                      const hasRowTint = isTarget || Boolean(resolvedColor) || item.is_updated;
                       const itemComments = getCommentsFor(item.item_id);
                       const isCommentOpen = Boolean(openComments[item.item_id]);
                       const targetLabel = `${node.kode_label} · ${item.label_kiri || `Atribut ${idx + 1}`}`;
                       return (
                         <Fragment key={item.item_id}>
-                          <tr
-                            id={`item-${item.item_id}`}
-                            className={
-                              isTarget
-                                ? 'bg-[#FFEDD5]/75'
-                                : item.is_updated
-                                  ? 'bg-[#FFF7ED]/80'
-                                  : 'hover:bg-neutral-50/70'
-                            }
-                          >
+                          <tr id={`item-${item.item_id}`} className={rowBg}>
                             <th
                               scope="row"
-                              className="w-56 min-w-[180px] align-top px-4 py-3 font-semibold text-neutral-700 bg-neutral-50 border-r border-neutral-200"
+                              className={`w-56 min-w-[180px] align-top px-4 py-3 font-semibold text-neutral-700 border-r border-neutral-200 ${
+                                hasRowTint ? '' : 'bg-neutral-50'
+                              }`}
                             >
                               {item.label_kiri || `Atribut ${idx + 1}`}
                             </th>
                             <td className="min-w-[380px] align-top px-4 py-3 text-neutral-900 leading-relaxed">
                               <div className="flex items-start justify-between gap-3">
-                                <div className="space-y-1">
-                                  {item.is_updated && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
-                                      <Sparkles className="w-3 h-3" aria-hidden="true" />
-                                      <span>Baru / Diperbarui</span>
-                                    </span>
+                                <div className="space-y-1.5">
+                                  {(resolvedColor || item.is_updated) && (
+                                    <div className="flex flex-wrap items-center gap-1.5">
+                                      <ColorLegendTag
+                                        resolved={resolvedColor}
+                                        isEditMode={isEditMode}
+                                      />
+                                      {item.is_updated && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                          <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                          <span>Baru / Diperbarui</span>
+                                        </span>
+                                      )}
+                                    </div>
                                   )}
                                   <RichTextContent
                                     content={item.uraian_konten}
@@ -574,6 +629,9 @@ export function SectionRenderer({
                                       <ItemActionToolbar
                                         label={item.label_kiri || `baris ${idx + 1}`}
                                         isUpdated={item.is_updated}
+                                        warna={item.warna}
+                                        docLegend={docLegend}
+                                        onChangeColor={(c) => onChangeJobdeskColor(item.item_id, c)}
                                         canUp={idx > 0}
                                         canDown={idx < pairItems.length - 1}
                                         onToggleUpdated={() => onToggleJobdeskUpdated(item.item_id)}
@@ -702,8 +760,18 @@ export function SectionRenderer({
                       <table className={`w-full table-fixed text-left border-collapse text-xs sm:text-sm ${minWidthClass}`}>
                         <colgroup>
                           {ft.kolom_headers.map((col, colIdx) => (
-                            <col key={`col-${col.col_id}`} style={{ width: `${colWidthsPct[colIdx]}%` }} />
+                            <col
+                              key={`col-${col.col_id}`}
+                              style={{
+                                width: isEditMode
+                                  ? `calc((100% - 44px) * ${colWidthsPct[colIdx] / 100})`
+                                  : `${colWidthsPct[colIdx]}%`,
+                              }}
+                            />
                           ))}
+                          {isEditMode && (
+                            <col key="col-row-color" style={{ width: '44px' }} />
+                          )}
                         </colgroup>
                         <thead>
                           <tr className="bg-neutral-50/90 border-b-2 border-neutral-200 divide-x divide-neutral-200/80 text-xs font-semibold text-neutral-700 uppercase tracking-wide">
@@ -726,37 +794,77 @@ export function SectionRenderer({
                                 </th>
                               );
                             })}
+                            {isEditMode && (
+                              <th
+                                className="px-1 py-2.5 text-center text-[10px] font-semibold text-neutral-500 uppercase tracking-wide no-print"
+                                title="Tandai warna per baris"
+                              >
+                                Baris
+                              </th>
+                            )}
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-neutral-200">
-                          {ft.baris_data.map((row) => (
-                            <tr
-                              key={row.row_id}
-                              className="divide-x divide-neutral-200/80 hover:bg-neutral-50/50"
-                            >
-                              {ft.kolom_headers.map((col) => {
-                                const cellHtml = row.cells[col.col_id] || '';
-                                const colorTheme = getFreeTableColumnColorTheme(col.warna);
-                                return (
-                                  <td
-                                    key={col.col_id}
-                                    style={
-                                      colorTheme
-                                        ? { backgroundColor: colorTheme.cellHex }
-                                        : undefined
-                                    }
-                                    className="px-3.5 py-3 align-top text-neutral-800 leading-relaxed"
-                                  >
-                                    {!isRichTextEmpty(cellHtml) ? (
-                                      <RichTextContent content={cellHtml} className="text-xs sm:text-sm" />
-                                    ) : (
-                                      <span className="text-xs text-neutral-400">-</span>
-                                    )}
+                          {ft.baris_data.map((row, rowIdx) => {
+                            const resolvedRowColor = resolveItemColor(
+                              row.warna,
+                              docLegend,
+                              isEditMode
+                            );
+                            return (
+                              <tr
+                                key={row.row_id}
+                                className={`divide-x divide-neutral-200/80 ${
+                                  resolvedRowColor
+                                    ? resolvedRowColor.theme.twSoftBgClass
+                                    : 'hover:bg-neutral-50/50'
+                                }`}
+                              >
+                                {ft.kolom_headers.map((col, colIdx) => {
+                                  const cellHtml = row.cells[col.col_id] || '';
+                                  const colorTheme = getFreeTableColumnColorTheme(col.warna);
+                                  return (
+                                    <td
+                                      key={col.col_id}
+                                      style={
+                                        !resolvedRowColor && colorTheme
+                                          ? { backgroundColor: colorTheme.cellHex }
+                                          : undefined
+                                      }
+                                      className="px-3.5 py-3 align-top text-neutral-800 leading-relaxed"
+                                    >
+                                      {colIdx === 0 && resolvedRowColor && (
+                                        <div className="mb-1.5">
+                                          <ColorLegendTag
+                                            resolved={resolvedRowColor}
+                                            isEditMode={isEditMode}
+                                          />
+                                        </div>
+                                      )}
+                                      {!isRichTextEmpty(cellHtml) ? (
+                                        <RichTextContent content={cellHtml} className="text-xs sm:text-sm" />
+                                      ) : (
+                                        <span className="text-xs text-neutral-400">-</span>
+                                      )}
+                                    </td>
+                                  );
+                                })}
+                                {isEditMode && (
+                                  <td className="px-1.5 py-2.5 align-top text-center no-print">
+                                    <ColorMarkPopoverButton
+                                      value={row.warna}
+                                      docLegend={docLegend}
+                                      onChange={(nextColor) =>
+                                        onChangeFreeTableRowColor(ft.tabel_id, row.row_id, nextColor)
+                                      }
+                                      title={`Tandai warna baris ${rowIdx + 1}`}
+                                      compact
+                                    />
                                   </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
+                                )}
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>
@@ -793,6 +901,11 @@ export function SectionRenderer({
             <div key="paragraf_bebas" className="space-y-4">
               {paragraphItems.map((item, idx) => {
                 const isTarget = highlightItemId === item.item_id;
+                const resolvedColor = resolveItemColor(
+                  item.warna,
+                  docLegend,
+                  isEditMode
+                );
                 const itemComments = getCommentsFor(item.item_id);
                 const isCommentOpen = Boolean(openComments[item.item_id]);
                 const targetLabel = `${node.kode_label} · ${item.label_kiri || `Paragraf ${idx + 1}`}`;
@@ -803,18 +916,28 @@ export function SectionRenderer({
                     className={`p-5 rounded-xl border ${
                       isTarget
                         ? 'bg-[#FFEDD5]/75 border-[#FB923C]'
-                        : item.is_updated
-                          ? 'bg-[#FFF7ED]/80 border-[#FED7AA]'
-                          : 'bg-white border-neutral-200'
+                        : resolvedColor
+                          ? `${resolvedColor.theme.twSoftBgClass} ${resolvedColor.theme.twSoftBorderClass}`
+                          : item.is_updated
+                            ? 'bg-[#FFF7ED]/80 border-[#FED7AA]'
+                            : 'bg-white border-neutral-200'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-2 max-w-prose">
-                        {item.is_updated && (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
-                            <Sparkles className="w-3 h-3" aria-hidden="true" />
-                            <span>Baru / Diperbarui</span>
-                          </span>
+                        {(resolvedColor || item.is_updated) && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <ColorLegendTag
+                              resolved={resolvedColor}
+                              isEditMode={isEditMode}
+                            />
+                            {item.is_updated && (
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                <span>Baru / Diperbarui</span>
+                              </span>
+                            )}
+                          </div>
                         )}
                         {item.label_kiri && (
                           <h4 className="font-semibold text-base text-neutral-900">
@@ -839,6 +962,9 @@ export function SectionRenderer({
                             <ItemActionToolbar
                               label={item.label_kiri || `paragraf ${idx + 1}`}
                               isUpdated={item.is_updated}
+                              warna={item.warna}
+                              docLegend={docLegend}
+                              onChangeColor={(c) => onChangeJobdeskColor(item.item_id, c)}
                               canUp={idx > 0}
                               canDown={idx < paragraphItems.length - 1}
                               onToggleUpdated={() => onToggleJobdeskUpdated(item.item_id)}
@@ -896,7 +1022,7 @@ export function SectionRenderer({
                       <th className="px-3.5 py-3 w-36 min-w-[140px]">Periode / Situasi</th>
                       <th className="px-3.5 py-3 w-28 min-w-[110px]">PIC</th>
                       {canCommentOrSeeComments && (
-                        <th className="px-3.5 py-3 w-32 min-w-[132px] text-right">
+                        <th className="px-3.5 py-3 w-36 min-w-[148px] text-right">
                           {isEditMode ? 'Aksi' : 'Review'}
                         </th>
                       )}
@@ -905,11 +1031,18 @@ export function SectionRenderer({
                   <tbody className="divide-y divide-neutral-200">
                     {sopSteps.map((step, idx) => {
                       const isTarget = highlightItemId === step.step_id;
+                      const resolvedColor = resolveItemColor(
+                        step.warna,
+                        docLegend,
+                        isEditMode
+                      );
                       const rowTint = isTarget
                         ? 'bg-[#FFEDD5]/75'
-                        : step.is_updated
-                          ? 'bg-[#FFF7ED]/80'
-                          : '';
+                        : resolvedColor
+                          ? resolvedColor.theme.twSoftBgClass
+                          : step.is_updated
+                            ? 'bg-[#FFF7ED]/80'
+                            : '';
                       const stepComments = getCommentsFor(step.step_id);
                       const isCommentOpen = Boolean(openComments[step.step_id]);
                       const targetLabel = `${node.kode_label} · Langkah ${idx + 1}: ${step.tugas_intisari}`;
@@ -929,10 +1062,18 @@ export function SectionRenderer({
                                 rowTint ? '' : 'bg-[#FFF7ED]/75'
                               }`}
                             >
-                              {step.is_updated && (
-                                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] mb-1">
-                                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                                  <span>Baru / Diperbarui</span>
+                              {(resolvedColor || step.is_updated) && (
+                                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                  <ColorLegendTag
+                                    resolved={resolvedColor}
+                                    isEditMode={isEditMode}
+                                  />
+                                  {step.is_updated && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                      <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                      <span>Baru / Diperbarui</span>
+                                    </span>
+                                  )}
                                 </div>
                               )}
                               <div>{step.tugas_intisari}</div>
@@ -971,6 +1112,9 @@ export function SectionRenderer({
                                     <ItemActionToolbar
                                       label={step.tugas_intisari}
                                       isUpdated={step.is_updated}
+                                      warna={step.warna}
+                                      docLegend={docLegend}
+                                      onChangeColor={(c) => onChangeSopColor(step.step_id, c)}
                                       canUp={idx > 0}
                                       canDown={idx < sopSteps.length - 1}
                                       onToggleUpdated={() => onToggleSopUpdated(step.step_id)}
@@ -1026,6 +1170,11 @@ export function SectionRenderer({
                   faq.standar_jawaban_tindakan
                 );
                 const isTarget = highlightItemId === faq.faq_id;
+                const resolvedColor = resolveItemColor(
+                  faq.warna,
+                  docLegend,
+                  isEditMode
+                );
                 const faqComments = getCommentsFor(faq.faq_id);
                 const isCommentOpen = Boolean(openComments[faq.faq_id]);
                 const targetLabel = `${node.kode_label} · FAQ Q${idx + 1}: ${stripRichTextTags(faq.kondisi_pertanyaan).slice(0, 60)}`;
@@ -1036,11 +1185,13 @@ export function SectionRenderer({
                     className={`p-5 rounded-xl border space-y-3.5 ${
                       isTarget
                         ? 'bg-[#FFEDD5]/75 border-[#FB923C]'
-                        : faq.is_updated
-                          ? 'bg-[#FFF7ED]/90 border-[#FED7AA]'
-                          : faq.sifat === 'Wajib'
-                            ? 'bg-[#FFF7ED]/70 border-[#FED7AA]/80'
-                            : 'bg-[#F4F4F5]/85 border-neutral-200'
+                        : resolvedColor
+                          ? `${resolvedColor.theme.twSoftBgClass} ${resolvedColor.theme.twSoftBorderClass}`
+                          : faq.is_updated
+                            ? 'bg-[#FFF7ED]/90 border-[#FED7AA]'
+                            : faq.sifat === 'Wajib'
+                              ? 'bg-[#FFF7ED]/70 border-[#FED7AA]/80'
+                              : 'bg-[#F4F4F5]/85 border-neutral-200'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -1059,6 +1210,10 @@ export function SectionRenderer({
                           >
                             {faq.sifat}
                           </span>
+                          <ColorLegendTag
+                            resolved={resolvedColor}
+                            isEditMode={isEditMode}
+                          />
                           {faq.is_updated && (
                             <>
                               <span aria-hidden="true" className="text-neutral-300">
@@ -1089,6 +1244,9 @@ export function SectionRenderer({
                             <ItemActionToolbar
                               label={`FAQ ${idx + 1}`}
                               isUpdated={faq.is_updated}
+                              warna={faq.warna}
+                              docLegend={docLegend}
+                              onChangeColor={(c) => onChangeFaqColor(faq.faq_id, c)}
                               canUp={idx > 0}
                               canDown={idx < faqItems.length - 1}
                               onToggleUpdated={() => onToggleFaqUpdated(faq.faq_id)}
@@ -1203,7 +1361,7 @@ export function SectionRenderer({
                           Indikator Capaian (Aspek Penilaian)
                         </th>
                         {canCommentOrSeeComments && (
-                          <th className="px-3 py-3 w-32 min-w-[132px] text-right">
+                          <th className="px-3 py-3 w-36 min-w-[148px] text-right">
                             {isEditMode ? 'Aksi' : 'Review'}
                           </th>
                         )}
@@ -1212,11 +1370,18 @@ export function SectionRenderer({
                     <tbody className="divide-y divide-neutral-200">
                       {silabusItems.map((sil, idx) => {
                         const isTarget = highlightItemId === sil.silabus_id;
+                        const resolvedColor = resolveItemColor(
+                          sil.warna,
+                          docLegend,
+                          isEditMode
+                        );
                         const rowTint = isTarget
                           ? 'bg-[#FFEDD5]/75'
-                          : sil.is_updated
-                            ? 'bg-[#FFF7ED]/85'
-                            : '';
+                          : resolvedColor
+                            ? resolvedColor.theme.twSoftBgClass
+                            : sil.is_updated
+                              ? 'bg-[#FFF7ED]/85'
+                              : '';
                         const silComments = getCommentsFor(sil.silabus_id);
                         const isCommentOpen = Boolean(openComments[sil.silabus_id]);
                         const targetLabel = `${sil.bulan} ${sil.minggu} · ${sil.sub_kegiatan_utama || sil.kegiatan_utama}`;
@@ -1240,10 +1405,18 @@ export function SectionRenderer({
                                   rowTint ? '' : 'bg-[#FFF7ED]/55'
                                 }`}
                               >
-                                {sil.is_updated && (
-                                  <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] mb-1">
-                                    <Sparkles className="w-3 h-3" aria-hidden="true" />
-                                    <span>Baru / Diperbarui</span>
+                                {(resolvedColor || sil.is_updated) && (
+                                  <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                    <ColorLegendTag
+                                      resolved={resolvedColor}
+                                      isEditMode={isEditMode}
+                                    />
+                                    {sil.is_updated && (
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                        <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                        <span>Baru / Diperbarui</span>
+                                      </span>
+                                    )}
                                   </div>
                                 )}
                                 <div>{sil.kegiatan_utama}</div>
@@ -1292,6 +1465,9 @@ export function SectionRenderer({
                                       <ItemActionToolbar
                                         label={sil.sub_kegiatan_utama || `baris ${idx + 1}`}
                                         isUpdated={sil.is_updated}
+                                        warna={sil.warna}
+                                        docLegend={docLegend}
+                                        onChangeColor={(c) => onChangeSilabusColor(sil.silabus_id, c)}
                                         canUp={idx > 0}
                                         canDown={idx < silabusItems.length - 1}
                                         onToggleUpdated={() => onToggleSilabusUpdated(sil.silabus_id)}
@@ -1338,6 +1514,9 @@ export function SectionRenderer({
               </div>
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-500 px-1">
+                <span className="font-semibold text-neutral-600">
+                  Keterangan Warna Kolom Tabel:
+                </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-xs border border-neutral-300 bg-[#FFF7ED]" aria-hidden="true" />
                   <span>Kegiatan Utama</span>
@@ -1384,7 +1563,7 @@ export function SectionRenderer({
                       </th>
                       <th className="px-3.5 py-3 w-60 min-w-[210px]">Poin Evaluasi</th>
                       {canCommentOrSeeComments && (
-                        <th className="px-3.5 py-3 w-32 min-w-[132px] text-right">
+                        <th className="px-3.5 py-3 w-36 min-w-[148px] text-right">
                           {isEditMode ? 'Aksi' : 'Review'}
                         </th>
                       )}
@@ -1393,11 +1572,18 @@ export function SectionRenderer({
                   <tbody className="divide-y divide-neutral-200">
                     {rolePlayItems.map((rp, idx) => {
                       const isTarget = highlightItemId === rp.roleplay_id;
+                      const resolvedColor = resolveItemColor(
+                        rp.warna,
+                        docLegend,
+                        isEditMode
+                      );
                       const rowTint = isTarget
                         ? 'bg-[#FFEDD5]/75'
-                        : rp.is_updated
-                          ? 'bg-[#FFF7ED]/85'
-                          : '';
+                        : resolvedColor
+                          ? resolvedColor.theme.twSoftBgClass
+                          : rp.is_updated
+                            ? 'bg-[#FFF7ED]/85'
+                            : '';
                       const rpComments = getCommentsFor(rp.roleplay_id);
                       const isCommentOpen = Boolean(openComments[rp.roleplay_id]);
                       const targetLabel = `${node.kode_label} · Tahap ${idx + 1}: ${rp.skenario_tahap}`;
@@ -1414,10 +1600,18 @@ export function SectionRenderer({
                               <div className="font-mono text-[11px] text-[#EA580C] mb-1 tabular-nums">
                                 Tahap {idx + 1}
                               </div>
-                              {rp.is_updated && (
-                                <div className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] mb-1">
-                                  <Sparkles className="w-3 h-3" aria-hidden="true" />
-                                  <span>Baru / Diperbarui</span>
+                              {(resolvedColor || rp.is_updated) && (
+                                <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
+                                  <ColorLegendTag
+                                    resolved={resolvedColor}
+                                    isEditMode={isEditMode}
+                                  />
+                                  {rp.is_updated && (
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                      <Sparkles className="w-3 h-3" aria-hidden="true" />
+                                      <span>Baru / Diperbarui</span>
+                                    </span>
+                                  )}
                                 </div>
                               )}
                               <div>{rp.skenario_tahap}</div>
@@ -1467,6 +1661,9 @@ export function SectionRenderer({
                                     <ItemActionToolbar
                                       label={rp.skenario_tahap || `tahap ${idx + 1}`}
                                       isUpdated={rp.is_updated}
+                                      warna={rp.warna}
+                                      docLegend={docLegend}
+                                      onChangeColor={(c) => onChangeRolePlayColor(rp.roleplay_id, c)}
                                       canUp={idx > 0}
                                       canDown={idx < rolePlayItems.length - 1}
                                       onToggleUpdated={() => onToggleRolePlayUpdated(rp.roleplay_id)}
@@ -1526,6 +1723,7 @@ export function SectionRenderer({
               node={child}
               depth={depth + 1}
               db={db}
+              docLegend={docLegend}
               isEditMode={isEditMode}
               isReviewMode={isReviewMode}
               reviewerSession={reviewerSession}
@@ -1545,26 +1743,32 @@ export function SectionRenderer({
               onEditJobdeskItem={onEditJobdeskItem}
               onDeleteJobdeskItem={onDeleteJobdeskItem}
               onToggleJobdeskUpdated={onToggleJobdeskUpdated}
+              onChangeJobdeskColor={onChangeJobdeskColor}
               onMoveJobdeskItem={onMoveJobdeskItem}
               onEditFreeTableItem={onEditFreeTableItem}
               onDeleteFreeTableItem={onDeleteFreeTableItem}
               onToggleFreeTableUpdated={onToggleFreeTableUpdated}
+              onChangeFreeTableRowColor={onChangeFreeTableRowColor}
               onMoveFreeTableItem={onMoveFreeTableItem}
               onEditSopStep={onEditSopStep}
               onDeleteSopStep={onDeleteSopStep}
               onToggleSopUpdated={onToggleSopUpdated}
+              onChangeSopColor={onChangeSopColor}
               onMoveSopStep={onMoveSopStep}
               onEditFaqItem={onEditFaqItem}
               onDeleteFaqItem={onDeleteFaqItem}
               onToggleFaqUpdated={onToggleFaqUpdated}
+              onChangeFaqColor={onChangeFaqColor}
               onMoveFaqItem={onMoveFaqItem}
               onEditSilabusItem={onEditSilabusItem}
               onDeleteSilabusItem={onDeleteSilabusItem}
               onToggleSilabusUpdated={onToggleSilabusUpdated}
+              onChangeSilabusColor={onChangeSilabusColor}
               onMoveSilabusItem={onMoveSilabusItem}
               onEditRolePlayItem={onEditRolePlayItem}
               onDeleteRolePlayItem={onDeleteRolePlayItem}
               onToggleRolePlayUpdated={onToggleRolePlayUpdated}
+              onChangeRolePlayColor={onChangeRolePlayColor}
               onMoveRolePlayItem={onMoveRolePlayItem}
             />
           ))}
@@ -1636,9 +1840,36 @@ function PointCommentButton({
   );
 }
 
+function ColorLegendTag({
+  resolved,
+  isEditMode,
+}: {
+  resolved: ResolvedItemColor | null;
+  isEditMode: boolean;
+}) {
+  if (!resolved) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-semibold leading-tight ${resolved.theme.twBadgeClass}`}
+    >
+      <span
+        className={`w-2 h-2 rounded-full shrink-0 ${resolved.theme.twDotClass}`}
+        aria-hidden="true"
+      />
+      <span>{resolved.label}</span>
+      {isEditMode && !resolved.isPublic && (
+        <span className="text-[10px] font-medium opacity-75">· Hanya Edit</span>
+      )}
+    </span>
+  );
+}
+
 interface ItemActionToolbarProps {
   label: string;
   isUpdated: boolean;
+  warna?: HighlightColorKey;
+  docLegend?: DocumentColorLegend;
+  onChangeColor?: (warna?: HighlightColorKey) => void;
   canUp: boolean;
   canDown: boolean;
   onToggleUpdated: () => void;
@@ -1651,6 +1882,9 @@ interface ItemActionToolbarProps {
 function ItemActionToolbar({
   label,
   isUpdated,
+  warna,
+  docLegend,
+  onChangeColor,
   canUp,
   canDown,
   onToggleUpdated,
@@ -1661,6 +1895,15 @@ function ItemActionToolbar({
 }: ItemActionToolbarProps) {
   return (
     <div className="flex items-center gap-0.5 shrink-0">
+      {onChangeColor && (
+        <ColorMarkPopoverButton
+          value={warna}
+          docLegend={docLegend}
+          onChange={onChangeColor}
+          title={`Tandai warna ${label}`}
+          compact
+        />
+      )}
       <button
         type="button"
         onClick={onToggleUpdated}

@@ -15,6 +15,7 @@ import {
   Maximize2,
   MessageSquare,
   Minimize2,
+  Palette,
   Printer,
   Send,
   X,
@@ -39,9 +40,11 @@ import {
   flattenSectionTree,
   formatTanggalDisplay,
   getCommentsForDoc,
+  getVisibleDocumentLegendEntries,
   isDocumentPublished,
   normalizeGoogleDrivePdfUrl,
 } from '../utils/portalLogic';
+import type { HighlightColorKey } from '../utils/richText';
 import { exportDocumentToExcel } from '../utils/exportExcel';
 import {
   exportDocumentToPdf,
@@ -70,6 +73,7 @@ interface DocumentReaderProps {
   focusItemId?: string;
   onBack: () => void;
   onEditDocMeta: (doc: MasterDokumen) => void;
+  onOpenColorLegend: (doc: MasterDokumen) => void;
   onDuplicateDoc: (doc: MasterDokumen) => void;
   onTogglePublishDoc: (doc: MasterDokumen) => void;
   onRecordChangeLog: (doc: MasterDokumen) => void;
@@ -82,26 +86,36 @@ interface DocumentReaderProps {
   onEditJobdeskItem: (item: IsiJobdesk, sec: StrukturBagian) => void;
   onDeleteJobdeskItem: (itemId: string) => void;
   onToggleJobdeskUpdated: (itemId: string) => void;
+  onChangeJobdeskColor: (itemId: string, warna?: HighlightColorKey) => void;
   onMoveJobdeskItem: (itemId: string, direction: 'up' | 'down') => void;
   onEditFreeTableItem: (table: IsiTabelBebas, sec: StrukturBagian) => void;
   onDeleteFreeTableItem: (tabelId: string) => void;
   onToggleFreeTableUpdated: (tabelId: string) => void;
+  onChangeFreeTableRowColor: (
+    tabelId: string,
+    rowId: string,
+    warna?: HighlightColorKey
+  ) => void;
   onMoveFreeTableItem: (tabelId: string, direction: 'up' | 'down') => void;
   onEditSopStep: (step: IsiSOP, sec: StrukturBagian) => void;
   onDeleteSopStep: (stepId: string) => void;
   onToggleSopUpdated: (stepId: string) => void;
+  onChangeSopColor: (stepId: string, warna?: HighlightColorKey) => void;
   onMoveSopStep: (stepId: string, direction: 'up' | 'down') => void;
   onEditFaqItem: (faq: IsiPanduanFAQ, sec: StrukturBagian) => void;
   onDeleteFaqItem: (faqId: string) => void;
   onToggleFaqUpdated: (faqId: string) => void;
+  onChangeFaqColor: (faqId: string, warna?: HighlightColorKey) => void;
   onMoveFaqItem: (faqId: string, direction: 'up' | 'down') => void;
   onEditSilabusItem: (item: IsiSilabus, sec: StrukturBagian) => void;
   onDeleteSilabusItem: (silabusId: string) => void;
   onToggleSilabusUpdated: (silabusId: string) => void;
+  onChangeSilabusColor: (silabusId: string, warna?: HighlightColorKey) => void;
   onMoveSilabusItem: (silabusId: string, direction: 'up' | 'down') => void;
   onEditRolePlayItem: (item: IsiRolePlay, sec: StrukturBagian) => void;
   onDeleteRolePlayItem: (roleplayId: string) => void;
   onToggleRolePlayUpdated: (roleplayId: string) => void;
+  onChangeRolePlayColor: (roleplayId: string, warna?: HighlightColorKey) => void;
   onMoveRolePlayItem: (roleplayId: string, direction: 'up' | 'down') => void;
 }
 
@@ -119,6 +133,7 @@ export function DocumentReader({
   focusItemId,
   onBack,
   onEditDocMeta,
+  onOpenColorLegend,
   onDuplicateDoc,
   onTogglePublishDoc,
   onRecordChangeLog,
@@ -131,26 +146,32 @@ export function DocumentReader({
   onEditJobdeskItem,
   onDeleteJobdeskItem,
   onToggleJobdeskUpdated,
+  onChangeJobdeskColor,
   onMoveJobdeskItem,
   onEditFreeTableItem,
   onDeleteFreeTableItem,
   onToggleFreeTableUpdated,
+  onChangeFreeTableRowColor,
   onMoveFreeTableItem,
   onEditSopStep,
   onDeleteSopStep,
   onToggleSopUpdated,
+  onChangeSopColor,
   onMoveSopStep,
   onEditFaqItem,
   onDeleteFaqItem,
   onToggleFaqUpdated,
+  onChangeFaqColor,
   onMoveFaqItem,
   onEditSilabusItem,
   onDeleteSilabusItem,
   onToggleSilabusUpdated,
+  onChangeSilabusColor,
   onMoveSilabusItem,
   onEditRolePlayItem,
   onDeleteRolePlayItem,
   onToggleRolePlayUpdated,
+  onChangeRolePlayColor,
   onMoveRolePlayItem,
 }: DocumentReaderProps) {
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
@@ -247,6 +268,14 @@ export function DocumentReader({
 
   const sectionTree = buildSectionTree(db.Struktur_Bagian, doc.doc_id);
   const flatToc = flattenSectionTree(sectionTree);
+  const visibleLegendEntries = getVisibleDocumentLegendEntries({
+    doc,
+    db,
+    isEditMode,
+  });
+  const configuredLegendCount = doc.legenda_warna
+    ? Object.keys(doc.legenda_warna).length
+    : 0;
   const normalizedPdf = doc.pdf_url ? normalizeGoogleDrivePdfUrl(doc.pdf_url) : null;
   const embeddedPdfUrl = normalizedPdf && normalizedPdf.ok ? normalizedPdf.previewUrl : '';
 
@@ -514,6 +543,26 @@ export function DocumentReader({
                 <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden xl:inline 2xl:hidden">Edit Info</span>
                 <span className="hidden 2xl:inline">Edit Info Dokumen</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onOpenColorLegend(doc)}
+                aria-label="Atur Legenda Warna Dokumen"
+                title="Atur arti & visibilitas 7 penanda warna dokumen ini"
+                className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                  configuredLegendCount > 0
+                    ? 'border-[#FED7AA] bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#C2410C]'
+                    : 'border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900'
+                }`}
+              >
+                <Palette className="w-3.5 h-3.5 shrink-0 text-[#EA580C]" aria-hidden="true" />
+                <span className="hidden xl:inline 2xl:hidden">Legenda</span>
+                <span className="hidden 2xl:inline">Legenda Warna</span>
+                {configuredLegendCount > 0 && (
+                  <span className="font-mono tabular-nums text-[10px] font-semibold">
+                    ({configuredLegendCount})
+                  </span>
+                )}
               </button>
               <button
                 type="button"
@@ -842,6 +891,51 @@ export function DocumentReader({
             />
           )}
 
+          {/* Document Item Color Legend Summary */}
+          {visibleLegendEntries.length > 0 && (
+            <section
+              aria-label="Legenda Penanda Warna Butir & Baris"
+              className="p-4 rounded-xl bg-neutral-50/80 border border-neutral-200 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Palette className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
+                    Legenda Penanda Warna Butir &amp; Baris
+                  </h2>
+                </div>
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenColorLegend(doc)}
+                    className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer no-print"
+                  >
+                    Atur Legenda
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {visibleLegendEntries.map((entry) => (
+                  <span
+                    key={entry.key}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-medium ${entry.theme.twBadgeClass}`}
+                  >
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${entry.theme.twDotClass}`}
+                      aria-hidden="true"
+                    />
+                    <span>{entry.label}</span>
+                    {isEditMode && !entry.isPublic && (
+                      <span className="inline-flex items-center gap-0.5 text-[10px] font-medium opacity-75">
+                        · Hanya Edit
+                      </span>
+                    )}
+                  </span>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Mode Edit Helper Bar */}
           {isEditMode && (
             <div className="p-3.5 rounded-xl bg-neutral-50 border border-dashed border-neutral-300 flex flex-wrap items-center justify-between gap-3">
@@ -886,6 +980,7 @@ export function DocumentReader({
                   node={rootNode}
                   depth={0}
                   db={db}
+                  docLegend={doc.legenda_warna}
                   isEditMode={isEditMode}
                   isReviewMode={isReviewMode}
                   reviewerSession={reviewerSession}
@@ -905,26 +1000,32 @@ export function DocumentReader({
                   onEditJobdeskItem={onEditJobdeskItem}
                   onDeleteJobdeskItem={onDeleteJobdeskItem}
                   onToggleJobdeskUpdated={onToggleJobdeskUpdated}
+                  onChangeJobdeskColor={onChangeJobdeskColor}
                   onMoveJobdeskItem={onMoveJobdeskItem}
                   onEditFreeTableItem={onEditFreeTableItem}
                   onDeleteFreeTableItem={onDeleteFreeTableItem}
                   onToggleFreeTableUpdated={onToggleFreeTableUpdated}
+                  onChangeFreeTableRowColor={onChangeFreeTableRowColor}
                   onMoveFreeTableItem={onMoveFreeTableItem}
                   onEditSopStep={onEditSopStep}
                   onDeleteSopStep={onDeleteSopStep}
                   onToggleSopUpdated={onToggleSopUpdated}
+                  onChangeSopColor={onChangeSopColor}
                   onMoveSopStep={onMoveSopStep}
                   onEditFaqItem={onEditFaqItem}
                   onDeleteFaqItem={onDeleteFaqItem}
                   onToggleFaqUpdated={onToggleFaqUpdated}
+                  onChangeFaqColor={onChangeFaqColor}
                   onMoveFaqItem={onMoveFaqItem}
                   onEditSilabusItem={onEditSilabusItem}
                   onDeleteSilabusItem={onDeleteSilabusItem}
                   onToggleSilabusUpdated={onToggleSilabusUpdated}
+                  onChangeSilabusColor={onChangeSilabusColor}
                   onMoveSilabusItem={onMoveSilabusItem}
                   onEditRolePlayItem={onEditRolePlayItem}
                   onDeleteRolePlayItem={onDeleteRolePlayItem}
                   onToggleRolePlayUpdated={onToggleRolePlayUpdated}
+                  onChangeRolePlayColor={onChangeRolePlayColor}
                   onMoveRolePlayItem={onMoveRolePlayItem}
                 />
               ))}

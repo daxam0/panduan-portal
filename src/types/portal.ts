@@ -67,6 +67,15 @@ export interface KonfigurasiKategori {
   urutan: number;
 }
 
+export interface DocumentColorLegendEntry {
+  label: string;
+  tampil_publik: boolean;
+}
+
+export type DocumentColorLegend = Partial<
+  Record<HighlightColorKey, DocumentColorLegendEntry>
+>;
+
 export interface MasterDokumen {
   doc_id: string;
   tipe_template: TipeTemplate;
@@ -86,6 +95,7 @@ export interface MasterDokumen {
   alur_singkat: string;
   pdf_url?: string;
   is_published?: boolean;
+  legenda_warna?: DocumentColorLegend;
 }
 
 export interface StrukturBagian {
@@ -113,6 +123,7 @@ export interface IsiJobdesk {
   uraian_konten: string;
   is_updated: boolean;
   tipe_butir?: JobdeskItemDisplayType;
+  warna?: HighlightColorKey;
 }
 
 export interface FreeTableColumn {
@@ -125,6 +136,7 @@ export interface FreeTableColumn {
 export interface FreeTableRow {
   row_id: string;
   cells: Record<string, string>;
+  warna?: HighlightColorKey;
 }
 
 export interface IsiTabelBebas {
@@ -149,6 +161,7 @@ export interface IsiSOP {
   periode_situasi: string;
   pic: string;
   is_updated: boolean;
+  warna?: HighlightColorKey;
 }
 
 export interface IsiPanduanFAQ {
@@ -161,6 +174,7 @@ export interface IsiPanduanFAQ {
   standar_jawaban_tindakan: string;
   catatan_pengecualian: string;
   is_updated: boolean;
+  warna?: HighlightColorKey;
 }
 
 export interface IsiSilabus {
@@ -177,6 +191,7 @@ export interface IsiSilabus {
   indikator_capaian: string;
   catatan_penyesuaian: string;
   is_updated: boolean;
+  warna?: HighlightColorKey;
 }
 
 export interface IsiRolePlay {
@@ -191,6 +206,7 @@ export interface IsiRolePlay {
   aksi_peran_b: string;
   catatan_evaluasi: string;
   is_updated: boolean;
+  warna?: HighlightColorKey;
 }
 
 export interface KomentarReview {

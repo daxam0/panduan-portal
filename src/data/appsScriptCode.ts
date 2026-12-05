@@ -23,14 +23,14 @@ var SHEET_SCHEMAS = {
     'doc_id', 'tipe_template', 'kategori_menu', 'judul_dokumen', 'kode_dokumen',
     'jabatan_terkait', 'divisi', 'versi_revisi', 'tanggal_revisi', 'tanggal_berlaku',
     'dibuat_oleh', 'disetujui_oleh', 'status_badge', 'catatan_pembuka', 'alur_singkat',
-    'pdf_url', 'bagian', 'is_published'
+    'pdf_url', 'bagian', 'is_published', 'legenda_warna_json'
   ],
   Struktur_Bagian: [
     'section_id', 'doc_id', 'parent_section_id', 'kode_label', 'judul_bagian',
     'tipe_tampilan', 'urutan', 'deskripsi_bab'
   ],
   Isi_Jobdesk: [
-    'item_id', 'doc_id', 'section_id', 'urutan', 'label_kiri', 'uraian_konten', 'is_updated', 'tipe_butir'
+    'item_id', 'doc_id', 'section_id', 'urutan', 'label_kiri', 'uraian_konten', 'is_updated', 'tipe_butir', 'warna'
   ],
   Isi_Tabel_Bebas: [
     'tabel_id', 'doc_id', 'section_id', 'urutan', 'judul_tabel',
@@ -38,21 +38,21 @@ var SHEET_SCHEMAS = {
   ],
   Isi_SOP: [
     'step_id', 'doc_id', 'section_id', 'urutan', 'tugas_intisari', 'uraian_tugas',
-    'output_standar_hasil', 'periode_situasi', 'pic', 'is_updated'
+    'output_standar_hasil', 'periode_situasi', 'pic', 'is_updated', 'warna'
   ],
   Isi_Panduan_FAQ: [
     'faq_id', 'doc_id', 'section_id', 'sifat', 'urutan', 'kondisi_pertanyaan',
-    'standar_jawaban_tindakan', 'catatan_pengecualian', 'is_updated'
+    'standar_jawaban_tindakan', 'catatan_pengecualian', 'is_updated', 'warna'
   ],
   Isi_Silabus: [
     'silabus_id', 'doc_id', 'section_id', 'urutan', 'bulan', 'minggu',
     'kegiatan_utama', 'sub_kegiatan_utama', 'kegiatan_operasional', 'durasi',
-    'indikator_capaian', 'catatan_penyesuaian', 'is_updated'
+    'indikator_capaian', 'catatan_penyesuaian', 'is_updated', 'warna'
   ],
   Isi_RolePlay: [
     'roleplay_id', 'doc_id', 'section_id', 'urutan', 'skenario_tahap',
     'label_peran_a', 'aksi_peran_a', 'label_peran_b', 'aksi_peran_b',
-    'catatan_evaluasi', 'is_updated'
+    'catatan_evaluasi', 'is_updated', 'warna'
   ],
   Log_Perubahan: [
     'log_id', 'tanggal_update', 'doc_id', 'judul_dokumen', 'versi_revisi',
@@ -126,6 +126,10 @@ function writeSheetRecords(ss, sheetName, records) {
   var rows = records.map(function (rec) {
     return headers.map(function (key) {
       var val = rec[key];
+      if (key === 'legenda_warna_json') {
+        if (val !== undefined && val !== null && val !== '') return String(val);
+        return rec.legenda_warna ? JSON.stringify(rec.legenda_warna) : '';
+      }
       if (key === 'kolom_headers_json') {
         if (val !== undefined && val !== null && val !== '') return String(val);
         return JSON.stringify(rec.kolom_headers || []);

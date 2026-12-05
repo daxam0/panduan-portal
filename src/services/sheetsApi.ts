@@ -8,6 +8,10 @@ import type {
   MasterDokumen,
   PortalDatabase,
 } from '../types/portal';
+import {
+  normalizeDocumentColorLegend,
+  normalizeHighlightColorKey,
+} from '../utils/portalLogic';
 import { isValidHighlightKey } from '../utils/richText';
 
 const STORAGE_DB_KEY = 'donatello_portal_db_v2';
@@ -82,9 +86,13 @@ function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
           cellsObj[k] = typeof v === 'string' ? v : String(v ?? '');
         });
       }
+      const rowColor = normalizeHighlightColorKey(
+        (r as unknown as { warna?: unknown })?.warna
+      );
       return {
         row_id: String(r?.row_id || `row-${rIdx + 1}`),
         cells: cellsObj,
+        ...(rowColor ? { warna: rowColor } : {}),
       };
     });
 
@@ -104,13 +112,31 @@ function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
 }
 
 function normalizeMasterDokumenList(docs: MasterDokumen[]): MasterDokumen[] {
-  return docs.map((doc) => ({
-    ...doc,
-    bagian: doc.bagian && String(doc.bagian).trim() ? String(doc.bagian).trim() : 'Toko',
-    is_published: parsePublishedFlag(
-      (doc as unknown as { is_published?: unknown }).is_published
-    ),
-  }));
+  return docs.map((doc) => {
+    const rawDoc = doc as unknown as {
+      is_published?: unknown;
+      legenda_warna?: unknown;
+      legenda_warna_json?: unknown;
+    };
+    const legend = normalizeDocumentColorLegend(
+      rawDoc.legenda_warna ?? rawDoc.legenda_warna_json
+    );
+    return {
+      ...doc,
+      bagian: doc.bagian && String(doc.bagian).trim() ? String(doc.bagian).trim() : 'Toko',
+      is_published: parsePublishedFlag(rawDoc.is_published),
+      ...(legend ? { legenda_warna: legend } : { legenda_warna: undefined }),
+    };
+  });
+}
+
+function normalizeColoredItems<T extends { warna?: unknown }>(items: T[]): T[] {
+  return items.map((item) => {
+    const cleanColor = normalizeHighlightColorKey(item?.warna);
+    return cleanColor
+      ? { ...item, warna: cleanColor }
+      : { ...item, warna: undefined };
+  });
 }
 
 function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
@@ -119,14 +145,22 @@ function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
       ? normalizeMasterDokumenList(raw.Master_Dokumen)
       : [],
     Struktur_Bagian: Array.isArray(raw.Struktur_Bagian) ? raw.Struktur_Bagian : [],
-    Isi_Jobdesk: Array.isArray(raw.Isi_Jobdesk) ? raw.Isi_Jobdesk : [],
+    Isi_Jobdesk: Array.isArray(raw.Isi_Jobdesk)
+      ? normalizeColoredItems(raw.Isi_Jobdesk)
+      : [],
     Isi_Tabel_Bebas: Array.isArray(raw.Isi_Tabel_Bebas)
       ? normalizeFreeTableList(raw.Isi_Tabel_Bebas)
       : [],
-    Isi_SOP: Array.isArray(raw.Isi_SOP) ? raw.Isi_SOP : [],
-    Isi_Panduan_FAQ: Array.isArray(raw.Isi_Panduan_FAQ) ? raw.Isi_Panduan_FAQ : [],
-    Isi_Silabus: Array.isArray(raw.Isi_Silabus) ? raw.Isi_Silabus : [],
-    Isi_RolePlay: Array.isArray(raw.Isi_RolePlay) ? raw.Isi_RolePlay : [],
+    Isi_SOP: Array.isArray(raw.Isi_SOP) ? normalizeColoredItems(raw.Isi_SOP) : [],
+    Isi_Panduan_FAQ: Array.isArray(raw.Isi_Panduan_FAQ)
+      ? normalizeColoredItems(raw.Isi_Panduan_FAQ)
+      : [],
+    Isi_Silabus: Array.isArray(raw.Isi_Silabus)
+      ? normalizeColoredItems(raw.Isi_Silabus)
+      : [],
+    Isi_RolePlay: Array.isArray(raw.Isi_RolePlay)
+      ? normalizeColoredItems(raw.Isi_RolePlay)
+      : [],
     Log_Perubahan: Array.isArray(raw.Log_Perubahan) ? raw.Log_Perubahan : [],
     Konfigurasi_Organisasi:
       Array.isArray(raw.Konfigurasi_Organisasi) && raw.Konfigurasi_Organisasi.length > 0

@@ -1,4 +1,6 @@
 import type {
+  DocumentColorLegend,
+  DocumentColorLegendEntry,
   FreeTableColumn,
   IsiJobdesk,
   IsiPanduanFAQ,
@@ -20,7 +22,15 @@ import type {
   StrukturBagian,
   TipeTemplate,
 } from '../types/portal';
-import { parseFaqRichAnswerSegments, stripRichTextTags } from './richText';
+import {
+  type HighlightColorKey,
+  ITEM_COLOR_THEMES,
+  type ItemColorTheme,
+  getItemColorTheme,
+  isValidHighlightKey,
+  parseFaqRichAnswerSegments,
+  stripRichTextTags,
+} from './richText';
 
 /**
  * Membangun pohon hierarki rekursif tak terbatas level dari tab Struktur_Bagian
@@ -213,6 +223,9 @@ export function duplicateDocumentBundle(
     tanggal_berlaku: todayIso,
     status_badge: 'BARU',
     is_published: false,
+    ...(sourceDoc.legenda_warna
+      ? { legenda_warna: cloneDocumentColorLegend(sourceDoc.legenda_warna) }
+      : {}),
   };
 
   const sourceSections = db.Struktur_Bagian.filter((s) => s.doc_id === sourceDocId);
@@ -1512,4 +1525,184 @@ export function mapPercentagesToExcelSpans(
   return spans;
 }
 
+/* ==================== PENANDA WARNA & LEGENDA PER DOKUMEN ==================== */
 
+export function normalizeHighlightColorKey(raw: unknown): HighlightColorKey | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().toLowerCase();
+  return isValidHighlightKey(clean) ? clean : undefined;
+}
+
+export function normalizeDocumentColorLegend(raw: unknown): DocumentColorLegend | undefined {
+  let obj: unknown = raw;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch {
+      return undefined;
+    }
+  }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+    return undefined;
+  }
+
+  const out: DocumentColorLegend = {};
+  let hasAny = false;
+  for (const theme of ITEM_COLOR_THEMES) {
+    const rawEntry = (obj as Record<string, unknown>)[theme.key];
+    if (!rawEntry || typeof rawEntry !== 'object' || Array.isArray(rawEntry)) continue;
+    const rec = rawEntry as Record<string, unknown>;
+    const label = typeof rec.label === 'string' ? rec.label.trim() : '';
+    const tampilPublik =
+      rec.tampil_publik === false ||
+      String(rec.tampil_publik).trim().toLowerCase() === 'false'
+        ? false
+        : true;
+    if (label || !tampilPublik) {
+      out[theme.key] = {
+        label,
+        tampil_publik: tampilPublik,
+      };
+      hasAny = true;
+    }
+  }
+  return hasAny ? out : undefined;
+}
+
+export function cloneDocumentColorLegend(
+  legend?: DocumentColorLegend
+): DocumentColorLegend | undefined {
+  if (!legend) return undefined;
+  const out: DocumentColorLegend = {};
+  let hasAny = false;
+  for (const theme of ITEM_COLOR_THEMES) {
+    const entry = legend[theme.key];
+    if (!entry) continue;
+    out[theme.key] = {
+      label: typeof entry.label === 'string' ? entry.label.trim() : '',
+      tampil_publik: entry.tampil_publik !== false,
+    };
+    hasAny = true;
+  }
+  return hasAny ? out : undefined;
+}
+
+export function getLegendEntryForColor(
+  legend: DocumentColorLegend | undefined,
+  key: HighlightColorKey
+): DocumentColorLegendEntry {
+  const raw = legend?.[key];
+  return {
+    label: typeof raw?.label === 'string' ? raw.label.trim() : '',
+    tampil_publik: raw?.tampil_publik !== false,
+  };
+}
+
+export function isColorVisibleInMode(
+  legend: DocumentColorLegend | undefined,
+  colorKey: HighlightColorKey | undefined,
+  isEditMode: boolean
+): boolean {
+  if (!colorKey) return false;
+  const normalized = normalizeHighlightColorKey(colorKey);
+  if (!normalized) return false;
+  if (isEditMode) return true;
+  const entry = getLegendEntryForColor(legend, normalized);
+  return entry.tampil_publik !== false;
+}
+
+export interface ResolvedItemColor {
+  key: HighlightColorKey;
+  label: string;
+  isPublic: boolean;
+  theme: ItemColorTheme;
+}
+
+export function resolveItemColor(
+  warna: HighlightColorKey | undefined,
+  legend: DocumentColorLegend | undefined,
+  isEditMode: boolean
+): ResolvedItemColor | null {
+  const normalized = normalizeHighlightColorKey(warna);
+  if (!normalized) return null;
+  const theme = getItemColorTheme(normalized);
+  if (!theme) return null;
+  const entry = getLegendEntryForColor(legend, normalized);
+  if (!isEditMode && !entry.tampil_publik) {
+    return null;
+  }
+  return {
+    key: normalized,
+    label: entry.label || theme.defaultLabel,
+    isPublic: entry.tampil_publik,
+    theme,
+  };
+}
+
+export function collectDocumentUsedColors(
+  db: PortalDatabase,
+  docId: string
+): Set<HighlightColorKey> {
+  const used = new Set<HighlightColorKey>();
+  const addColor = (raw?: HighlightColorKey) => {
+    const norm = normalizeHighlightColorKey(raw);
+    if (norm) used.add(norm);
+  };
+
+  for (const item of db.Isi_Jobdesk) {
+    if (item.doc_id === docId) addColor(item.warna);
+  }
+  for (const tbl of db.Isi_Tabel_Bebas || []) {
+    if (tbl.doc_id !== docId) continue;
+    for (const row of tbl.baris_data || []) {
+      addColor(row.warna);
+    }
+  }
+  for (const step of db.Isi_SOP) {
+    if (step.doc_id === docId) addColor(step.warna);
+  }
+  for (const faq of db.Isi_Panduan_FAQ) {
+    if (faq.doc_id === docId) addColor(faq.warna);
+  }
+  for (const sil of db.Isi_Silabus || []) {
+    if (sil.doc_id === docId) addColor(sil.warna);
+  }
+  for (const rp of db.Isi_RolePlay || []) {
+    if (rp.doc_id === docId) addColor(rp.warna);
+  }
+
+  return used;
+}
+
+export function getVisibleDocumentLegendEntries(params: {
+  doc: MasterDokumen;
+  db: PortalDatabase;
+  isEditMode: boolean;
+}): ResolvedItemColor[] {
+  const { doc, db, isEditMode } = params;
+  const usedColors = collectDocumentUsedColors(db, doc.doc_id);
+  const result: ResolvedItemColor[] = [];
+
+  for (const theme of ITEM_COLOR_THEMES) {
+    const entry = getLegendEntryForColor(doc.legenda_warna, theme.key);
+    const isVisible = isEditMode || entry.tampil_publik;
+    if (!isVisible) continue;
+
+    const isUsed = usedColors.has(theme.key);
+    const hasCustomLabel = Boolean(entry.label);
+    const isEditOnlyExplicit = !entry.tampil_publik;
+
+    if (isUsed || hasCustomLabel || (isEditMode && isEditOnlyExplicit)) {
+      result.push({
+        key: theme.key,
+        label: entry.label || theme.defaultLabel,
+        isPublic: entry.tampil_publik,
+        theme,
+      });
+    }
+  }
+
+  return result;
+}

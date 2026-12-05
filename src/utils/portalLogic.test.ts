@@ -25,10 +25,12 @@ import {
   getKategoriOptions,
   getLatestLogs,
   getOpenReviewCountForDoc,
+  getVisibleDocumentLegendEntries,
   getVisibleDocuments,
   isDocumentPublished,
   mapPercentagesToExcelSpans,
   moveKategoriConfig,
+  normalizeDocumentColorLegend,
   normalizeFreeTableColumnsWithWidths,
   normalizeGoogleDrivePdfUrl,
   parseFaqAnswerSegments,
@@ -39,6 +41,7 @@ import {
   renameKategoriConfig,
   reorderSiblingSection,
   resolveFreeTableColumnWidths,
+  resolveItemColor,
   resolveJobdeskDisplayType,
   searchPortalDatabase,
   updateKategoriTemplate,
@@ -1643,6 +1646,248 @@ test('resolveEffectiveGasUrl prioritizes local browser override, then build env,
     ''
   );
 });
+
+test('per-document color legend normalizes JSON, controls public vs edit-only visibility, clones across duplication, and exports PDF across all 8 types', () => {
+  const legend = normalizeDocumentColorLegend(
+    JSON.stringify({
+      red: { label: 'Critical Activity', tampil_publik: true },
+      yellow: { label: 'Catatan Internal Tim', tampil_publik: false },
+      gray: { label: '', tampil_publik: false },
+      invalidColor: { label: 'Ignore', tampil_publik: true },
+    })
+  );
+  assert.ok(legend);
+  assert.deepEqual(legend.red, { label: 'Critical Activity', tampil_publik: true });
+  assert.deepEqual(legend.yellow, { label: 'Catatan Internal Tim', tampil_publik: false });
+  assert.deepEqual(legend.gray, { label: '', tampil_publik: false });
+  assert.equal((legend as Record<string, unknown>).invalidColor, undefined);
+
+  // Public color resolves in both Mode Edit and Mode Lihat/Review/PDF
+  const publicInView = resolveItemColor('red', legend, false);
+  assert.equal(publicInView?.key, 'red');
+  assert.equal(publicInView?.label, 'Critical Activity');
+  assert.equal(publicInView?.isPublic, true);
+
+  // Edit-only color resolves in Mode Edit, but is hidden in Mode Lihat/Review/PDF
+  const editOnlyInEdit = resolveItemColor('yellow', legend, true);
+  assert.equal(editOnlyInEdit?.key, 'yellow');
+  assert.equal(editOnlyInEdit?.label, 'Catatan Internal Tim');
+  assert.equal(editOnlyInEdit?.isPublic, false);
+  assert.equal(resolveItemColor('yellow', legend, false), null);
+
+  // Used color without custom legend label falls back to default color name (public by default)
+  const fallbackGreen = resolveItemColor('green', legend, false);
+  assert.equal(fallbackGreen?.key, 'green');
+  assert.equal(fallbackGreen?.label, 'Hijau');
+  assert.equal(fallbackGreen?.isPublic, true);
+
+  const doc: PortalDatabase['Master_Dokumen'][number] = {
+    doc_id: 'doc-color-all',
+    tipe_template: 'e-Book Bebas',
+    kategori_menu: 'Panduan Umum',
+    judul_dokumen: 'Panduan Lengkap Penanda Warna',
+    kode_dokumen: 'PND/O/99',
+    bagian: 'Toko',
+    jabatan_terkait: 'SA',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-05',
+    tanggal_berlaku: '2026-12-05',
+    dibuat_oleh: 'Operasional',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'BARU',
+    catatan_pembuka: '<p>Catatan pembuka panduan.</p>',
+    alur_singkat: '',
+    legenda_warna: legend,
+  };
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-all-1',
+        doc_id: 'doc-color-all',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Seluruh Tipe Konten',
+        tipe_tampilan: 'list_poin',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [
+      {
+        item_id: 'jd-list-red',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten: '<p>Butir kritis wajib dicek setiap buka toko.</p>',
+        is_updated: true,
+        tipe_butir: 'list_poin',
+        warna: 'red',
+      },
+      {
+        item_id: 'jd-pair-yellow',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 2,
+        label_kiri: 'Catatan Internal',
+        uraian_konten: '<p>Draft pengecekan tim pusat.</p>',
+        is_updated: false,
+        tipe_butir: 'tabel_pasangan',
+        warna: 'yellow',
+      },
+      {
+        item_id: 'jd-para-green',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 3,
+        label_kiri: 'Ringkasan Lapangan',
+        uraian_konten: '<p>Gunakan format seragam di etalase utama.</p>',
+        is_updated: false,
+        tipe_butir: 'paragraf_bebas',
+        warna: 'green',
+      },
+    ],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ft-row-color',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 1,
+        judul_tabel: 'Matriks Kolom vs Baris Berwarna',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Area', lebar_persen: 40, warna: 'lightblue' },
+          { col_id: 'c2', judul: 'Tindakan', lebar_persen: 60, warna: 'orange' },
+        ],
+        baris_data: [
+          {
+            row_id: 'r-marked',
+            warna: 'red',
+            cells: { c1: '<p>Brankas</p>', c2: '<p>Verifikasi ganda saat tutup toko</p>' },
+          },
+          {
+            row_id: 'r-normal',
+            cells: { c1: '<p>Etalase</p>', c2: '<p>Rapikan stok sebelum pulang</p>' },
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [
+      {
+        step_id: 'sop-red',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 1,
+        tugas_intisari: 'Verifikasi Setoran',
+        uraian_tugas: '<p>Cocokkan total struk EDC dan uang tunai.</p>',
+        output_standar_hasil: '<p>Selisih nol rupiah</p>',
+        periode_situasi: 'Closing',
+        pic: 'Kasir & Leader',
+        is_updated: false,
+        warna: 'red',
+      },
+    ],
+    Isi_Panduan_FAQ: [
+      {
+        faq_id: 'faq-red',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        sifat: 'Wajib',
+        urutan: 1,
+        kondisi_pertanyaan: '<p>Jika pelanggan meminta pengembalian dana tunai?</p>',
+        standar_jawaban_tindakan:
+          '<p>Jelaskan prosedur maksimal H+7.</p><p>[SKRIP]: "Mohon izin kami bantu verifikasi struk terlebih dahulu Kak."</p>',
+        catatan_pengecualian: '<p>Wajib persetujuan SPV.</p>',
+        is_updated: false,
+        warna: 'red',
+      },
+    ],
+    Isi_Silabus: [
+      {
+        silabus_id: 'sil-red',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 1,
+        bulan: 'Bulan 1',
+        minggu: 'Minggu 1',
+        kegiatan_utama: 'Kepatuhan Kasir',
+        sub_kegiatan_utama: 'Penanganan Void',
+        kegiatan_operasional: '<p>Simulasi approval void transaksi.</p>',
+        durasi: '2 Jam',
+        indikator_capaian: '<p>Zero error void.</p>',
+        catatan_penyesuaian: '<p>Fokus pada shift malam.</p>',
+        is_updated: false,
+        warna: 'red',
+      },
+    ],
+    Isi_RolePlay: [
+      {
+        roleplay_id: 'rp-red',
+        doc_id: 'doc-color-all',
+        section_id: 'sec-all-1',
+        urutan: 1,
+        skenario_tahap: 'Eskalasi Pelanggan Prioritas',
+        label_peran_a: 'SA',
+        aksi_peran_a: '<p>Sambut dengan tenang.</p>',
+        label_peran_b: 'Customer',
+        aksi_peran_b: '<p>Menanyakan keterlambatan pesanan.</p>',
+        catatan_evaluasi: '<p>Solusi tepat waktu.</p>',
+        is_updated: false,
+        warna: 'red',
+      },
+    ],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  // Mode Edit shows all 3 entries (yellow edit-only, green used-public, red labeled-public) plus gray explicit edit-only
+  const editLegend = getVisibleDocumentLegendEntries({ doc, db, isEditMode: true });
+  assert.deepEqual(
+    editLegend.map((e) => e.key),
+    ['gray', 'green', 'yellow', 'red'].sort((a, b) => {
+      const order = ['yellow', 'gray', 'green', 'orange', 'red', 'pink', 'lightblue'];
+      return order.indexOf(a) - order.indexOf(b);
+    })
+  );
+
+  // Mode Lihat / Review / PDF hides yellow & gray because tampil_publik is false
+  const publicLegend = getVisibleDocumentLegendEntries({ doc, db, isEditMode: false });
+  assert.deepEqual(
+    publicLegend.map((e) => e.key),
+    ['green', 'red']
+  );
+
+  // Duplication preserves legenda_warna and item/row warna
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    db,
+    'doc-color-all',
+    'Salinan Panduan Berwarna',
+    'PND/O/100',
+    'Kasir'
+  );
+  const clonedDoc = clonedDb.Master_Dokumen.find((d) => d.doc_id === newDocId)!;
+  assert.deepEqual(clonedDoc.legenda_warna, legend);
+  assert.equal(clonedDb.Isi_Jobdesk.find((i) => i.doc_id === newDocId && i.tipe_butir === 'list_poin')?.warna, 'red');
+  assert.equal(
+    clonedDb.Isi_Tabel_Bebas?.find((t) => t.doc_id === newDocId)?.baris_data[0].warna,
+    'red'
+  );
+  assert.equal(clonedDb.Isi_SOP.find((s) => s.doc_id === newDocId)?.warna, 'red');
+  assert.equal(clonedDb.Isi_Panduan_FAQ.find((f) => f.doc_id === newDocId)?.warna, 'red');
+  assert.equal(clonedDb.Isi_Silabus?.find((s) => s.doc_id === newDocId)?.warna, 'red');
+  assert.equal(clonedDb.Isi_RolePlay?.find((r) => r.doc_id === newDocId)?.warna, 'red');
+
+  // PDF generation succeeds cleanly in both Portrait and Landscape
+  const pdfPortrait = buildDocumentPdf(doc, db, 'portrait');
+  assert.equal(pdfPortrait.pdf.getNumberOfPages() >= 1, true);
+  const pdfLandscape = buildDocumentPdf(doc, db, 'landscape');
+  assert.equal(pdfLandscape.pdf.getNumberOfPages() >= 1, true);
+});
+
 
 
 

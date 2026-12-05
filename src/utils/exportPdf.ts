@@ -10,9 +10,12 @@ import {
   buildSectionTree,
   flattenSectionTree,
   formatTanggalDisplay,
+  getVisibleDocumentLegendEntries,
   parseFaqAnswerSegments,
   resolveFreeTableColumnWidths,
+  resolveItemColor,
   resolveJobdeskDisplayType,
+  type ResolvedItemColor,
 } from './portalLogic';
 import {
   DEFAULT_TEXT_ALIGN,
@@ -20,6 +23,7 @@ import {
   getHighlightRgb,
   isRichTextEmpty,
   richHtmlToRenderBlocks,
+  type HighlightColorKey,
   type RichBlockKind,
   type RichRenderBlock,
   type RichTextRun,
@@ -523,9 +527,70 @@ function paintWrappedRichLine(
   }
 }
 
+function hexToRgbTuple(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return [82, 82, 82];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
+}
+
+function measurePdfColorTag(
+  pdf: jsPDF,
+  tag: ResolvedItemColor,
+  maxW: number
+): { lines: string[]; heightMm: number; boxW: number } {
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(6.6);
+  const safeLabel = pdfSafeText(tag.label) || tag.theme.defaultLabel;
+  const dotSpace = 2.4;
+  const padX = 1.8;
+  const usableTextW = Math.max(8, maxW - padX * 2 - dotSpace);
+  const wrapped = pdf.splitTextToSize(safeLabel, usableTextW) as string[];
+  const lines = wrapped.length > 0 ? wrapped : [safeLabel];
+  const maxLineW = lines.reduce((m, l) => Math.max(m, pdf.getTextWidth(l)), 0);
+  const boxW = Math.min(maxW, maxLineW + padX * 2 + dotSpace);
+  const heightMm = lines.length * 2.9 + 1.3;
+  return { lines, heightMm, boxW };
+}
+
+function drawPdfColorTag(
+  pdf: jsPDF,
+  tag: ResolvedItemColor,
+  x: number,
+  y: number,
+  maxW: number
+): { widthMm: number; heightMm: number } {
+  const measured = measurePdfColorTag(pdf, tag, maxW);
+  const [bgR, bgG, bgB] = tag.theme.badgeBgRgb;
+  const [bdR, bdG, bdB] = tag.theme.softBorderRgb;
+  const [txR, txG, txB] = tag.theme.badgeTextRgb;
+  const [dotR, dotG, dotB] = hexToRgbTuple(tag.theme.dotHex);
+
+  pdf.setFillColor(bgR, bgG, bgB);
+  pdf.setDrawColor(bdR, bdG, bdB);
+  pdf.setLineWidth(0.2);
+  pdf.roundedRect(x, y, measured.boxW, measured.heightMm, 0.8, 0.8, 'FD');
+
+  pdf.setFillColor(dotR, dotG, dotB);
+  pdf.circle(x + 2.2, y + 2.1, 0.65, 'F');
+
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(6.6);
+  pdf.setTextColor(txR, txG, txB);
+  measured.lines.forEach((line, idx) => {
+    pdf.text(line, x + 3.8, y + 0.85 + idx * 2.9, { baseline: 'top' });
+  });
+
+  return { widthMm: measured.boxW, heightMm: measured.heightMm };
+}
+
 interface PreparedRichCell {
   blocks: RichRenderBlock[];
   textColor: [number, number, number];
+  colorTag?: ResolvedItemColor;
 }
 
 function createRichAutoTableHooks(
@@ -543,7 +608,7 @@ function createRichAutoTableHooks(
     didDrawCell: (data: CellHookData) => {
       if (data.section !== 'body') return;
       const cellSpec = bodyCellsGrid[data.row.index]?.[data.column.index];
-      if (!cellSpec || cellSpec.blocks.length === 0) return;
+      if (!cellSpec || (cellSpec.blocks.length === 0 && !cellSpec.colorTag)) return;
 
       const styles = data.cell.styles;
       const fontSize = styles.fontSize || 8.5;
@@ -555,13 +620,20 @@ function createRichAutoTableHooks(
       const lineHeightMm =
         (fontSize / pdf.internal.scaleFactor) * pdf.getLineHeightFactor();
 
+      let textY = data.cell.y + padTop;
+      if (cellSpec.colorTag) {
+        const tagDim = drawPdfColorTag(pdf, cellSpec.colorTag, cellX, textY, maxW);
+        textY += tagDim.heightMm + 1.1;
+      }
+
+      if (cellSpec.blocks.length === 0) return;
+
       const lines = buildWrappedRichLines(pdf, cellSpec.blocks, maxW, fontSize, {
         paraGapMm: 1.1,
         listItemGapMm: 0.85,
         compactTable: true,
       });
 
-      let textY = data.cell.y + padTop;
       for (const line of lines) {
         paintWrappedRichLine(
           pdf,
@@ -674,13 +746,17 @@ export function buildDocumentPdf(
     colWidth: number,
     cellPadding: number,
     fontSize: number,
-    textColor: [number, number, number] = [38, 38, 38]
+    textColor: [number, number, number] = [38, 38, 38],
+    colorTag?: ResolvedItemColor
   ): { spec: PreparedRichCell | null; minHeight: number } => {
     const cleanBlocks = normalizePdfRenderBlocks(blocks);
-    if (cleanBlocks.length === 0) {
+    if (cleanBlocks.length === 0 && !colorTag) {
       return { spec: null, minHeight: 0 };
     }
     const netW = Math.max(12, colWidth - cellPadding * 2);
+    const tagExtraH = colorTag
+      ? measurePdfColorTag(pdf, colorTag, netW).heightMm + 1.1
+      : 0;
     const lineHeightMm =
       (fontSize / pdf.internal.scaleFactor) * pdf.getLineHeightFactor();
     const lines = buildWrappedRichLines(pdf, cleanBlocks, netW, fontSize, {
@@ -690,8 +766,8 @@ export function buildDocumentPdf(
     });
     const contentH = measureWrappedLinesHeight(lines, lineHeightMm);
     return {
-      spec: { blocks: cleanBlocks, textColor },
-      minHeight: contentH + cellPadding * 2 + 0.5,
+      spec: { blocks: cleanBlocks, textColor, ...(colorTag ? { colorTag } : {}) },
+      minHeight: tagExtraH + contentH + cellPadding * 2 + 0.5,
     };
   };
 
@@ -831,6 +907,102 @@ export function buildDocumentPdf(
     );
   }
 
+  // ==================== LEGENDA PENANDA WARNA DOKUMEN (PUBLIK SAJA) ====================
+  const visiblePublicLegend = getVisibleDocumentLegendEntries({
+    doc,
+    db,
+    isEditMode: false,
+  });
+  if (visiblePublicLegend.length > 0) {
+    const innerW = contentWidth - 8;
+    const chipGapX = 2.4;
+    const chipGapY = 2.0;
+    const chipPadX = 2.2;
+    const chipHeight = 5.2;
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(7.6);
+
+    interface PlacedLegendChip {
+      entry: ResolvedItemColor;
+      text: string;
+      relX: number;
+      relY: number;
+      w: number;
+    }
+
+    const placedChips: PlacedLegendChip[] = [];
+    let rowX = 0;
+    let rowY = 0;
+
+    for (const entry of visiblePublicLegend) {
+      const safeText = pdfSafeText(entry.label) || entry.theme.defaultLabel;
+      const maxChipW = innerW;
+      const clipped =
+        (pdf.splitTextToSize(safeText, maxChipW - chipPadX * 2 - 3)[0] as string) ||
+        safeText;
+      const chipW = Math.min(maxChipW, pdf.getTextWidth(clipped) + chipPadX * 2 + 3);
+      if (rowX > 0 && rowX + chipW > innerW) {
+        rowX = 0;
+        rowY += chipHeight + chipGapY;
+      }
+      placedChips.push({
+        entry,
+        text: clipped,
+        relX: rowX,
+        relY: rowY,
+        w: chipW,
+      });
+      rowX += chipW + chipGapX;
+    }
+
+    const chipsTotalH = rowY + chipHeight;
+    const legendBoxH = 8.5 + chipsTotalH + 3.5;
+    ensureSpace(legendBoxH + 2);
+
+    pdf.setFillColor(250, 250, 250);
+    pdf.setDrawColor(229, 229, 229);
+    pdf.setLineWidth(0.25);
+    pdf.roundedRect(MARGIN_LEFT, cursorY, contentWidth, legendBoxH, 1.5, 1.5, 'FD');
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(7.8);
+    pdf.setTextColor(82, 82, 82);
+    pdf.text('LEGENDA PENANDA WARNA DOKUMEN', MARGIN_LEFT + 4, cursorY + 3.2, {
+      baseline: 'top',
+    });
+
+    const chipsOriginX = MARGIN_LEFT + 4;
+    const chipsOriginY = cursorY + 8.2;
+
+    for (const chip of placedChips) {
+      const cx = chipsOriginX + chip.relX;
+      const cy = chipsOriginY + chip.relY;
+      const [bgR, bgG, bgB] = chip.entry.theme.badgeBgRgb;
+      const [bdR, bdG, bdB] = chip.entry.theme.softBorderRgb;
+      const [txR, txG, txB] = chip.entry.theme.badgeTextRgb;
+      const [dotR, dotG, dotB] = hexToRgbTuple(chip.entry.theme.dotHex);
+
+      pdf.setFillColor(bgR, bgG, bgB);
+      pdf.setDrawColor(bdR, bdG, bdB);
+      pdf.setLineWidth(0.2);
+      pdf.roundedRect(cx, cy, chip.w, chipHeight, 1.0, 1.0, 'FD');
+
+      pdf.setFillColor(dotR, dotG, dotB);
+      pdf.circle(cx + 2.5, cy + chipHeight / 2, 0.85, 'F');
+
+      pdf.setFont('helvetica', 'bold');
+      pdf.setFontSize(7.6);
+      pdf.setTextColor(txR, txG, txB);
+      pdf.text(chip.text, cx + 4.4, cy + 1.35, { baseline: 'top' });
+    }
+
+    cursorY += legendBoxH + 4;
+  }
+
+  const resolvePublicColor = (warna?: HighlightColorKey) =>
+    resolveItemColor(warna, doc.legenda_warna, false);
+
   // ==================== 2. RENDER BAB & SUB-BAB ====================
   const renderSection = (sec: StrukturBagian, depth: number) => {
     const indentMm = Math.min(depth, 3) * 4;
@@ -935,26 +1107,33 @@ export function buildDocumentPdf(
       // 1. LIST POIN
       if (contentType === 'list_poin' && listItems.length > 0) {
         listItems.forEach((item, idx) => {
+          const resolvedColor = resolvePublicColor(item.warna);
           const blocks = normalizePdfRenderBlocks(
             richHtmlToRenderBlocks(item.uraian_konten)
           );
           const numLabel = `${idx + 1}.`;
           const innerTextW = secW - 14;
+          const tagExtraH = resolvedColor
+            ? measurePdfColorTag(pdf, resolvedColor, innerTextW).heightMm + 1.4
+            : 0;
           const textH = measureRichBlocksHeight(blocks, innerTextW, 9.5, 4.4);
-          const boxH = Math.max(9.5, textH + 5);
+          const boxH = Math.max(9.5, tagExtraH + textH + 5);
+
+          const fillRgb: [number, number, number] = resolvedColor
+            ? resolvedColor.theme.softBgRgb
+            : item.is_updated
+              ? [255, 247, 237]
+              : [255, 255, 255];
+          const borderRgb: [number, number, number] = resolvedColor
+            ? resolvedColor.theme.softBorderRgb
+            : item.is_updated
+              ? [254, 215, 170]
+              : [229, 229, 229];
 
           if (boxH <= usablePageHeight * 0.65) {
             ensureSpace(boxH + 2);
-            pdf.setFillColor(
-              item.is_updated ? 255 : 255,
-              item.is_updated ? 247 : 255,
-              item.is_updated ? 237 : 255
-            );
-            pdf.setDrawColor(
-              item.is_updated ? 254 : 229,
-              item.is_updated ? 215 : 229,
-              item.is_updated ? 170 : 229
-            );
+            pdf.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+            pdf.setDrawColor(borderRgb[0], borderRgb[1], borderRgb[2]);
             pdf.roundedRect(secX, cursorY, secW, boxH, 1.5, 1.5, 'FD');
 
             pdf.setFont('helvetica', 'bold');
@@ -963,12 +1142,32 @@ export function buildDocumentPdf(
             pdf.text(numLabel, secX + 3, cursorY + 2.8, { baseline: 'top' });
 
             cursorY += 2.6;
+            if (resolvedColor) {
+              const drawn = drawPdfColorTag(
+                pdf,
+                resolvedColor,
+                secX + 10,
+                cursorY,
+                innerTextW
+              );
+              cursorY += drawn.heightMm + 1.4;
+            }
             drawRichBlocks(blocks, secX + 10, innerTextW, 9.5, 4.4, {
               color: [23, 23, 23],
             });
             cursorY += 4.2;
           } else {
-            ensureSpace(10);
+            ensureSpace(10 + tagExtraH);
+            if (resolvedColor) {
+              const drawn = drawPdfColorTag(
+                pdf,
+                resolvedColor,
+                secX + 7,
+                cursorY,
+                secW - 7
+              );
+              cursorY += drawn.heightMm + 1.4;
+            }
             pdf.setFont('helvetica', 'bold');
             pdf.setFontSize(9.5);
             pdf.setTextColor(115, 115, 115);
@@ -991,81 +1190,86 @@ export function buildDocumentPdf(
         const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
 
         const bodyRows = pairItems.map((item, idx) => {
-        const rightPrep = prepareTableCell(
-          richHtmlToRenderBlocks(item.uraian_konten),
-          col1W,
-          cellPad,
-          fontSize,
-          [23, 23, 23]
-        );
-        bodyCellsGrid.push([null, rightPrep.spec]);
-        return [
-          {
-            content: pdfSafeText(item.label_kiri || `Atribut ${idx + 1}`),
-            styles: {
-              fontStyle: 'bold' as const,
-              fillColor: (item.is_updated ? [255, 247, 237] : [250, 250, 250]) as [
-                number,
-                number,
-                number,
-              ],
-              textColor: [64, 64, 64] as [number, number, number],
-            },
-          },
-          {
-            content: rightPrep.spec ? '' : '-',
-            styles: {
-              minCellHeight: rightPrep.minHeight,
-              fillColor: (item.is_updated ? [255, 247, 237] : [255, 255, 255]) as [
-                number,
-                number,
-                number,
-              ],
-            },
-          },
-        ];
-      });
+          const resolvedColor = resolvePublicColor(item.warna);
+          const rightPrep = prepareTableCell(
+            richHtmlToRenderBlocks(item.uraian_konten),
+            col1W,
+            cellPad,
+            fontSize,
+            [23, 23, 23],
+            resolvedColor || undefined
+          );
+          bodyCellsGrid.push([null, rightPrep.spec]);
+          const leftFill: [number, number, number] = resolvedColor
+            ? resolvedColor.theme.softBgRgb
+            : item.is_updated
+              ? [255, 247, 237]
+              : [250, 250, 250];
+          const rightFill: [number, number, number] = resolvedColor
+            ? resolvedColor.theme.softBgRgb
+            : item.is_updated
+              ? [255, 247, 237]
+              : [255, 255, 255];
 
-      const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
+          return [
+            {
+              content: pdfSafeText(item.label_kiri || `Atribut ${idx + 1}`),
+              styles: {
+                fontStyle: 'bold' as const,
+                fillColor: leftFill,
+                textColor: [64, 64, 64] as [number, number, number],
+              },
+            },
+            {
+              content: rightPrep.spec ? '' : '-',
+              styles: {
+                minCellHeight: rightPrep.minHeight,
+                fillColor: rightFill,
+              },
+            },
+          ];
+        });
 
-      autoTable(pdf, {
-        startY: cursorY,
-        margin: {
-          top: MARGIN_TOP,
-          right: MARGIN_RIGHT,
-          bottom: MARGIN_BOTTOM,
-          left: secX,
-        },
-        tableWidth: secW,
-        rowPageBreak: 'avoid',
-        showHead: 'everyPage',
-        theme: 'grid',
-        styles: {
-          font: 'helvetica',
-          fontSize,
-          cellPadding: cellPad,
-          textColor: [23, 23, 23],
-          lineColor: [229, 229, 229],
-          lineWidth: 0.2,
-          valign: 'top',
-          overflow: 'linebreak',
-        },
-        headStyles: {
-          fillColor: [245, 245, 245],
-          textColor: [64, 64, 64],
-          fontStyle: 'bold',
-          fontSize: 8.5,
-        },
-        head: [['Atribut / Aspek', 'Keterangan / Spesifikasi']],
-        body: bodyRows,
-        columnStyles: {
-          0: { cellWidth: col0W },
-          1: { cellWidth: col1W },
-        },
-        ...richHooks,
-      });
-      cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-    }
+        const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
+
+        autoTable(pdf, {
+          startY: cursorY,
+          margin: {
+            top: MARGIN_TOP,
+            right: MARGIN_RIGHT,
+            bottom: MARGIN_BOTTOM,
+            left: secX,
+          },
+          tableWidth: secW,
+          rowPageBreak: 'avoid',
+          showHead: 'everyPage',
+          theme: 'grid',
+          styles: {
+            font: 'helvetica',
+            fontSize,
+            cellPadding: cellPad,
+            textColor: [23, 23, 23],
+            lineColor: [229, 229, 229],
+            lineWidth: 0.2,
+            valign: 'top',
+            overflow: 'linebreak',
+          },
+          headStyles: {
+            fillColor: [245, 245, 245],
+            textColor: [64, 64, 64],
+            fontStyle: 'bold',
+            fontSize: 8.5,
+          },
+          head: [['Atribut / Aspek', 'Keterangan / Spesifikasi']],
+          body: bodyRows,
+          columnStyles: {
+            0: { cellWidth: col0W },
+            1: { cellWidth: col1W },
+          },
+          ...richHooks,
+        });
+        cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
+      }
 
     // 2b. FREE TABLE (Kolom & Header Bebas)
     if (contentType === 'tabel_bebas' && freeTables.length > 0) {
@@ -1092,27 +1296,45 @@ export function buildDocumentPdf(
         const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
 
         const bodyRows = (ft.baris_data || []).map((row) => {
+          const resolvedRowColor = resolvePublicColor(row.warna);
           const rowSpecs: Array<PreparedRichCell | null> = [];
           const rowCells = cols.map((col, colIdx) => {
             const rawCell = row.cells?.[col.col_id] || '';
             const colorTheme = getFreeTableColumnColorTheme(col.warna);
+            const rawBlocks = richHtmlToRenderBlocks(rawCell);
+            const cellTag = colIdx === 0 && resolvedRowColor ? resolvedRowColor : undefined;
             const prep = prepareTableCell(
-              richHtmlToRenderBlocks(rawCell),
+              rawBlocks.length > 0
+                ? rawBlocks
+                : cellTag
+                  ? [
+                      {
+                        kind: 'paragraph',
+                        indentLevel: 0,
+                        align: 'left',
+                        runs: [{ text: '-', style: {} }],
+                      },
+                    ]
+                  : [],
               colWidthsMm[colIdx],
               cellPad,
               fontSize,
-              [38, 38, 38]
+              [38, 38, 38],
+              cellTag
             );
             rowSpecs.push(prep.spec);
+            const fillRgb: [number, number, number] = resolvedRowColor
+              ? resolvedRowColor.theme.softBgRgb
+              : colorTheme
+                ? colorTheme.cellRgb
+                : ft.is_updated
+                  ? [255, 247, 237]
+                  : [255, 255, 255];
             return {
               content: prep.spec ? '' : '-',
               styles: {
                 minCellHeight: prep.minHeight,
-                fillColor: (colorTheme
-                  ? colorTheme.cellRgb
-                  : ft.is_updated
-                    ? [255, 247, 237]
-                    : [255, 255, 255]) as [number, number, number],
+                fillColor: fillRgb,
               },
             };
           });
@@ -1182,6 +1404,7 @@ export function buildDocumentPdf(
     // 3. PARAGRAF BEBAS
     if (contentType === 'paragraf_bebas' && paragraphItems.length > 0) {
       paragraphItems.forEach((item) => {
+        const resolvedColor = resolvePublicColor(item.warna);
         const heading = pdfSafeText(item.label_kiri || '').trim();
         const headingBlocks: RichRenderBlock[] = heading
           ? [
@@ -1197,27 +1420,43 @@ export function buildDocumentPdf(
           richHtmlToRenderBlocks(item.uraian_konten)
         );
         const innerW = secW - 8;
+        const tagExtraH = resolvedColor
+          ? measurePdfColorTag(pdf, resolvedColor, innerW).heightMm + 1.5
+          : 0;
         const headingH = heading
           ? measureRichBlocksHeight(headingBlocks, innerW, 10, 4.6, 'bold') + 1.5
           : 0;
         const bodyH = measureRichBlocksHeight(bodyBlocks, innerW, 9.5, 4.4);
-        const cardH = headingH + bodyH + 6;
+        const cardH = tagExtraH + headingH + bodyH + 6;
+
+        const fillRgb: [number, number, number] = resolvedColor
+          ? resolvedColor.theme.softBgRgb
+          : item.is_updated
+            ? [255, 247, 237]
+            : [255, 255, 255];
+        const borderRgb: [number, number, number] = resolvedColor
+          ? resolvedColor.theme.softBorderRgb
+          : item.is_updated
+            ? [254, 215, 170]
+            : [229, 229, 229];
 
         if (cardH <= usablePageHeight * 0.65) {
           ensureSpace(cardH + 2);
-          pdf.setFillColor(
-            item.is_updated ? 255 : 255,
-            item.is_updated ? 247 : 255,
-            item.is_updated ? 237 : 255
-          );
-          pdf.setDrawColor(
-            item.is_updated ? 254 : 229,
-            item.is_updated ? 215 : 229,
-            item.is_updated ? 170 : 229
-          );
+          pdf.setFillColor(fillRgb[0], fillRgb[1], fillRgb[2]);
+          pdf.setDrawColor(borderRgb[0], borderRgb[1], borderRgb[2]);
           pdf.roundedRect(secX, cursorY, secW, cardH, 1.5, 1.5, 'FD');
 
           cursorY += 3;
+          if (resolvedColor) {
+            const drawn = drawPdfColorTag(
+              pdf,
+              resolvedColor,
+              secX + 4,
+              cursorY,
+              innerW
+            );
+            cursorY += drawn.heightMm + 1.5;
+          }
           if (heading) {
             drawRichBlocks(headingBlocks, secX + 4, innerW, 10, 4.6, {
               fontStyle: 'bold',
@@ -1230,6 +1469,11 @@ export function buildDocumentPdf(
           });
           cursorY += 5;
         } else {
+          if (resolvedColor) {
+            ensureSpace(14);
+            const drawn = drawPdfColorTag(pdf, resolvedColor, secX, cursorY, secW);
+            cursorY += drawn.heightMm + 1.5;
+          }
           if (heading) {
             ensureSpace(14);
             drawRichBlocks(headingBlocks, secX, secW, 10, 4.6, {
@@ -1261,6 +1505,29 @@ export function buildDocumentPdf(
       const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
 
       const bodyRows = sopSteps.map((step, idx) => {
+        const resolvedColor = resolvePublicColor(step.warna);
+        const tugasPrep = resolvedColor
+          ? prepareTableCell(
+              [
+                {
+                  kind: 'paragraph',
+                  indentLevel: 0,
+                  align: 'left',
+                  runs: [
+                    {
+                      text: pdfSafeText(step.tugas_intisari) || '-',
+                      style: { bold: true },
+                    },
+                  ],
+                },
+              ],
+              colWidths[1],
+              cellPad,
+              fontSize,
+              [23, 23, 23],
+              resolvedColor
+            )
+          : null;
         const uraianPrep = prepareTableCell(
           richHtmlToRenderBlocks(step.uraian_tugas),
           colWidths[2],
@@ -1277,12 +1544,17 @@ export function buildDocumentPdf(
         );
         bodyCellsGrid.push([
           null,
-          null,
+          tugasPrep ? tugasPrep.spec : null,
           uraianPrep.spec,
           outputPrep.spec,
           null,
           null,
         ]);
+
+        const rowFillStyle = resolvedColor
+          ? { fillColor: resolvedColor.theme.softBgRgb }
+          : {};
+
         return [
           {
             content: String(idx + 1),
@@ -1290,33 +1562,54 @@ export function buildDocumentPdf(
               fontStyle: 'bold' as const,
               halign: 'center' as const,
               textColor: [115, 115, 115] as [number, number, number],
+              ...rowFillStyle,
             },
           },
-          {
-            content: pdfSafeText(step.tugas_intisari),
-            styles: {
-              fontStyle: 'bold' as const,
-              fillColor: [255, 247, 237] as [number, number, number],
-              textColor: [23, 23, 23] as [number, number, number],
-            },
-          },
+          tugasPrep
+            ? {
+                content: '',
+                styles: {
+                  minCellHeight: tugasPrep.minHeight,
+                  fillColor: resolvedColor!.theme.softBgRgb,
+                },
+              }
+            : {
+                content: pdfSafeText(step.tugas_intisari),
+                styles: {
+                  fontStyle: 'bold' as const,
+                  fillColor: [255, 247, 237] as [number, number, number],
+                  textColor: [23, 23, 23] as [number, number, number],
+                },
+              },
           {
             content: uraianPrep.spec ? '' : '-',
-            styles: { minCellHeight: uraianPrep.minHeight },
+            styles: {
+              minCellHeight: uraianPrep.minHeight,
+              ...rowFillStyle,
+            },
           },
           {
             content: outputPrep.spec ? '' : '-',
             styles: {
               minCellHeight: outputPrep.minHeight,
-              fillColor: [244, 244, 245] as [number, number, number],
+              fillColor: (resolvedColor
+                ? resolvedColor.theme.softBgRgb
+                : [244, 244, 245]) as [number, number, number],
             },
           },
-          pdfSafeText(step.periode_situasi || '-'),
+          {
+            content: pdfSafeText(step.periode_situasi || '-'),
+            styles: {
+              ...rowFillStyle,
+            },
+          },
           {
             content: pdfSafeText(step.pic || '-'),
             styles: {
               fontStyle: 'bold' as const,
-              fillColor: [255, 240, 236] as [number, number, number],
+              fillColor: (resolvedColor
+                ? resolvedColor.theme.softBgRgb
+                : [255, 240, 236]) as [number, number, number],
               textColor: [220, 38, 38] as [number, number, number],
             },
           },
@@ -1381,6 +1674,7 @@ export function buildDocumentPdf(
     if (contentType === 'daftar_faq' && faqItems.length > 0) {
       faqItems.forEach((faq, idx) => {
         const isWajib = faq.sifat === 'Wajib';
+        const resolvedColor = resolvePublicColor(faq.warna);
         const questionBlocks = normalizePdfRenderBlocks(
           richHtmlToRenderBlocks(faq.kondisi_pertanyaan)
         );
@@ -1395,7 +1689,7 @@ export function buildDocumentPdf(
         );
 
         const innerW = secW - 8;
-        const badgeH = 5;
+        const badgeH = 5.4;
         const qH = measureRichBlocksHeight(questionBlocks, innerW, 10, 4.6, 'bold');
         const stepsH =
           stepsBlocks.length > 0
@@ -1424,12 +1718,16 @@ export function buildDocumentPdf(
 
         const cardH = badgeH + qH + stepsH + scriptsH + noteH + 8;
 
-        const bgRgb: [number, number, number] = isWajib
-          ? [255, 247, 237]
-          : [244, 244, 245];
-        const borderRgb: [number, number, number] = isWajib
-          ? [254, 215, 170]
-          : [229, 229, 229];
+        const bgRgb: [number, number, number] = resolvedColor
+          ? resolvedColor.theme.softBgRgb
+          : isWajib
+            ? [255, 247, 237]
+            : [244, 244, 245];
+        const borderRgb: [number, number, number] = resolvedColor
+          ? resolvedColor.theme.softBorderRgb
+          : isWajib
+            ? [254, 215, 170]
+            : [229, 229, 229];
 
         if (cardH <= usablePageHeight * 0.72) {
           ensureSpace(cardH + 3);
@@ -1440,7 +1738,7 @@ export function buildDocumentPdf(
           const cardTop = cursorY;
           cursorY += 3.5;
 
-          // Q# · Sifat
+          // Q# · Sifat + optional color legend badge
           pdf.setFont('helvetica', 'bold');
           pdf.setFontSize(8.2);
           pdf.setTextColor(115, 115, 115);
@@ -1453,7 +1751,13 @@ export function buildDocumentPdf(
             isWajib ? 12 : 82
           );
           pdf.text(faq.sifat, secX + 4 + qCodeW, cursorY, { baseline: 'top' });
-          cursorY += 4.8;
+          const sifatW = pdf.getTextWidth(faq.sifat);
+          if (resolvedColor) {
+            const tagX = secX + 4 + qCodeW + sifatW + 3;
+            const availTagW = Math.max(20, innerW - (qCodeW + sifatW + 3));
+            drawPdfColorTag(pdf, resolvedColor, tagX, cursorY - 0.6, availTagW);
+          }
+          cursorY += 5.2;
 
           drawRichBlocks(questionBlocks, secX + 4, innerW, 10, 4.6, {
             fontStyle: 'bold',
@@ -1524,8 +1828,19 @@ export function buildDocumentPdf(
             isWajib ? 88 : 82,
             isWajib ? 12 : 82
           );
-          pdf.text(`Q${idx + 1} · ${faq.sifat}`, secX, cursorY, { baseline: 'top' });
-          cursorY += 4.8;
+          const headerText = `Q${idx + 1} · ${faq.sifat}`;
+          pdf.text(headerText, secX, cursorY, { baseline: 'top' });
+          if (resolvedColor) {
+            const hdrW = pdf.getTextWidth(headerText);
+            drawPdfColorTag(
+              pdf,
+              resolvedColor,
+              secX + hdrW + 3,
+              cursorY - 0.5,
+              Math.max(20, secW - hdrW - 3)
+            );
+          }
+          cursorY += 5.2;
 
           drawRichBlocks(questionBlocks, secX, secW, 10, 4.6, {
             fontStyle: 'bold',
@@ -1601,6 +1916,29 @@ export function buildDocumentPdf(
       const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
 
       const bodyRows = silabusItems.map((sil) => {
+        const resolvedColor = resolvePublicColor(sil.warna);
+        const kegPrep = resolvedColor
+          ? prepareTableCell(
+              [
+                {
+                  kind: 'paragraph',
+                  indentLevel: 0,
+                  align: 'left',
+                  runs: [
+                    {
+                      text: pdfSafeText(sil.kegiatan_utama || '-'),
+                      style: { bold: true },
+                    },
+                  ],
+                },
+              ],
+              colWidths[2],
+              cellPad,
+              fontSize,
+              [38, 38, 38],
+              resolvedColor
+            )
+          : null;
         const opsBlocks = richHtmlToRenderBlocks(sil.kegiatan_operasional);
         const indBlocks = richHtmlToRenderBlocks(sil.indikator_capaian);
         const noteBlocks = normalizePdfRenderBlocks(
@@ -1640,46 +1978,69 @@ export function buildDocumentPdf(
         bodyCellsGrid.push([
           null,
           null,
-          null,
+          kegPrep ? kegPrep.spec : null,
           null,
           opsPrep.spec,
           null,
           indPrep.spec,
         ]);
 
+        const rowOverrideFill = resolvedColor ? resolvedColor.theme.softBgRgb : undefined;
+
         return [
           {
             content: pdfSafeText(sil.bulan || '-'),
-            styles: { fontStyle: 'bold' as const },
-          },
-          pdfSafeText(sil.minggu || '-'),
-          {
-            content: pdfSafeText(sil.kegiatan_utama || '-'),
             styles: {
               fontStyle: 'bold' as const,
-              fillColor: [255, 247, 237] as [number, number, number],
+              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
             },
           },
+          {
+            content: pdfSafeText(sil.minggu || '-'),
+            styles: {
+              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
+            },
+          },
+          kegPrep
+            ? {
+                content: '',
+                styles: {
+                  minCellHeight: kegPrep.minHeight,
+                  fillColor: rowOverrideFill!,
+                },
+              }
+            : {
+                content: pdfSafeText(sil.kegiatan_utama || '-'),
+                styles: {
+                  fontStyle: 'bold' as const,
+                  fillColor: [255, 247, 237] as [number, number, number],
+                },
+              },
           {
             content: pdfSafeText(sil.sub_kegiatan_utama || '-'),
             styles: {
               fontStyle: 'bold' as const,
-              fillColor: [240, 249, 255] as [number, number, number],
+              fillColor: (rowOverrideFill || [240, 249, 255]) as [number, number, number],
             },
           },
           {
             content: opsPrep.spec ? '' : '-',
             styles: {
               minCellHeight: opsPrep.minHeight,
-              fillColor: [254, 252, 232] as [number, number, number],
+              fillColor: (rowOverrideFill || [254, 252, 232]) as [number, number, number],
             },
           },
-          pdfSafeText(sil.durasi || '-'),
+          {
+            content: pdfSafeText(sil.durasi || '-'),
+            styles: {
+              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
+            },
+          },
           {
             content: indPrep.spec ? '' : '-',
             styles: {
               minCellHeight: indPrep.minHeight,
-              fillColor: [240, 253, 244] as [number, number, number],
+              fillColor: (rowOverrideFill || [240, 253, 244]) as [number, number, number],
             },
           },
         ];
@@ -1751,6 +2112,41 @@ export function buildDocumentPdf(
       const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
 
       const bodyRows = rolePlayItems.map((rp, idx) => {
+        const resolvedColor = resolvePublicColor(rp.warna);
+        const tahapPrep = resolvedColor
+          ? prepareTableCell(
+              [
+                {
+                  kind: 'paragraph',
+                  indentLevel: 0,
+                  align: 'left',
+                  runs: [
+                    { text: `Tahap ${idx + 1}`, style: { bold: true } },
+                  ],
+                },
+                ...(rp.skenario_tahap
+                  ? [
+                      {
+                        kind: 'paragraph' as const,
+                        indentLevel: 0,
+                        align: 'left' as const,
+                        runs: [
+                          {
+                            text: pdfSafeText(rp.skenario_tahap),
+                            style: { bold: true },
+                          },
+                        ],
+                      },
+                    ]
+                  : []),
+              ],
+              colWidths[0],
+              cellPad,
+              fontSize,
+              [23, 23, 23],
+              resolvedColor
+            )
+          : null;
         const prepA = prepareTableCell(
           richHtmlToRenderBlocks(rp.aksi_peran_a),
           colWidths[1],
@@ -1773,35 +2169,50 @@ export function buildDocumentPdf(
           [38, 38, 38]
         );
 
-        bodyCellsGrid.push([null, prepA.spec, prepB.spec, prepEval.spec]);
+        bodyCellsGrid.push([
+          tahapPrep ? tahapPrep.spec : null,
+          prepA.spec,
+          prepB.spec,
+          prepEval.spec,
+        ]);
+
+        const rowOverrideFill = resolvedColor ? resolvedColor.theme.softBgRgb : undefined;
 
         return [
-          {
-            content: pdfSafeText(`Tahap ${idx + 1}\n${rp.skenario_tahap}`),
-            styles: {
-              fontStyle: 'bold' as const,
-              textColor: [23, 23, 23] as [number, number, number],
-            },
-          },
+          tahapPrep
+            ? {
+                content: '',
+                styles: {
+                  minCellHeight: tahapPrep.minHeight,
+                  fillColor: rowOverrideFill!,
+                },
+              }
+            : {
+                content: pdfSafeText(`Tahap ${idx + 1}\n${rp.skenario_tahap}`),
+                styles: {
+                  fontStyle: 'bold' as const,
+                  textColor: [23, 23, 23] as [number, number, number],
+                },
+              },
           {
             content: prepA.spec ? '' : '-',
             styles: {
               minCellHeight: prepA.minHeight,
-              fillColor: [255, 247, 237] as [number, number, number],
+              fillColor: (rowOverrideFill || [255, 247, 237]) as [number, number, number],
             },
           },
           {
             content: prepB.spec ? '' : '-',
             styles: {
               minCellHeight: prepB.minHeight,
-              fillColor: [240, 249, 255] as [number, number, number],
+              fillColor: (rowOverrideFill || [240, 249, 255]) as [number, number, number],
             },
           },
           {
             content: prepEval.spec ? '' : '-',
             styles: {
               minCellHeight: prepEval.minHeight,
-              fillColor: [240, 253, 244] as [number, number, number],
+              fillColor: (rowOverrideFill || [240, 253, 244]) as [number, number, number],
             },
           },
         ];

@@ -187,6 +187,159 @@ export function getFreeTableColumnColorTheme(
   return FREE_TABLE_COLUMN_COLORS.find((c) => c.key === key);
 }
 
+export interface ItemColorTheme {
+  key: HighlightColorKey;
+  defaultLabel: string;
+  dotHex: string;
+  softBgHex: string;
+  softBorderHex: string;
+  badgeBgHex: string;
+  badgeBorderHex: string;
+  badgeTextHex: string;
+  twSoftBgClass: string;
+  twSoftBorderClass: string;
+  twBadgeClass: string;
+  twDotClass: string;
+  softBgRgb: [number, number, number];
+  softBorderRgb: [number, number, number];
+  badgeBgRgb: [number, number, number];
+  badgeTextRgb: [number, number, number];
+}
+
+export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
+  {
+    key: 'yellow',
+    defaultLabel: 'Kuning',
+    dotHex: '#EAB308',
+    softBgHex: '#FEFCE8',
+    softBorderHex: '#FDE047',
+    badgeBgHex: '#FEF9C3',
+    badgeBorderHex: '#FACC15',
+    badgeTextHex: '#854D0E',
+    twSoftBgClass: 'bg-[#FEF9C3]/55',
+    twSoftBorderClass: 'border-[#FDE047]/80',
+    twBadgeClass: 'bg-[#FEF9C3] border-[#FACC15]/75 text-[#854D0E]',
+    twDotClass: 'bg-[#EAB308]',
+    softBgRgb: [254, 251, 224],
+    softBorderRgb: [250, 204, 21],
+    badgeBgRgb: [254, 249, 195],
+    badgeTextRgb: [133, 77, 14],
+  },
+  {
+    key: 'gray',
+    defaultLabel: 'Abu',
+    dotHex: '#71717A',
+    softBgHex: '#F4F4F5',
+    softBorderHex: '#D4D4D8',
+    badgeBgHex: '#F4F4F5',
+    badgeBorderHex: '#A1A1AA',
+    badgeTextHex: '#3F3F46',
+    twSoftBgClass: 'bg-[#F4F4F5]/85',
+    twSoftBorderClass: 'border-[#D4D4D8]',
+    twBadgeClass: 'bg-[#F4F4F5] border-[#D4D4D8] text-[#3F3F46]',
+    twDotClass: 'bg-[#71717A]',
+    softBgRgb: [244, 244, 245],
+    softBorderRgb: [212, 212, 216],
+    badgeBgRgb: [244, 244, 245],
+    badgeTextRgb: [63, 63, 70],
+  },
+  {
+    key: 'green',
+    defaultLabel: 'Hijau',
+    dotHex: '#16A34A',
+    softBgHex: '#F0FDF4',
+    softBorderHex: '#86EFAC',
+    badgeBgHex: '#DCFCE7',
+    badgeBorderHex: '#4ADE80',
+    badgeTextHex: '#166534',
+    twSoftBgClass: 'bg-[#DCFCE7]/60',
+    twSoftBorderClass: 'border-[#86EFAC]/85',
+    twBadgeClass: 'bg-[#DCFCE7] border-[#4ADE80]/75 text-[#166534]',
+    twDotClass: 'bg-[#16A34A]',
+    softBgRgb: [236, 253, 243],
+    softBorderRgb: [134, 239, 172],
+    badgeBgRgb: [220, 252, 231],
+    badgeTextRgb: [22, 101, 52],
+  },
+  {
+    key: 'orange',
+    defaultLabel: 'Orange',
+    dotHex: '#EA580C',
+    softBgHex: '#FFF7ED',
+    softBorderHex: '#FDBA74',
+    badgeBgHex: '#FFEDD5',
+    badgeBorderHex: '#FB923C',
+    badgeTextHex: '#9A3412',
+    twSoftBgClass: 'bg-[#FFEDD5]/65',
+    twSoftBorderClass: 'border-[#FDBA74]/85',
+    twBadgeClass: 'bg-[#FFEDD5] border-[#FB923C]/75 text-[#9A3412]',
+    twDotClass: 'bg-[#EA580C]',
+    softBgRgb: [255, 244, 232],
+    softBorderRgb: [253, 186, 116],
+    badgeBgRgb: [255, 237, 213],
+    badgeTextRgb: [154, 52, 18],
+  },
+  {
+    key: 'red',
+    defaultLabel: 'Merah',
+    dotHex: '#DC2626',
+    softBgHex: '#FEF2F2',
+    softBorderHex: '#FCA5A5',
+    badgeBgHex: '#FEE2E2',
+    badgeBorderHex: '#F87171',
+    badgeTextHex: '#991B1B',
+    twSoftBgClass: 'bg-[#FEE2E2]/60',
+    twSoftBorderClass: 'border-[#FCA5A5]/85',
+    twBadgeClass: 'bg-[#FEE2E2] border-[#F87171]/75 text-[#991B1B]',
+    twDotClass: 'bg-[#DC2626]',
+    softBgRgb: [254, 238, 238],
+    softBorderRgb: [252, 165, 165],
+    badgeBgRgb: [254, 226, 226],
+    badgeTextRgb: [153, 27, 27],
+  },
+  {
+    key: 'pink',
+    defaultLabel: 'Pink',
+    dotHex: '#DB2777',
+    softBgHex: '#FDF2F8',
+    softBorderHex: '#F9A8D4',
+    badgeBgHex: '#FCE7F3',
+    badgeBorderHex: '#F472B6',
+    badgeTextHex: '#9D174D',
+    twSoftBgClass: 'bg-[#FCE7F3]/60',
+    twSoftBorderClass: 'border-[#F9A8D4]/85',
+    twBadgeClass: 'bg-[#FCE7F3] border-[#F472B6]/75 text-[#9D174D]',
+    twDotClass: 'bg-[#DB2777]',
+    softBgRgb: [253, 239, 247],
+    softBorderRgb: [249, 168, 212],
+    badgeBgRgb: [252, 231, 243],
+    badgeTextRgb: [157, 23, 77],
+  },
+  {
+    key: 'lightblue',
+    defaultLabel: 'Biru Muda',
+    dotHex: '#0284C7',
+    softBgHex: '#F0F9FF',
+    softBorderHex: '#7DD3FC',
+    badgeBgHex: '#E0F2FE',
+    badgeBorderHex: '#38BDF8',
+    badgeTextHex: '#075985',
+    twSoftBgClass: 'bg-[#E0F2FE]/65',
+    twSoftBorderClass: 'border-[#7DD3FC]/85',
+    twBadgeClass: 'bg-[#E0F2FE] border-[#38BDF8]/75 text-[#075985]',
+    twDotClass: 'bg-[#0284C7]',
+    softBgRgb: [235, 247, 255],
+    softBorderRgb: [125, 211, 252],
+    badgeBgRgb: [224, 242, 254],
+    badgeTextRgb: [7, 89, 133],
+  },
+];
+
+export function getItemColorTheme(key?: string): ItemColorTheme | undefined {
+  if (!key) return undefined;
+  return ITEM_COLOR_THEMES.find((c) => c.key === key);
+}
+
 function parseRgbColor(cssVal: string): [number, number, number] | null {
   const clean = cssVal.trim().toLowerCase();
   if (

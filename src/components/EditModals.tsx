@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
+  type DocumentColorLegend,
   type FreeTableColumn,
   type FreeTableRow,
   type IsiJobdesk,
@@ -50,8 +51,10 @@ import {
   getDivisiOptions,
   getJabatanOptions,
   getKategoriOptions,
+  getLegendEntryForColor,
   getMinFreeTableColPercent,
   getSortedKategoriList,
+  normalizeDocumentColorLegend,
   normalizeFreeTableColumnsWithWidths,
   normalizeGoogleDrivePdfUrl,
   rebalanceFreeTableColumnsOnStructureChange,
@@ -59,11 +62,13 @@ import {
 } from '../utils/portalLogic';
 import {
   FREE_TABLE_COLUMN_COLORS,
+  ITEM_COLOR_THEMES,
   getFreeTableColumnColorTheme,
   isRichTextEmpty,
   sanitizeRichHtml,
   type HighlightColorKey,
 } from '../utils/richText';
+import { ColorMarkPopoverButton, InlineColorMarkSelector } from './ColorMarkPicker';
 import { RichTextEditor } from './RichTextEditor';
 
 function ModalFrame({
@@ -1234,6 +1239,7 @@ function getContentModalTypeLabel(context: ContentModalContext): string {
 export function ContentItemModal({
   context,
   availableSections,
+  docLegend,
   onSaveJobdesk,
   onSaveFreeTable,
   onSaveSop,
@@ -1244,6 +1250,7 @@ export function ContentItemModal({
 }: {
   context: ContentModalContext;
   availableSections: Array<{ node: StrukturBagian; depth: number }>;
+  docLegend?: DocumentColorLegend;
   onSaveJobdesk: (
     data: Omit<IsiJobdesk, 'item_id' | 'doc_id' | 'urutan'>,
     existingId?: string
@@ -1283,6 +1290,19 @@ export function ContentItemModal({
             : context.kind === 'silabus'
               ? context.silabus?.is_updated ?? false
               : context.roleplay?.is_updated ?? false
+  );
+  const [itemWarna, setItemWarna] = useState<HighlightColorKey | undefined>(
+    context.kind === 'jobdesk'
+      ? context.item?.warna
+      : context.kind === 'sop'
+        ? context.step?.warna
+        : context.kind === 'faq'
+          ? context.faq?.warna
+          : context.kind === 'silabus'
+            ? context.silabus?.warna
+            : context.kind === 'roleplay'
+              ? context.roleplay?.warna
+              : undefined
   );
 
   // Jobdesk / Paragraf fields
@@ -1358,6 +1378,7 @@ export function ContentItemModal({
       return context.freeTable.baris_data.map((r) => ({
         row_id: r.row_id,
         cells: { ...r.cells },
+        ...(r.warna ? { warna: r.warna } : {}),
       }));
     }
     return [{ row_id: createId('row'), cells: {} }];
@@ -1584,6 +1605,18 @@ export function ContentItemModal({
     );
   };
 
+  const updateFtRowColor = (rowId: string, warna?: HighlightColorKey) => {
+    setFtRows((prev) =>
+      prev.map((r) =>
+        r.row_id === rowId
+          ? warna
+            ? { ...r, warna }
+            : { row_id: r.row_id, cells: r.cells }
+          : r
+      )
+    );
+  };
+
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
     if (context.kind === 'jobdesk') {
@@ -1598,6 +1631,7 @@ export function ContentItemModal({
           label_kiri: labelKiri.trim(),
           uraian_konten: sanitizeRichHtml(uraianKonten),
           is_updated: isUpdated,
+          warna: itemWarna,
         },
         context.item?.item_id
       );
@@ -1628,6 +1662,7 @@ export function ContentItemModal({
         return {
           row_id: row.row_id,
           cells: cleanedCells,
+          ...(row.warna ? { warna: row.warna } : {}),
         };
       });
       onSaveFreeTable(
@@ -1654,6 +1689,7 @@ export function ContentItemModal({
           periode_situasi: periodeSituasi.trim() || 'Harian',
           pic: pic.trim(),
           is_updated: isUpdated,
+          warna: itemWarna,
         },
         context.step?.step_id
       );
@@ -1670,6 +1706,7 @@ export function ContentItemModal({
           standar_jawaban_tindakan: sanitizeRichHtml(jawaban),
           catatan_pengecualian: sanitizeRichHtml(catatanPengecualian),
           is_updated: isUpdated,
+          warna: itemWarna,
         },
         context.faq?.faq_id
       );
@@ -1694,6 +1731,7 @@ export function ContentItemModal({
           indikator_capaian: sanitizeRichHtml(silIndikator),
           catatan_penyesuaian: sanitizeRichHtml(silPenyesuaian),
           is_updated: isUpdated,
+          warna: itemWarna,
         },
         context.silabus?.silabus_id
       );
@@ -1712,6 +1750,7 @@ export function ContentItemModal({
           aksi_peran_b: sanitizeRichHtml(rpAksiB),
           catatan_evaluasi: sanitizeRichHtml(rpEvaluasi),
           is_updated: isUpdated,
+          warna: itemWarna,
         },
         context.roleplay?.roleplay_id
       );
@@ -2153,10 +2192,19 @@ export function ContentItemModal({
                     key={row.row_id}
                     className="rounded-xl border border-neutral-200 bg-white overflow-hidden"
                   >
-                    <div className="flex items-center justify-between gap-2 px-3.5 py-2 bg-neutral-50 border-b border-neutral-200">
-                      <span className="font-mono text-[11px] font-semibold text-neutral-700">
-                        Baris {rowIdx + 1}
-                      </span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-neutral-50 border-b border-neutral-200">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono text-[11px] font-semibold text-neutral-700">
+                          Baris {rowIdx + 1}
+                        </span>
+                        <ColorMarkPopoverButton
+                          value={row.warna}
+                          docLegend={docLegend}
+                          onChange={(nextColor) => updateFtRowColor(row.row_id, nextColor)}
+                          title={`Warna Baris ${rowIdx + 1}`}
+                          compact={false}
+                        />
+                      </div>
                       <div className="flex items-center gap-1">
                         <button
                           type="button"
@@ -2542,6 +2590,14 @@ export function ContentItemModal({
           </>
         )}
 
+        {context.kind !== 'free_table' && (
+          <InlineColorMarkSelector
+            value={itemWarna}
+            docLegend={docLegend}
+            onChange={setItemWarna}
+          />
+        )}
+
         <label className="flex items-center gap-2 pt-1 cursor-pointer select-none">
           <input
             type="checkbox"
@@ -2735,3 +2791,168 @@ export function ConfirmDeleteModal({
     </ModalFrame>
   );
 }
+
+/* ==================== 8. DOCUMENT COLOR LEGEND MODAL ==================== */
+export function DocumentColorLegendModal({
+  doc,
+  onSaveLegend,
+  onClose,
+}: {
+  doc: MasterDokumen;
+  onSaveLegend: (legend: DocumentColorLegend | undefined) => void;
+  onClose: () => void;
+}) {
+  const [draft, setDraft] = useState<
+    Record<HighlightColorKey, { label: string; tampil_publik: boolean }>
+  >(() => {
+    const initial = {} as Record<
+      HighlightColorKey,
+      { label: string; tampil_publik: boolean }
+    >;
+    for (const theme of ITEM_COLOR_THEMES) {
+      const entry = getLegendEntryForColor(doc.legenda_warna, theme.key);
+      initial[theme.key] = {
+        label: entry.label,
+        tampil_publik: entry.tampil_publik,
+      };
+    }
+    return initial;
+  });
+
+  const handleLabelChange = (key: HighlightColorKey, label: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], label },
+    }));
+  };
+
+  const handleVisibilityChange = (key: HighlightColorKey, tampil_publik: boolean) => {
+    setDraft((prev) => ({
+      ...prev,
+      [key]: { ...prev[key], tampil_publik },
+    }));
+  };
+
+  const handleReset = () => {
+    const reset = {} as Record<
+      HighlightColorKey,
+      { label: string; tampil_publik: boolean }
+    >;
+    for (const theme of ITEM_COLOR_THEMES) {
+      reset[theme.key] = { label: '', tampil_publik: true };
+    }
+    setDraft(reset);
+  };
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    onSaveLegend(normalizeDocumentColorLegend(draft));
+  };
+
+  return (
+    <ModalFrame
+      title="Atur Legenda Penanda Warna"
+      subtitle={`${doc.kode_dokumen} · ${doc.judul_dokumen}`}
+      maxWidthClass="max-w-2xl"
+      onClose={onClose}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-neutral-600 leading-relaxed">
+          Tentukan arti setiap warna untuk dokumen ini dan atur apakah penanda warna tersebut ikut ditampilkan di{' '}
+          <strong className="text-neutral-900">Mode Lihat, Mode Review, &amp; PDF/Cetak A4</strong>{' '}
+          atau hanya sebagai catatan internal di <strong className="text-neutral-900">Mode Edit</strong>.
+        </div>
+
+        <div className="space-y-2">
+          {ITEM_COLOR_THEMES.map((theme) => {
+            const cur = draft[theme.key];
+            return (
+              <div
+                key={theme.key}
+                className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-2.5 rounded-xl border border-neutral-200 bg-white"
+              >
+                <div className="flex items-center gap-2 sm:w-32 shrink-0">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[11px] font-semibold w-full justify-start ${theme.twSoftBgClass} ${theme.twSoftBorderClass}`}
+                  >
+                    <span
+                      className={`w-2.5 h-2.5 rounded-full shrink-0 ${theme.twDotClass}`}
+                      aria-hidden="true"
+                    />
+                    <span className="text-neutral-900">{theme.defaultLabel}</span>
+                  </span>
+                </div>
+
+                <input
+                  type="text"
+                  value={cur.label}
+                  onChange={(e) => handleLabelChange(theme.key, e.target.value)}
+                  placeholder={`Arti ${theme.defaultLabel} (misal: Critical Activity / Catatan Internal)`}
+                  aria-label={`Keterangan legenda warna ${theme.defaultLabel}`}
+                  className="flex-1 min-w-0 px-3 py-1.5 text-xs border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
+                />
+
+                <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 shrink-0 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => handleVisibilityChange(theme.key, true)}
+                    aria-pressed={cur.tampil_publik}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      cur.tampil_publik
+                        ? 'bg-emerald-600 text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    <Eye className="w-3 h-3" aria-hidden="true" />
+                    <span>Publik</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleVisibilityChange(theme.key, false)}
+                    aria-pressed={!cur.tampil_publik}
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
+                      !cur.tampil_publik
+                        ? 'bg-neutral-800 text-white shadow-xs'
+                        : 'text-neutral-600 hover:text-neutral-900'
+                    }`}
+                  >
+                    <EyeOff className="w-3 h-3" aria-hidden="true" />
+                    <span>Hanya Edit</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-xs font-medium text-neutral-600 cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Reset Default</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="submit"
+              className="px-4 py-2 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold cursor-pointer"
+            >
+              Simpan Legenda
+            </button>
+          </div>
+        </div>
+      </form>
+    </ModalFrame>
+  );
+}
+

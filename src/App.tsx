@@ -4,6 +4,7 @@ import { DocumentReader } from './components/DocumentReader';
 import {
   ConfirmDeleteModal,
   ContentItemModal,
+  DocumentColorLegendModal,
   DocumentFormModal,
   DuplicateDocModal,
   LogChangeModal,
@@ -41,6 +42,7 @@ import {
   verifyReviewPassword,
 } from './services/sheetsApi';
 import type {
+  DocumentColorLegend,
   IsiJobdesk,
   IsiPanduanFAQ,
   IsiRolePlay,
@@ -60,6 +62,7 @@ import type {
   StrukturBagian,
   TipeTampilan,
 } from './types/portal';
+import type { HighlightColorKey } from './utils/richText';
 import { createSampleSaSyllabusBundle } from './data/silabusSaTemplate';
 import {
   buildSectionTree,
@@ -178,6 +181,7 @@ export default function App() {
     parentSection?: StrukturBagian;
   } | null>(null);
   const [contentModal, setContentModal] = useState<ContentModalContext | null>(null);
+  const [legendModalDoc, setLegendModalDoc] = useState<MasterDokumen | null>(null);
   const [logModalDoc, setLogModalDoc] = useState<MasterDokumen | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<{
     title: string;
@@ -810,6 +814,7 @@ export default function App() {
                 ...docData,
                 doc_id: existingDocId,
                 is_published: isDocumentPublished(d),
+                ...(d.legenda_warna ? { legenda_warna: d.legenda_warna } : {}),
               }
             : d
         ),
@@ -1517,6 +1522,24 @@ export default function App() {
     });
   };
 
+  const handleSaveDocLegend = (
+    docId: string,
+    legend: DocumentColorLegend | undefined
+  ) => {
+    commitDatabase({
+      ...db,
+      Master_Dokumen: db.Master_Dokumen.map((d) =>
+        d.doc_id === docId
+          ? {
+              ...d,
+              legenda_warna: legend,
+            }
+          : d
+      ),
+    });
+    setLegendModalDoc(null);
+  };
+
   const handleRecordChangeLog = (payload: {
     versi_revisi: string;
     jenis_perubahan: JenisPerubahan;
@@ -1690,6 +1713,7 @@ export default function App() {
             onEditDocMeta={(doc) =>
               setDocModalState({ open: true, editingDoc: doc })
             }
+            onOpenColorLegend={(doc) => setLegendModalDoc(doc)}
             onDuplicateDoc={(doc) => setDupModalDoc(doc)}
             onTogglePublishDoc={handleTogglePublishDocument}
             onRecordChangeLog={(doc) => setLogModalDoc(doc)}
@@ -1735,6 +1759,14 @@ export default function App() {
                 ),
               })
             }
+            onChangeJobdeskColor={(itemId, warna) =>
+              commitDatabase({
+                ...db,
+                Isi_Jobdesk: db.Isi_Jobdesk.map((i) =>
+                  i.item_id === itemId ? { ...i, warna } : i
+                ),
+              })
+            }
             onMoveJobdeskItem={(itemId, dir) =>
               commitDatabase({
                 ...db,
@@ -1762,6 +1794,25 @@ export default function App() {
                 ...db,
                 Isi_Tabel_Bebas: (db.Isi_Tabel_Bebas || []).map((t) =>
                   t.tabel_id === tabelId ? { ...t, is_updated: !t.is_updated } : t
+                ),
+              })
+            }
+            onChangeFreeTableRowColor={(tabelId, rowId, warna) =>
+              commitDatabase({
+                ...db,
+                Isi_Tabel_Bebas: (db.Isi_Tabel_Bebas || []).map((t) =>
+                  t.tabel_id === tabelId
+                    ? {
+                        ...t,
+                        baris_data: (t.baris_data || []).map((r) =>
+                          r.row_id === rowId
+                            ? warna
+                              ? { ...r, warna }
+                              : { row_id: r.row_id, cells: r.cells }
+                            : r
+                        ),
+                      }
+                    : t
                 ),
               })
             }
@@ -1793,6 +1844,14 @@ export default function App() {
                 ),
               })
             }
+            onChangeSopColor={(stepId, warna) =>
+              commitDatabase({
+                ...db,
+                Isi_SOP: db.Isi_SOP.map((s) =>
+                  s.step_id === stepId ? { ...s, warna } : s
+                ),
+              })
+            }
             onMoveSopStep={(stepId, dir) =>
               commitDatabase({
                 ...db,
@@ -1815,6 +1874,14 @@ export default function App() {
                 ...db,
                 Isi_Panduan_FAQ: db.Isi_Panduan_FAQ.map((f) =>
                   f.faq_id === faqId ? { ...f, is_updated: !f.is_updated } : f
+                ),
+              })
+            }
+            onChangeFaqColor={(faqId, warna) =>
+              commitDatabase({
+                ...db,
+                Isi_Panduan_FAQ: db.Isi_Panduan_FAQ.map((f) =>
+                  f.faq_id === faqId ? { ...f, warna } : f
                 ),
               })
             }
@@ -1848,6 +1915,14 @@ export default function App() {
                 ),
               })
             }
+            onChangeSilabusColor={(silabusId, warna) =>
+              commitDatabase({
+                ...db,
+                Isi_Silabus: (db.Isi_Silabus || []).map((s) =>
+                  s.silabus_id === silabusId ? { ...s, warna } : s
+                ),
+              })
+            }
             onMoveSilabusItem={(silabusId, dir) =>
               commitDatabase({
                 ...db,
@@ -1877,6 +1952,14 @@ export default function App() {
                   rp.roleplay_id === roleplayId
                     ? { ...rp, is_updated: !rp.is_updated }
                     : rp
+                ),
+              })
+            }
+            onChangeRolePlayColor={(roleplayId, warna) =>
+              commitDatabase({
+                ...db,
+                Isi_RolePlay: (db.Isi_RolePlay || []).map((rp) =>
+                  rp.roleplay_id === roleplayId ? { ...rp, warna } : rp
                 ),
               })
             }
@@ -2101,6 +2184,7 @@ export default function App() {
         <ContentItemModal
           context={contentModal}
           availableSections={activeDocSections}
+          docLegend={activeDoc?.legenda_warna}
           onSaveJobdesk={handleSaveJobdeskItem}
           onSaveFreeTable={handleSaveFreeTableItem}
           onSaveSop={handleSaveSopStep}
@@ -2108,6 +2192,16 @@ export default function App() {
           onSaveSilabus={handleSaveSilabusItem}
           onSaveRolePlay={handleSaveRolePlayItem}
           onClose={() => setContentModal(null)}
+        />
+      )}
+
+      {legendModalDoc && (
+        <DocumentColorLegendModal
+          doc={legendModalDoc}
+          onSaveLegend={(legend) =>
+            handleSaveDocLegend(legendModalDoc.doc_id, legend)
+          }
+          onClose={() => setLegendModalDoc(null)}
         />
       )}
 
