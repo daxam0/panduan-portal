@@ -16,6 +16,7 @@ import {
   distributeEqualPercentages,
   duplicateDocumentBundle,
   flattenSectionTree,
+  formatExcelColorRemark,
   formatTanggalDisplay,
   getBagianOptions,
   getCommentsForDoc,
@@ -65,6 +66,7 @@ import {
   stripRichTextTags,
 } from './richText';
 import { buildDocumentPdf } from './exportPdf';
+import { buildDocumentExcelWorkbook } from './exportExcel';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
@@ -72,7 +74,12 @@ import {
   normalizeMasterDokumenList,
   resolveEffectiveGasUrl,
 } from '../services/sheetsApi';
-import type { KomentarReview, PortalDatabase, StrukturBagian } from '../types/portal';
+import type {
+  KomentarReview,
+  MasterDokumen,
+  PortalDatabase,
+  StrukturBagian,
+} from '../types/portal';
 
 const sampleSections: StrukturBagian[] = [
   {
@@ -1937,6 +1944,216 @@ test('per-document color legend defaults to Hanya Edit, strips stale legenda_war
   const pdfLandscape = buildDocumentPdf(doc, db, 'landscape');
   assert.equal(pdfLandscape.pdf.getNumberOfPages() >= 1, true);
 });
+
+test('Excel export adds rightmost Keterangan column with English color labels only when active legend exists and respects Edit vs Review mode', async () => {
+  const legend = {
+    red: { label: 'Critical Activity', tampil_publik: true },
+    yellow: { label: 'Catatan Internal', tampil_publik: false },
+  };
+  const resolvedRed = resolveItemColor('red', legend, true)!;
+  assert.equal(formatExcelColorRemark(resolvedRed, legend), 'Critical Activity (Red)');
+
+  const resolvedUnlabeledBlue = resolveItemColor('lightblue', legend, true)!;
+  assert.equal(formatExcelColorRemark(resolvedUnlabeledBlue, legend), 'Light Blue');
+
+  const doc: MasterDokumen = {
+    doc_id: 'doc-xl-legend',
+    tipe_template: 'Jobdesk',
+    kategori_menu: 'Jobdesk',
+    judul_dokumen: 'Jobdesk SPV Uji Excel',
+    kode_dokumen: '001/JOB/O/SBB-SPV/02',
+    jabatan_terkait: 'SPV',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 2',
+    tanggal_revisi: '2026-12-05',
+    tanggal_berlaku: '2027-01-01',
+    dibuat_oleh: 'Human Capital',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'Normal',
+    catatan_pembuka: '',
+    alur_singkat: '',
+    pdf_url: '',
+    bagian: 'Toko',
+    is_published: true,
+    legenda_warna: legend,
+  };
+
+  const baseDb: PortalDatabase = {
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-xl-1',
+        doc_id: 'doc-xl-legend',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Fungsi & Tabel',
+        tipe_tampilan: 'list_poin',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [
+      {
+        item_id: 'xl-list-1',
+        doc_id: 'doc-xl-legend',
+        section_id: 'sec-xl-1',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten: '<p>Menjalankan briefing kritis pembukaan toko.</p>',
+        is_updated: false,
+        tipe_butir: 'list_poin',
+        warna: 'red',
+      },
+      {
+        item_id: 'xl-list-2',
+        doc_id: 'doc-xl-legend',
+        section_id: 'sec-xl-1',
+        urutan: 2,
+        label_kiri: '',
+        uraian_konten: '<p>Cek internal admin sebelum tutup buku.</p>',
+        is_updated: false,
+        tipe_butir: 'list_poin',
+        warna: 'yellow',
+      },
+      {
+        item_id: 'xl-list-3',
+        doc_id: 'doc-xl-legend',
+        section_id: 'sec-xl-1',
+        urutan: 3,
+        label_kiri: '',
+        uraian_konten: '<p>Aktivitas standar tanpa penanda.</p>',
+        is_updated: false,
+        tipe_butir: 'list_poin',
+      },
+    ],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'xl-ft-1',
+        doc_id: 'doc-xl-legend',
+        section_id: 'sec-xl-1',
+        urutan: 1,
+        judul_tabel: 'Matriks Kontrol',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Aspek', lebar_persen: 50, warna: 'orange' },
+          { col_id: 'c2', judul: 'Target', lebar_persen: 50 },
+        ],
+        baris_data: [
+          {
+            row_id: 'r1',
+            cells: { c1: '<p>Void POS</p>', c2: '<p>Wajib Approval</p>' },
+            warna: 'red',
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [
+      {
+        silabus_id: 'xl-sil-1',
+        doc_id: 'doc-xl-legend',
+        section_id: 'sec-xl-1',
+        urutan: 1,
+        bulan: 'Bulan 1',
+        minggu: 'Minggu 1',
+        kegiatan_utama: 'Audit Kas',
+        sub_kegiatan_utama: 'Cek Selisih',
+        kegiatan_operasional: '<p>Hitung fisik brankas.</p>',
+        durasi: '1 Jam',
+        indikator_capaian: '<p>Sesuai sistem.</p>',
+        catatan_penyesuaian: '-',
+        is_updated: false,
+        warna: 'red',
+      },
+    ],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  // 1. Edit Mode: 10 columns (J = Keterangan), includes both Red (Publik) and Yellow (Hanya Edit)
+  const wbEdit = await buildDocumentExcelWorkbook(doc, baseDb, { isEditMode: true });
+  const wsEdit = wbEdit.worksheets[0];
+  assert.equal(wsEdit.columnCount, 10);
+
+  const editRowValues: Array<{ col1: string; col2: string; col10: string }> = [];
+  wsEdit.eachRow((row) => {
+    editRowValues.push({
+      col1: String(row.getCell(1).value ?? ''),
+      col2: String(row.getCell(2).value ?? ''),
+      col10: String(row.getCell(10).value ?? ''),
+    });
+  });
+
+  assert.equal(
+    editRowValues.some((r) => r.col1 === 'No' && r.col10 === 'Keterangan'),
+    true
+  );
+  assert.equal(
+    editRowValues.some((r) => r.col1 === '1' && r.col10 === 'Critical Activity (Red)'),
+    true
+  );
+  assert.equal(
+    editRowValues.some((r) => r.col1 === '2' && r.col10 === 'Catatan Internal (Yellow)'),
+    true
+  );
+  assert.equal(
+    editRowValues.some((r) => r.col1 === '3' && r.col10 === ''),
+    true
+  );
+  // Silabus row preserves signature orange fill on col 3 while col 10 holds Critical Activity (Red)
+  const silRow = wsEdit
+    .getRows(1, wsEdit.rowCount)!
+    .find((r) => String(r.getCell(1).value ?? '') === 'Bulan 1')!;
+  assert.equal(String(silRow.getCell(10).value), 'Critical Activity (Red)');
+  assert.equal(
+    (silRow.getCell(3).fill as { fgColor?: { argb?: string } })?.fgColor?.argb,
+    'FFFFF7ED'
+  );
+
+  // 2. Review Mode: 10 columns (since Red is Publik), Yellow (Hanya Edit) is blank in Keterangan
+  const wbReview = await buildDocumentExcelWorkbook(doc, baseDb, { isEditMode: false });
+  const wsReview = wbReview.worksheets[0];
+  assert.equal(wsReview.columnCount, 10);
+  const reviewRows = wsReview.getRows(1, wsReview.rowCount)!;
+  const reviewItem1 = reviewRows.find((r) => String(r.getCell(1).value ?? '') === '1')!;
+  const reviewItem2 = reviewRows.find((r) => String(r.getCell(1).value ?? '') === '2')!;
+  assert.equal(String(reviewItem1.getCell(10).value), 'Critical Activity (Red)');
+  assert.equal(String(reviewItem2.getCell(10).value ?? ''), '');
+
+  // 3. When only Hanya Edit colors exist and exported in Review Mode -> NO Keterangan column (9 cols A..I)
+  const editOnlyDoc = {
+    ...doc,
+    legenda_warna: {
+      red: { label: 'Critical Activity', tampil_publik: false },
+      yellow: { label: 'Catatan Internal', tampil_publik: false },
+    },
+  };
+  const wbReviewHidden = await buildDocumentExcelWorkbook(editOnlyDoc, baseDb, {
+    isEditMode: false,
+  });
+  assert.equal(wbReviewHidden.worksheets[0].columnCount, 9);
+
+  // 4. Document with NO colors & NO legend -> NO Keterangan column even in Edit Mode (9 cols A..I)
+  const plainDoc = { ...doc, legenda_warna: undefined };
+  const plainDb: PortalDatabase = {
+    ...baseDb,
+    Master_Dokumen: [plainDoc],
+    Isi_Jobdesk: baseDb.Isi_Jobdesk.map((i) => ({ ...i, warna: undefined })),
+    Isi_Tabel_Bebas: (baseDb.Isi_Tabel_Bebas || []).map((ft) => ({
+      ...ft,
+      baris_data: ft.baris_data.map((r) => ({ ...r, warna: undefined })),
+    })),
+    Isi_Silabus: (baseDb.Isi_Silabus || []).map((s) => ({ ...s, warna: undefined })),
+  };
+  const wbPlainEdit = await buildDocumentExcelWorkbook(plainDoc, plainDb, {
+    isEditMode: true,
+  });
+  assert.equal(wbPlainEdit.worksheets[0].columnCount, 9);
+});
+
 
 
 

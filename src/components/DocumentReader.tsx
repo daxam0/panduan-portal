@@ -260,7 +260,7 @@ export function DocumentReader({
     if (isExportingExcel) return;
     setIsExportingExcel(true);
     try {
-      await exportDocumentToExcel(doc, db);
+      await exportDocumentToExcel(doc, db, { isEditMode });
     } finally {
       setIsExportingExcel(false);
     }

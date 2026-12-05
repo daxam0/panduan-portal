@@ -1703,3 +1703,29 @@ export function getVisibleDocumentLegendEntries(params: {
 
   return result;
 }
+
+export const EXCEL_COLOR_ENGLISH_NAMES: Record<HighlightColorKey, string> = {
+  yellow: 'Yellow',
+  gray: 'Gray',
+  green: 'Green',
+  orange: 'Orange',
+  red: 'Red',
+  pink: 'Pink',
+  lightblue: 'Light Blue',
+};
+
+export function getEnglishColorName(key: HighlightColorKey): string {
+  return EXCEL_COLOR_ENGLISH_NAMES[key] || key;
+}
+
+export function formatExcelColorRemark(
+  resolved: ResolvedItemColor,
+  legend?: DocumentColorLegend
+): string {
+  const englishColor = getEnglishColorName(resolved.key);
+  const customLabel = getLegendEntryForColor(legend, resolved.key).label.trim();
+  if (!customLabel || customLabel.toLowerCase() === englishColor.toLowerCase()) {
+    return englishColor;
+  }
+  return `${customLabel} (${englishColor})`;
+}
