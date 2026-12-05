@@ -2839,7 +2839,7 @@ export function DocumentColorLegendModal({
       { label: string; tampil_publik: boolean }
     >;
     for (const theme of ITEM_COLOR_THEMES) {
-      reset[theme.key] = { label: '', tampil_publik: true };
+      reset[theme.key] = { label: '', tampil_publik: false };
     }
     setDraft(reset);
   };

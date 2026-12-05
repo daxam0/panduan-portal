@@ -111,21 +111,29 @@ function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
   });
 }
 
-function normalizeMasterDokumenList(docs: MasterDokumen[]): MasterDokumen[] {
+export function normalizeMasterDokumenList(docs: MasterDokumen[]): MasterDokumen[] {
   return docs.map((doc) => {
-    const rawDoc = doc as unknown as {
+    const {
+      legenda_warna: rawLegendObj,
+      legenda_warna_json: rawLegendJson,
+      is_published: rawPublished,
+      ...restDoc
+    } = doc as MasterDokumen & {
       is_published?: unknown;
       legenda_warna?: unknown;
       legenda_warna_json?: unknown;
     };
     const legend = normalizeDocumentColorLegend(
-      rawDoc.legenda_warna ?? rawDoc.legenda_warna_json
+      rawLegendObj ?? rawLegendJson
     );
     return {
-      ...doc,
-      bagian: doc.bagian && String(doc.bagian).trim() ? String(doc.bagian).trim() : 'Toko',
-      is_published: parsePublishedFlag(rawDoc.is_published),
-      ...(legend ? { legenda_warna: legend } : { legenda_warna: undefined }),
+      ...restDoc,
+      bagian:
+        restDoc.bagian && String(restDoc.bagian).trim()
+          ? String(restDoc.bagian).trim()
+          : 'Toko',
+      is_published: parsePublishedFlag(rawPublished),
+      ...(legend ? { legenda_warna: legend } : {}),
     };
   });
 }
@@ -139,7 +147,7 @@ function normalizeColoredItems<T extends { warna?: unknown }>(items: T[]): T[] {
   });
 }
 
-function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
+export function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
   return {
     Master_Dokumen: Array.isArray(raw.Master_Dokumen)
       ? normalizeMasterDokumenList(raw.Master_Dokumen)
@@ -278,8 +286,9 @@ export function resetLocalDatabase(): PortalDatabase {
 
 export async function fetchFromGas(gasUrl: string): Promise<PortalDatabase> {
   const separator = gasUrl.includes('?') ? '&' : '?';
-  const res = await fetch(`${gasUrl}${separator}action=getAll`, {
+  const res = await fetch(`${gasUrl}${separator}action=getAll&_ts=${Date.now()}`, {
     method: 'GET',
+    cache: 'no-store',
   });
   if (!res.ok) {
     throw new Error(`Gagal memuat Google Sheets (HTTP ${res.status})`);

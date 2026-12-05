@@ -314,6 +314,7 @@ export default function App() {
       try {
         const remoteDb = await fetchFromGas(gasUrl);
         if (!cancelled) {
+          setSyncError(null);
           setDb(remoteDb);
           saveLocalDatabase(remoteDb);
           const categories = getKnownCategoriesForRouting(
@@ -350,8 +351,14 @@ export default function App() {
             setActiveKategori(parsedCurrent.kategori);
           }
         }
-      } catch {
-        // Keep local cache if remote fetch temporarily fails
+      } catch (err) {
+        if (!cancelled) {
+          setSyncError(
+            err instanceof Error
+              ? `Gagal memuat data terbaru dari Sheets (${err.message})`
+              : 'Gagal memuat data terbaru dari Sheets'
+          );
+        }
       }
     })();
     return () => {

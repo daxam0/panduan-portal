@@ -1556,11 +1556,9 @@ export function normalizeDocumentColorLegend(raw: unknown): DocumentColorLegend 
     const rec = rawEntry as Record<string, unknown>;
     const label = typeof rec.label === 'string' ? rec.label.trim() : '';
     const tampilPublik =
-      rec.tampil_publik === false ||
-      String(rec.tampil_publik).trim().toLowerCase() === 'false'
-        ? false
-        : true;
-    if (label || !tampilPublik) {
+      rec.tampil_publik === true ||
+      String(rec.tampil_publik).trim().toLowerCase() === 'true';
+    if (label || tampilPublik) {
       out[theme.key] = {
         label,
         tampil_publik: tampilPublik,
@@ -1582,7 +1580,7 @@ export function cloneDocumentColorLegend(
     if (!entry) continue;
     out[theme.key] = {
       label: typeof entry.label === 'string' ? entry.label.trim() : '',
-      tampil_publik: entry.tampil_publik !== false,
+      tampil_publik: entry.tampil_publik === true,
     };
     hasAny = true;
   }
@@ -1596,7 +1594,7 @@ export function getLegendEntryForColor(
   const raw = legend?.[key];
   return {
     label: typeof raw?.label === 'string' ? raw.label.trim() : '',
-    tampil_publik: raw?.tampil_publik !== false,
+    tampil_publik: raw?.tampil_publik === true,
   };
 }
 
@@ -1610,7 +1608,7 @@ export function isColorVisibleInMode(
   if (!normalized) return false;
   if (isEditMode) return true;
   const entry = getLegendEntryForColor(legend, normalized);
-  return entry.tampil_publik !== false;
+  return entry.tampil_publik === true;
 }
 
 export interface ResolvedItemColor {
@@ -1692,9 +1690,8 @@ export function getVisibleDocumentLegendEntries(params: {
 
     const isUsed = usedColors.has(theme.key);
     const hasCustomLabel = Boolean(entry.label);
-    const isEditOnlyExplicit = !entry.tampil_publik;
 
-    if (isUsed || hasCustomLabel || (isEditMode && isEditOnlyExplicit)) {
+    if (isUsed || hasCustomLabel || (isEditMode && entry.tampil_publik)) {
       result.push({
         key: theme.key,
         label: entry.label || theme.defaultLabel,

@@ -24,6 +24,7 @@ import {
   getJabatanOptions,
   getKategoriOptions,
   getLatestLogs,
+  getLegendEntryForColor,
   getOpenReviewCountForDoc,
   getVisibleDocumentLegendEntries,
   getVisibleDocuments,
@@ -67,7 +68,10 @@ import { buildDocumentPdf } from './exportPdf';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
-import { resolveEffectiveGasUrl } from '../services/sheetsApi';
+import {
+  normalizeMasterDokumenList,
+  resolveEffectiveGasUrl,
+} from '../services/sheetsApi';
 import type { KomentarReview, PortalDatabase, StrukturBagian } from '../types/portal';
 
 const sampleSections: StrukturBagian[] = [
@@ -1647,11 +1651,12 @@ test('resolveEffectiveGasUrl prioritizes local browser override, then build env,
   );
 });
 
-test('per-document color legend normalizes JSON, controls public vs edit-only visibility, clones across duplication, and exports PDF across all 8 types', () => {
+test('per-document color legend defaults to Hanya Edit, strips stale legenda_warna_json, controls visibility, and exports PDF across all 8 types', () => {
   const legend = normalizeDocumentColorLegend(
     JSON.stringify({
       red: { label: 'Critical Activity', tampil_publik: true },
       yellow: { label: 'Catatan Internal Tim', tampil_publik: false },
+      green: { label: '', tampil_publik: true },
       gray: { label: '', tampil_publik: false },
       invalidColor: { label: 'Ignore', tampil_publik: true },
     })
@@ -1659,8 +1664,20 @@ test('per-document color legend normalizes JSON, controls public vs edit-only vi
   assert.ok(legend);
   assert.deepEqual(legend.red, { label: 'Critical Activity', tampil_publik: true });
   assert.deepEqual(legend.yellow, { label: 'Catatan Internal Tim', tampil_publik: false });
-  assert.deepEqual(legend.gray, { label: '', tampil_publik: false });
+  assert.deepEqual(legend.green, { label: '', tampil_publik: true });
+  // Untouched empty Hanya Edit entry is omitted cleanly; invalid color dropped
+  assert.equal(legend.gray, undefined);
   assert.equal((legend as Record<string, unknown>).invalidColor, undefined);
+
+  // Unconfigured color defaults to Hanya Edit (tampil_publik: false)
+  assert.deepEqual(getLegendEntryForColor(legend, 'orange'), {
+    label: '',
+    tampil_publik: false,
+  });
+  assert.deepEqual(getLegendEntryForColor(undefined, 'red'), {
+    label: '',
+    tampil_publik: false,
+  });
 
   // Public color resolves in both Mode Edit and Mode Lihat/Review/PDF
   const publicInView = resolveItemColor('red', legend, false);
@@ -1675,11 +1692,47 @@ test('per-document color legend normalizes JSON, controls public vs edit-only vi
   assert.equal(editOnlyInEdit?.isPublic, false);
   assert.equal(resolveItemColor('yellow', legend, false), null);
 
-  // Used color without custom legend label falls back to default color name (public by default)
+  // Unconfigured color used on an item defaults to Hanya Edit (visible in Edit, hidden in Mode Lihat)
+  const unconfiguredInEdit = resolveItemColor('orange', legend, true);
+  assert.equal(unconfiguredInEdit?.key, 'orange');
+  assert.equal(unconfiguredInEdit?.label, 'Orange');
+  assert.equal(unconfiguredInEdit?.isPublic, false);
+  assert.equal(resolveItemColor('orange', legend, false), null);
+
+  // Explicitly public color without custom label still shows in Mode Lihat with default color name
   const fallbackGreen = resolveItemColor('green', legend, false);
   assert.equal(fallbackGreen?.key, 'green');
   assert.equal(fallbackGreen?.label, 'Hijau');
   assert.equal(fallbackGreen?.isPublic, true);
+
+  // Sheet normalization parses legenda_warna_json and strips raw legenda_warna_json to avoid stale writes
+  const rawDocsFromSheets = [
+    {
+      doc_id: 'doc-sync-test',
+      tipe_template: 'Jobdesk',
+      kategori_menu: 'Jobdesk',
+      judul_dokumen: 'Jobdesk SPV',
+      kode_dokumen: '001/JOB/O/SBB-SPV/02',
+      bagian: 'Toko',
+      jabatan_terkait: 'SPV',
+      divisi: 'Operasional Toko',
+      versi_revisi: 'Rev. 2',
+      tanggal_revisi: '2026-12-05',
+      tanggal_berlaku: '2027-01-01',
+      dibuat_oleh: 'Human Capital',
+      disetujui_oleh: 'Direksi',
+      status_badge: 'REVISI',
+      catatan_pembuka: '',
+      alur_singkat: '',
+      is_published: true,
+      legenda_warna_json: '{"red":{"label":"Critical Activity","tampil_publik":false}}',
+    },
+  ] as unknown as PortalDatabase['Master_Dokumen'];
+  const normalizedDocs = normalizeMasterDokumenList(rawDocsFromSheets);
+  assert.deepEqual(normalizedDocs[0].legenda_warna, {
+    red: { label: 'Critical Activity', tampil_publik: false },
+  });
+  assert.equal('legenda_warna_json' in (normalizedDocs[0] as unknown as Record<string, unknown>), false);
 
   const doc: PortalDatabase['Master_Dokumen'][number] = {
     doc_id: 'doc-color-all',
@@ -1844,17 +1897,14 @@ test('per-document color legend normalizes JSON, controls public vs edit-only vi
     Komentar_Review: [],
   };
 
-  // Mode Edit shows all 3 entries (yellow edit-only, green used-public, red labeled-public) plus gray explicit edit-only
+  // Mode Edit shows only used/labeled/explicit-public colors (unused default Hanya Edit colors like gray/orange/pink/lightblue are omitted)
   const editLegend = getVisibleDocumentLegendEntries({ doc, db, isEditMode: true });
   assert.deepEqual(
     editLegend.map((e) => e.key),
-    ['gray', 'green', 'yellow', 'red'].sort((a, b) => {
-      const order = ['yellow', 'gray', 'green', 'orange', 'red', 'pink', 'lightblue'];
-      return order.indexOf(a) - order.indexOf(b);
-    })
+    ['yellow', 'green', 'red']
   );
 
-  // Mode Lihat / Review / PDF hides yellow & gray because tampil_publik is false
+  // Mode Lihat / Review / PDF hides yellow (Hanya Edit) and keeps green & red (Publik)
   const publicLegend = getVisibleDocumentLegendEntries({ doc, db, isEditMode: false });
   assert.deepEqual(
     publicLegend.map((e) => e.key),

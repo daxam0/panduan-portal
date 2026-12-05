@@ -127,16 +127,18 @@ function writeSheetRecords(ss, sheetName, records) {
     return headers.map(function (key) {
       var val = rec[key];
       if (key === 'legenda_warna_json') {
-        if (val !== undefined && val !== null && val !== '') return String(val);
-        return rec.legenda_warna ? JSON.stringify(rec.legenda_warna) : '';
+        if (rec.legenda_warna && typeof rec.legenda_warna === 'object') {
+          return Object.keys(rec.legenda_warna).length > 0 ? JSON.stringify(rec.legenda_warna) : '';
+        }
+        return val !== undefined && val !== null && val !== '' ? String(val) : '';
       }
       if (key === 'kolom_headers_json') {
-        if (val !== undefined && val !== null && val !== '') return String(val);
-        return JSON.stringify(rec.kolom_headers || []);
+        if (Array.isArray(rec.kolom_headers)) return JSON.stringify(rec.kolom_headers);
+        return val !== undefined && val !== null && val !== '' ? String(val) : '[]';
       }
       if (key === 'baris_data_json') {
-        if (val !== undefined && val !== null && val !== '') return String(val);
-        return JSON.stringify(rec.baris_data || []);
+        if (Array.isArray(rec.baris_data)) return JSON.stringify(rec.baris_data);
+        return val !== undefined && val !== null && val !== '' ? String(val) : '[]';
       }
       if (key === 'is_updated') return Boolean(val) ? 'TRUE' : 'FALSE';
       if (key === 'is_published') return val === false ? 'FALSE' : 'TRUE';
