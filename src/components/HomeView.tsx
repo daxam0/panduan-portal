@@ -2,6 +2,7 @@ import {
   Building2,
   ChevronDown,
   Copy,
+  Download,
   FilePlus2,
   History,
   MessageSquare,
@@ -9,7 +10,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import {
   type JabatanTerkait,
@@ -30,6 +31,7 @@ import {
   isDocumentPublished,
   searchPortalDatabase,
 } from '../utils/portalLogic';
+import { exportDocumentToPdf, type PdfOrientation } from '../utils/exportPdf';
 import { stripRichTextTags } from '../utils/richText';
 
 interface HomeViewProps {
@@ -76,6 +78,46 @@ export function HomeView({
   const [bagianFilter, setBagianFilter] = useState<string>('Semua');
   const [divisiFilter, setDivisiFilter] = useState<string>('Semua');
   const [jabatanFilter, setJabatanFilter] = useState<'Semua' | JabatanTerkait>('Semua');
+  const [openDownloadDocId, setOpenDownloadDocId] = useState<string | null>(null);
+  const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
+  const downloadMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!openDownloadDocId) return;
+    const handleOutside = (e: MouseEvent) => {
+      if (
+        downloadMenuRef.current &&
+        !downloadMenuRef.current.contains(e.target as Node)
+      ) {
+        setOpenDownloadDocId(null);
+      }
+    };
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDownloadDocId(null);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+    };
+  }, [openDownloadDocId]);
+
+  const handleQuickDownloadPdf = (
+    targetDoc: MasterDokumen,
+    orientation: PdfOrientation
+  ) => {
+    setOpenDownloadDocId(null);
+    if (downloadingDocId) return;
+    setDownloadingDocId(targetDoc.doc_id);
+    try {
+      exportDocumentToPdf(targetDoc, db, orientation);
+    } finally {
+      setDownloadingDocId(null);
+    }
+  };
 
   const canViewDrafts = isEditMode || isReviewMode;
   const visibleDocs = getVisibleDocuments(db.Master_Dokumen, canViewDrafts);
@@ -561,6 +603,7 @@ export function HomeView({
                     isEditMode || isReviewMode
                       ? getOpenReviewCountForDoc(db.Komentar_Review, document.doc_id)
                       : 0;
+                  const isDownloadMenuOpen = openDownloadDocId === document.doc_id;
 
                   return (
                     <article
@@ -659,6 +702,92 @@ export function HomeView({
                               </button>
                             </>
                           )}
+                          <div
+                            ref={isDownloadMenuOpen ? downloadMenuRef : undefined}
+                            className="relative shrink-0"
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setOpenDownloadDocId((prev) =>
+                                  prev === document.doc_id ? null : document.doc_id
+                                );
+                              }}
+                              disabled={downloadingDocId === document.doc_id}
+                              aria-haspopup="menu"
+                              aria-expanded={isDownloadMenuOpen}
+                              aria-label={`Unduh PDF ${document.judul_dokumen}`}
+                              title="Unduh PDF (Portrait / Landscape)"
+                              className={`inline-flex items-center gap-0.5 p-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
+                                isDownloadMenuOpen
+                                  ? 'bg-[#FFF7ED] text-[#EA580C]'
+                                  : 'text-neutral-500 hover:text-[#EA580C] hover:bg-[#FFF7ED]'
+                              }`}
+                            >
+                              <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                              <ChevronDown
+                                className="w-3 h-3 shrink-0 opacity-75"
+                                aria-hidden="true"
+                              />
+                            </button>
+
+                            {isDownloadMenuOpen && (
+                              <div
+                                role="menu"
+                                aria-label={`Pilih orientasi PDF untuk ${document.judul_dokumen}`}
+                                className="absolute right-0 mt-1.5 w-52 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40"
+                              >
+                                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                                  Orientasi Kertas A4
+                                </div>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleQuickDownloadPdf(document, 'portrait');
+                                  }}
+                                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <span
+                                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="text-xs font-medium text-neutral-900">
+                                      Portrait (A4 Tegak)
+                                    </span>
+                                  </span>
+                                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                                    210×297
+                                  </span>
+                                </button>
+                                <button
+                                  type="button"
+                                  role="menuitem"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleQuickDownloadPdf(document, 'landscape');
+                                  }}
+                                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                                >
+                                  <span className="flex items-center gap-2">
+                                    <span
+                                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <span className="text-xs font-medium text-neutral-900">
+                                      Landscape (A4 Mendatar)
+                                    </span>
+                                  </span>
+                                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                                    297×210
+                                  </span>
+                                </button>
+                              </div>
+                            )}
+                          </div>
                           <button
                             type="button"
                             onClick={() => onOpenDocument(document.doc_id)}
