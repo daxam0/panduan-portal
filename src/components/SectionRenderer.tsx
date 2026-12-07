@@ -30,8 +30,10 @@ import type {
   TipeTampilan,
 } from '../types/portal';
 import {
+  buildFreeTableGridTemplateColumns,
   parseFaqAnswerSegments,
   resolveFreeTableColumnWidths,
+  resolveFreeTableHeaderAlign,
   resolveItemColor,
   resolveJobdeskDisplayType,
   type ResolvedItemColor,
@@ -697,6 +699,12 @@ export function SectionRenderer({
                       : 'min-w-[820px] xl:min-w-0';
 
                 const colWidthsPct = resolveFreeTableColumnWidths(ft.kolom_headers);
+                const gridTemplateColumns = buildFreeTableGridTemplateColumns(
+                  colWidthsPct,
+                  isEditMode
+                );
+                const firstWideColIdx = colWidthsPct.findIndex((w) => w >= 15);
+                const badgeColIdx = firstWideColIdx >= 0 ? firstWideColIdx : 0;
 
                 return (
                   <div
@@ -757,26 +765,23 @@ export function SectionRenderer({
                     </div>
 
                     <div className="overflow-x-auto bg-white">
-                      <table className={`w-full table-fixed text-left border-collapse text-xs sm:text-sm ${minWidthClass}`}>
-                        <colgroup>
-                          {ft.kolom_headers.map((col, colIdx) => (
-                            <col
-                              key={`col-${col.col_id}`}
-                              style={{
-                                width: isEditMode
-                                  ? `calc((100% - 44px) * ${colWidthsPct[colIdx] / 100})`
-                                  : `${colWidthsPct[colIdx]}%`,
-                              }}
-                            />
-                          ))}
-                          {isEditMode && (
-                            <col key="col-row-color" style={{ width: '44px' }} />
-                          )}
-                        </colgroup>
-                        <thead>
-                          <tr className="bg-neutral-50/90 border-b-2 border-neutral-200 divide-x divide-neutral-200/80 text-xs font-semibold text-neutral-700 uppercase tracking-wide">
+                      <table className={`block w-full text-left border-collapse text-xs sm:text-sm ${minWidthClass}`}>
+                        <thead className="block">
+                          <tr
+                            style={{ display: 'grid', gridTemplateColumns }}
+                            className="bg-neutral-50/90 border-b-2 border-neutral-200 divide-x divide-neutral-200/80 text-xs font-semibold text-neutral-700 uppercase tracking-wide"
+                          >
                             {ft.kolom_headers.map((col, colIdx) => {
                               const colorTheme = getFreeTableColumnColorTheme(col.warna);
+                              const headerAlign = resolveFreeTableHeaderAlign(col.header_align);
+                              const alignTextClass =
+                                headerAlign === 'center'
+                                  ? 'text-center'
+                                  : headerAlign === 'right'
+                                    ? 'text-right'
+                                    : headerAlign === 'justify'
+                                      ? 'text-justify'
+                                      : 'text-left';
                               return (
                                 <th
                                   key={col.col_id}
@@ -788,15 +793,17 @@ export function SectionRenderer({
                                         }
                                       : undefined
                                   }
-                                  className="px-3.5 py-2.5 break-words"
+                                  className="px-3 py-2.5 min-w-0 flex items-center break-words"
                                 >
-                                  {col.judul || `Kolom ${colIdx + 1}`}
+                                  <span className={`w-full ${alignTextClass}`}>
+                                    {col.judul || `Kolom ${colIdx + 1}`}
+                                  </span>
                                 </th>
                               );
                             })}
                             {isEditMode && (
                               <th
-                                className="px-1 py-2.5 text-center text-[10px] font-semibold text-neutral-500 uppercase tracking-wide no-print"
+                                className="px-1 py-2.5 min-w-0 flex items-center justify-center text-center text-[10px] font-semibold text-neutral-500 uppercase tracking-wide no-print"
                                 title="Tandai warna per baris"
                               >
                                 Baris
@@ -804,7 +811,7 @@ export function SectionRenderer({
                             )}
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-neutral-200">
+                        <tbody className="block divide-y divide-neutral-200">
                           {ft.baris_data.map((row, rowIdx) => {
                             const resolvedRowColor = resolveItemColor(
                               row.warna,
@@ -814,6 +821,7 @@ export function SectionRenderer({
                             return (
                               <tr
                                 key={row.row_id}
+                                style={{ display: 'grid', gridTemplateColumns }}
                                 className={`divide-x divide-neutral-200/80 ${
                                   resolvedRowColor
                                     ? resolvedRowColor.theme.twSoftBgClass
@@ -831,9 +839,9 @@ export function SectionRenderer({
                                           ? { backgroundColor: colorTheme.cellHex }
                                           : undefined
                                       }
-                                      className="px-3.5 py-3 align-top text-neutral-800 leading-relaxed"
+                                      className="px-3 py-3 min-w-0 text-neutral-800 leading-relaxed break-words"
                                     >
-                                      {colIdx === 0 && resolvedRowColor && (
+                                      {colIdx === badgeColIdx && resolvedRowColor && (
                                         <div className="mb-1.5">
                                           <ColorLegendTag
                                             resolved={resolvedRowColor}
@@ -850,7 +858,7 @@ export function SectionRenderer({
                                   );
                                 })}
                                 {isEditMode && (
-                                  <td className="px-1.5 py-2.5 align-top text-center no-print">
+                                  <td className="px-1.5 py-2.5 min-w-0 flex items-start justify-center no-print">
                                     <ColorMarkPopoverButton
                                       value={row.warna}
                                       docLegend={docLegend}

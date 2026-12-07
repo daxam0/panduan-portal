@@ -6,6 +6,7 @@ import {
   addJabatanToOrg,
   addKategoriConfig,
   applyFreeTableColumnPercentage,
+  buildFreeTableGridTemplateColumns,
   buildSectionTree,
   canEditReviewComment,
   deleteBagianFromOrg,
@@ -34,6 +35,7 @@ import {
   moveKategoriConfig,
   normalizeDocumentColorLegend,
   normalizeFreeTableColumnsWithWidths,
+  normalizeFreeTableHeaderAlign,
   normalizeGoogleDrivePdfUrl,
   parseFaqAnswerSegments,
   rebalanceFreeTableColumnsOnStructureChange,
@@ -43,6 +45,7 @@ import {
   renameKategoriConfig,
   reorderSiblingSection,
   resolveFreeTableColumnWidths,
+  resolveFreeTableHeaderAlign,
   resolveItemColor,
   resolveJobdeskDisplayType,
   searchPortalDatabase,
@@ -72,6 +75,7 @@ import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
 import {
   normalizeMasterDokumenList,
+  normalizePortalDatabase,
   resolveEffectiveGasUrl,
 } from '../services/sheetsApi';
 import type {
@@ -2153,6 +2157,135 @@ test('Excel export adds rightmost Keterangan column with English color labels on
   });
   assert.equal(wbPlainEdit.worksheets[0].columnCount, 9);
 });
+
+test('buildFreeTableGridTemplateColumns preserves exact column ratios in Edit, View, and Review modes', () => {
+  const cols = [
+    { col_id: 'c1', judul: 'No', lebar_persen: 5 },
+    { col_id: 'c2', judul: 'Pelaksanaan Kerja', lebar_persen: 40 },
+    { col_id: 'c3', judul: 'Keterangan Kerja', lebar_persen: 30 },
+    { col_id: 'c4', judul: 'Keterangan', lebar_persen: 25 },
+  ];
+  const resolved = resolveFreeTableColumnWidths(cols);
+  assert.deepEqual(resolved, [5, 40, 30, 25]);
+
+  assert.equal(
+    buildFreeTableGridTemplateColumns(resolved, true),
+    'minmax(0, 5fr) minmax(0, 40fr) minmax(0, 30fr) minmax(0, 25fr) 48px'
+  );
+  assert.equal(
+    buildFreeTableGridTemplateColumns(resolved, false),
+    'minmax(0, 5fr) minmax(0, 40fr) minmax(0, 30fr) minmax(0, 25fr)'
+  );
+  assert.equal(buildFreeTableGridTemplateColumns([], true), '48px');
+  assert.equal(buildFreeTableGridTemplateColumns([], false), '');
+});
+
+test('Free Table column header_align normalizes cleanly and propagates across Sheets load, duplication, PDF, and Excel', async () => {
+  assert.equal(normalizeFreeTableHeaderAlign('CENTER'), 'center');
+  assert.equal(normalizeFreeTableHeaderAlign(' justify '), 'justify');
+  assert.equal(normalizeFreeTableHeaderAlign('invalid'), undefined);
+  assert.equal(resolveFreeTableHeaderAlign(undefined), 'left');
+  assert.equal(resolveFreeTableHeaderAlign('center'), 'center');
+
+  const doc: MasterDokumen = {
+    doc_id: 'doc-align-1',
+    tipe_template: 'e-Book Bebas',
+    kategori_menu: 'Panduan Lainnya',
+    judul_dokumen: 'Uji Perataan Header Free Table',
+    kode_dokumen: 'XX/SOP/ALIGN/01',
+    jabatan_terkait: 'SA',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-06',
+    tanggal_berlaku: '2026-12-06',
+    dibuat_oleh: 'Human Capital',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'Normal',
+    catatan_pembuka: '',
+    alur_singkat: '',
+    pdf_url: '',
+    bagian: 'Toko',
+    is_published: true,
+  };
+
+  const normalizedDb = normalizePortalDatabase({
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-align-1',
+        doc_id: 'doc-align-1',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Tabel Uji',
+        tipe_tampilan: 'tabel_bebas',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ft-align-1',
+        doc_id: 'doc-align-1',
+        section_id: 'sec-align-1',
+        urutan: 1,
+        judul_tabel: 'Matriks Perataan',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'No', lebar_persen: 10, header_align: 'center' },
+          { col_id: 'c2', judul: 'Pelaksanaan Kerja', lebar_persen: 60, header_align: 'justify' },
+          { col_id: 'c3', judul: 'Catatan', lebar_persen: 30 },
+        ],
+        baris_data: [
+          {
+            row_id: 'r1',
+            cells: { c1: '<p>1</p>', c2: '<p>Menyambut pelanggan</p>', c3: '<p>Wajib</p>' },
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  });
+
+  const loadedCols = normalizedDb.Isi_Tabel_Bebas?.[0].kolom_headers || [];
+  assert.equal(loadedCols[0].header_align, 'center');
+  assert.equal(loadedCols[1].header_align, 'justify');
+  assert.equal(loadedCols[2].header_align, undefined);
+
+  const { db: clonedDb, newDocId } = duplicateDocumentBundle(
+    normalizedDb,
+    'doc-align-1',
+    'Salinan Uji Perataan',
+    'XX/SOP/ALIGN/02',
+    'SA'
+  );
+  const clonedCols =
+    clonedDb.Isi_Tabel_Bebas?.find((t) => t.doc_id === newDocId)?.kolom_headers || [];
+  assert.equal(clonedCols[0].header_align, 'center');
+  assert.equal(clonedCols[1].header_align, 'justify');
+
+  // PDF build succeeds with aligned Free Table headers
+  const pdfResult = buildDocumentPdf(doc, normalizedDb, 'landscape');
+  assert.equal(pdfResult.pdf.getNumberOfPages() >= 1, true);
+
+  // Excel preserves header alignment in header row cells
+  const wb = await buildDocumentExcelWorkbook(doc, normalizedDb);
+  const ws = wb.worksheets[0];
+  const headerRow = ws
+    .getRows(1, ws.rowCount)!
+    .find((r) => String(r.getCell(1).value ?? '') === 'No')!;
+  assert.equal(headerRow.getCell(1).alignment?.horizontal, 'center');
+  assert.equal(headerRow.getCell(2).alignment?.horizontal, 'justify');
+  assert.equal(headerRow.getCell(7).alignment?.horizontal, 'left');
+});
+
+
 
 
 

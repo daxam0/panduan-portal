@@ -10,6 +10,7 @@ import type {
 } from '../types/portal';
 import {
   normalizeDocumentColorLegend,
+  normalizeFreeTableHeaderAlign,
   normalizeHighlightColorKey,
 } from '../utils/portalLogic';
 import { isValidHighlightKey } from '../utils/richText';
@@ -62,6 +63,7 @@ function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
       .map((c, cIdx) => {
         const rawWidth = Number(c?.lebar_persen);
         const rawWarna = typeof c?.warna === 'string' ? c.warna.trim().toLowerCase() : '';
+        const headerAlign = normalizeFreeTableHeaderAlign(c?.header_align);
         return {
           col_id: String(c?.col_id || `col-${cIdx + 1}`),
           judul: String(c?.judul || `Kolom ${cIdx + 1}`),
@@ -70,6 +72,9 @@ function normalizeFreeTableList(rawList: unknown[]): IsiTabelBebas[] {
             : {}),
           ...(rawWarna && isValidHighlightKey(rawWarna)
             ? { warna: rawWarna }
+            : {}),
+          ...(headerAlign && headerAlign !== 'left'
+            ? { header_align: headerAlign }
             : {}),
         };
       })

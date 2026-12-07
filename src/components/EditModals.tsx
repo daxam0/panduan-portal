@@ -1,5 +1,9 @@
 import {
   AlertCircle,
+  AlignCenter,
+  AlignJustify,
+  AlignLeft,
+  AlignRight,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
@@ -22,6 +26,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import {
   type DocumentColorLegend,
   type FreeTableColumn,
+  type FreeTableHeaderAlign,
   type FreeTableRow,
   type IsiJobdesk,
   type IsiPanduanFAQ,
@@ -59,6 +64,7 @@ import {
   normalizeGoogleDrivePdfUrl,
   rebalanceFreeTableColumnsOnStructureChange,
   resolveFreeTableColumnWidths,
+  resolveFreeTableHeaderAlign,
 } from '../utils/portalLogic';
 import {
   FREE_TABLE_COLUMN_COLORS,
@@ -1519,6 +1525,16 @@ export function ContentItemModal({
     );
   };
 
+  const updateFtColAlign = (colId: string, headerAlign: FreeTableHeaderAlign) => {
+    setFtColumns((prev) =>
+      prev.map((c) =>
+        c.col_id === colId
+          ? { ...c, header_align: headerAlign === 'left' ? undefined : headerAlign }
+          : c
+      )
+    );
+  };
+
   const handleFtWidthInputChange = (colId: string, rawVal: string) => {
     const sanitized = rawVal.replace(/[^\d]/g, '').slice(0, 3);
     setFtDraftWidths((prev) => ({ ...prev, [colId]: sanitized }));
@@ -1642,6 +1658,9 @@ export function ContentItemModal({
         judul: c.judul.trim(),
         lebar_persen: c.lebar_persen,
         ...(c.warna ? { warna: c.warna } : {}),
+        ...(c.header_align && c.header_align !== 'left'
+          ? { header_align: c.header_align }
+          : {}),
       }));
       if (cleanedCols.length === 0 || cleanedCols.some((c) => !c.judul)) {
         setError('Semua header kolom tabel wajib diisi.');
@@ -2104,6 +2123,44 @@ export function ContentItemModal({
                               })()}
                             </div>
                           </div>
+
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100">
+                            <span className="text-[11px] text-neutral-600 shrink-0">Perataan:</span>
+                            <div
+                              role="group"
+                              aria-label={`Perataan judul Kolom ${colIdx + 1}`}
+                              className="inline-flex items-center p-0.5 rounded border border-neutral-200 bg-neutral-50 gap-0.5"
+                            >
+                              {(
+                                [
+                                  { value: 'left', label: 'Rata Kiri (Default)', Icon: AlignLeft },
+                                  { value: 'center', label: 'Rata Tengah (Center)', Icon: AlignCenter },
+                                  { value: 'right', label: 'Rata Kanan (Right)', Icon: AlignRight },
+                                  { value: 'justify', label: 'Justify (Rata Kiri-Kanan)', Icon: AlignJustify },
+                                ] as const
+                              ).map(({ value, label, Icon }) => {
+                                const isSelected =
+                                  resolveFreeTableHeaderAlign(col.header_align) === value;
+                                return (
+                                  <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => updateFtColAlign(col.col_id, value)}
+                                    title={label}
+                                    aria-label={`${label} untuk Kolom ${colIdx + 1}`}
+                                    aria-pressed={isSelected}
+                                    className={`p-1 rounded transition-colors cursor-pointer ${
+                                      isSelected
+                                        ? 'bg-white text-[#EA580C] shadow-xs border border-[#FED7AA]'
+                                        : 'text-neutral-500 hover:text-neutral-900 hover:bg-white/60 border border-transparent'
+                                    }`}
+                                  >
+                                    <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
                         </div>
                       );
                     })}
@@ -2121,6 +2178,15 @@ export function ContentItemModal({
                           const pct = resolvedWidths[colIdx] ?? 0;
                           const isLocked = ftLockedColIds.has(col.col_id);
                           const colorTheme = getFreeTableColumnColorTheme(col.warna);
+                          const headerAlign = resolveFreeTableHeaderAlign(col.header_align);
+                          const previewAlignClass =
+                            headerAlign === 'center'
+                              ? 'text-center'
+                              : headerAlign === 'right'
+                                ? 'text-right'
+                                : headerAlign === 'justify'
+                                  ? 'text-justify'
+                                  : 'text-left';
                           return (
                             <div
                               key={`prev-head-${col.col_id}`}
@@ -2131,11 +2197,13 @@ export function ContentItemModal({
                               }}
                               className="px-2 py-1.5 min-w-0 transition-all"
                             >
-                              <div className="truncate text-[11px] font-semibold">
+                              <div
+                                className={`truncate text-[11px] font-semibold ${previewAlignClass}`}
+                              >
                                 {col.judul.trim() || `Kolom ${colIdx + 1}`}
                               </div>
                               <div
-                                className="font-mono tabular-nums text-[10px] font-semibold opacity-80"
+                                className={`font-mono tabular-nums text-[10px] font-semibold opacity-80 ${previewAlignClass}`}
                                 style={{
                                   color: !colorTheme && isLocked ? '#C2410C' : undefined,
                                 }}

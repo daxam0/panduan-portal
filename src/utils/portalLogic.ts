@@ -2,6 +2,7 @@ import type {
   DocumentColorLegend,
   DocumentColorLegendEntry,
   FreeTableColumn,
+  FreeTableHeaderAlign,
   IsiJobdesk,
   IsiPanduanFAQ,
   IsiRolePlay,
@@ -1523,6 +1524,49 @@ export function mapPercentagesToExcelSpans(
     curEnd = prevEnd;
   }
   return spans;
+}
+
+/**
+ * Membangun string CSS gridTemplateColumns yang konsisten across Mode Edit, Lihat, dan Review
+ * agar rasio persentase kolom Free Table tetap presisi tanpa terganggu rumus calc() di <col>.
+ */
+export function buildFreeTableGridTemplateColumns(
+  colWidthsPct: number[],
+  isEditMode: boolean
+): string {
+  if (colWidthsPct.length === 0) {
+    return isEditMode ? '48px' : '';
+  }
+  const tracks = colWidthsPct.map((pct) => {
+    const safePct = Number.isFinite(pct) && pct > 0 ? pct : 1;
+    return `minmax(0, ${safePct}fr)`;
+  });
+  if (isEditMode) {
+    tracks.push('48px');
+  }
+  return tracks.join(' ');
+}
+
+export function normalizeFreeTableHeaderAlign(
+  raw: unknown
+): FreeTableHeaderAlign | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const clean = raw.trim().toLowerCase();
+  if (
+    clean === 'left' ||
+    clean === 'center' ||
+    clean === 'right' ||
+    clean === 'justify'
+  ) {
+    return clean;
+  }
+  return undefined;
+}
+
+export function resolveFreeTableHeaderAlign(
+  align?: FreeTableHeaderAlign
+): FreeTableHeaderAlign {
+  return normalizeFreeTableHeaderAlign(align) || 'left';
 }
 
 /* ==================== PENANDA WARNA & LEGENDA PER DOKUMEN ==================== */

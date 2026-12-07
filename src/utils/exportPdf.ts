@@ -13,6 +13,7 @@ import {
   getVisibleDocumentLegendEntries,
   parseFaqAnswerSegments,
   resolveFreeTableColumnWidths,
+  resolveFreeTableHeaderAlign,
   resolveItemColor,
   resolveJobdeskDisplayType,
   type ResolvedItemColor,
@@ -1344,15 +1345,21 @@ export function buildDocumentPdf(
 
         const headCells = cols.map((c, idx) => {
           const colorTheme = getFreeTableColumnColorTheme(c.warna);
+          const headerAlign = resolveFreeTableHeaderAlign(c.header_align);
           const label = pdfSafeText(c.judul || `Kolom ${idx + 1}`);
-          if (!colorTheme) {
+          if (!colorTheme && headerAlign === 'left') {
             return label;
           }
           return {
             content: label,
             styles: {
-              fillColor: colorTheme.headerRgb,
-              textColor: colorTheme.headerTextRgb,
+              halign: headerAlign,
+              ...(colorTheme
+                ? {
+                    fillColor: colorTheme.headerRgb,
+                    textColor: colorTheme.headerTextRgb,
+                  }
+                : {}),
             },
           };
         });

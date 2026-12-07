@@ -126,11 +126,14 @@ export interface IsiJobdesk {
   warna?: HighlightColorKey;
 }
 
+export type FreeTableHeaderAlign = 'left' | 'center' | 'right' | 'justify';
+
 export interface FreeTableColumn {
   col_id: string;
   judul: string;
   lebar_persen?: number;
   warna?: HighlightColorKey;
+  header_align?: FreeTableHeaderAlign;
 }
 
 export interface FreeTableRow {

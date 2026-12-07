@@ -14,6 +14,7 @@ import {
   mapPercentagesToExcelSpans,
   parseFaqAnswerSegments,
   resolveFreeTableColumnWidths,
+  resolveFreeTableHeaderAlign,
   resolveItemColor,
   resolveJobdeskDisplayType,
 } from './portalLogic';
@@ -163,7 +164,7 @@ interface ExcelTableHeaderCol {
   label: string;
   colStart: number;
   colEnd: number;
-  align?: 'left' | 'center' | 'right';
+  align?: 'left' | 'center' | 'right' | 'justify';
   fillHex?: string;
   textHex?: string;
 }
@@ -848,6 +849,7 @@ export async function buildDocumentExcelWorkbook(
                   label: col.judul || `Kolom ${idx + 1}`,
                   colStart: spans[idx].colStart,
                   colEnd: spans[idx].colEnd,
+                  align: resolveFreeTableHeaderAlign(col.header_align),
                   fillHex: colorTheme?.headerHex,
                   textHex: colorTheme?.headerTextHex,
                 };
