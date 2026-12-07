@@ -1717,6 +1717,9 @@ export default function App() {
             onBack={() =>
               navigateToPage('home', { kategori: activeKategori })
             }
+            onNavigateToDocument={(docId, secId, itemId) =>
+              handleOpenDocument(docId, secId, itemId)
+            }
             onEditDocMeta={(doc) =>
               setDocModalState({ open: true, editingDoc: doc })
             }

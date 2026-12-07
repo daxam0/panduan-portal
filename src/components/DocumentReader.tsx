@@ -3,6 +3,7 @@ import {
   BookMarked,
   ChevronDown,
   ChevronUp,
+  Compass,
   Copy,
   Download,
   Edit3,
@@ -52,6 +53,7 @@ import {
   type PdfOrientation,
 } from '../utils/exportPdf';
 import { DocumentReviewPanel, type ReviewCommentInput } from './ReviewPanel';
+import { GuideAssistantDrawer } from './GuideAssistantDrawer';
 import { RichTextContent } from './RichTextContent';
 import { SectionRenderer } from './SectionRenderer';
 
@@ -72,6 +74,11 @@ interface DocumentReaderProps {
   focusSectionId?: string;
   focusItemId?: string;
   onBack: () => void;
+  onNavigateToDocument?: (
+    docId: string,
+    sectionId?: string,
+    itemId?: string
+  ) => void;
   onEditDocMeta: (doc: MasterDokumen) => void;
   onOpenColorLegend: (doc: MasterDokumen) => void;
   onDuplicateDoc: (doc: MasterDokumen) => void;
@@ -132,6 +139,7 @@ export function DocumentReader({
   focusSectionId,
   focusItemId,
   onBack,
+  onNavigateToDocument,
   onEditDocMeta,
   onOpenColorLegend,
   onDuplicateDoc,
@@ -195,6 +203,8 @@ export function DocumentReader({
   const [reviewPanelOpen, setReviewPanelOpen] = useState(
     isReviewMode || openReviewCount > 0
   );
+  const isViewOnlyMode = !isEditMode && !isReviewMode;
+  const [assistantOpen, setAssistantOpen] = useState(false);
 
   useEffect(() => {
     if (!pdfMenuOpen && !printMenuOpen) return;
@@ -344,6 +354,20 @@ export function DocumentReader({
               Bab ({flatToc.length})
             </span>
           </button>
+
+          {isViewOnlyMode && (
+            <button
+              type="button"
+              onClick={() => setAssistantOpen(true)}
+              aria-label="Tanya Panduan (AI)"
+              title="Tanya Panduan dengan akun Gemini pribadi Anda"
+              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-3 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] hover:bg-[#FFEDD5] text-xs font-semibold text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            >
+              <Compass className="w-3.5 h-3.5 shrink-0 text-[#EA580C]" aria-hidden="true" />
+              <span className="hidden sm:inline lg:hidden">Tanya</span>
+              <span className="hidden lg:inline">Tanya Panduan</span>
+            </button>
+          )}
 
           {(isReviewMode || isEditMode) && (
             <button
@@ -1077,6 +1101,33 @@ export function DocumentReader({
             />
           </div>
         </div>
+      )}
+
+      {isViewOnlyMode && !assistantOpen && (
+        <button
+          type="button"
+          onClick={() => setAssistantOpen(true)}
+          aria-label="Buka asisten Tanya Panduan"
+          className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-lg transition-colors cursor-pointer no-print"
+        >
+          <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
+          <span>Tanya Panduan</span>
+        </button>
+      )}
+
+      {isViewOnlyMode && (
+        <GuideAssistantDrawer
+          open={assistantOpen}
+          doc={doc}
+          db={db}
+          onClose={() => setAssistantOpen(false)}
+          onJumpInCurrentDoc={jumpToTarget}
+          onOpenOtherDocument={(targetDocId, sectionId, itemId) => {
+            if (onNavigateToDocument) {
+              onNavigateToDocument(targetDocId, sectionId, itemId);
+            }
+          }}
+        />
       )}
     </div>
   );

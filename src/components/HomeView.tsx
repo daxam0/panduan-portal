@@ -1,12 +1,14 @@
 import {
   Building2,
   ChevronDown,
+  Compass,
   Copy,
   Download,
   FilePlus2,
   History,
   MessageSquare,
   Search,
+  Send,
   Trash2,
   X,
 } from 'lucide-react';
@@ -32,7 +34,13 @@ import {
   searchPortalDatabase,
 } from '../utils/portalLogic';
 import { exportDocumentToPdf, type PdfOrientation } from '../utils/exportPdf';
+import {
+  buildPackagedGeminiPrompt,
+  getSampleGuideQuestions,
+  type PackagedGeminiPrompt,
+} from '../utils/guideAssistant';
 import { stripRichTextTags } from '../utils/richText';
+import { GuideAssistantResultView } from './GuideAssistantResultView';
 
 interface HomeViewProps {
   db: PortalDatabase;
@@ -81,6 +89,9 @@ export function HomeView({
   const [openDownloadDocId, setOpenDownloadDocId] = useState<string | null>(null);
   const [downloadingDocId, setDownloadingDocId] = useState<string | null>(null);
   const downloadMenuRef = useRef<HTMLDivElement>(null);
+  const [heroInputMode, setHeroInputMode] = useState<'search' | 'ask'>('search');
+  const [askInput, setAskInput] = useState('');
+  const [askResult, setAskResult] = useState<PackagedGeminiPrompt | null>(null);
 
   useEffect(() => {
     if (!openDownloadDocId) return;
@@ -194,7 +205,23 @@ export function HomeView({
     divisiFilter,
     canViewDrafts
   );
-  const hasSearch = searchQuery.trim().length > 0;
+  const isViewOnlyMode = !isEditMode && !isReviewMode;
+  const effectiveHeroMode: 'search' | 'ask' = isViewOnlyMode ? heroInputMode : 'search';
+  const hasSearch = effectiveHeroMode === 'search' && searchQuery.trim().length > 0;
+  const sampleAskQuestions = isViewOnlyMode ? getSampleGuideQuestions(db) : [];
+
+  const runGuideQuestion = (rawQuestion: string) => {
+    const clean = rawQuestion.trim();
+    if (!clean) return;
+    setAskInput(clean);
+    setAskResult(
+      buildPackagedGeminiPrompt({
+        db,
+        question: clean,
+        scope: 'all_published',
+      })
+    );
+  };
 
   return (
     <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-8">
@@ -222,37 +249,167 @@ export function HomeView({
           </p>
         </div>
 
-        {/* Live Global Search Bar underneath Hero text */}
-        <div className="max-w-2xl w-full">
-          <label htmlFor="global-search-input" className="sr-only">
-            Cari dokumen, aturan, skrip FAQ, atau langkah SOP
-          </label>
-          <div className="relative flex items-center">
-            <Search
-              className="w-4 h-4 text-neutral-400 absolute left-3.5 pointer-events-none"
-              aria-hidden="true"
-            />
-            <input
-              id="global-search-input"
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari judul dokumen, kode, bab, skrip FAQ, atau langkah SOP..."
-              className="w-full pl-10 pr-10 py-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors"
-            />
-            {hasSearch && (
+        {/* Live Global Search Bar or Tanya Panduan (Mode Lihat) underneath Hero text */}
+        <div className="w-full lg:w-3/4 space-y-3">
+          {isViewOnlyMode && (
+            <div
+              role="tablist"
+              aria-label="Pilih mode pencarian atau tanya panduan"
+              className="inline-flex items-center gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-lg"
+            >
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label="Hapus kata kunci pencarian"
-                className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                role="tab"
+                aria-selected={effectiveHeroMode === 'search'}
+                onClick={() => setHeroInputMode('search')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  effectiveHeroMode === 'search'
+                    ? 'bg-white text-neutral-900 shadow-xs font-semibold'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                }`}
               >
-                <X className="w-4 h-4" aria-hidden="true" />
+                <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Cari Kata Kunci</span>
               </button>
-            )}
-          </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveHeroMode === 'ask'}
+                onClick={() => setHeroInputMode('ask')}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
+                  effectiveHeroMode === 'ask'
+                    ? 'bg-white text-[#EA580C] shadow-xs font-semibold'
+                    : 'text-neutral-600 hover:text-neutral-900'
+                }`}
+              >
+                <Compass className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Tanya Panduan (AI)</span>
+              </button>
+            </div>
+          )}
+
+          {effectiveHeroMode === 'search' ? (
+            <div className="w-full">
+              <label htmlFor="global-search-input" className="sr-only">
+                Cari dokumen, aturan, skrip FAQ, atau langkah SOP
+              </label>
+              <div className="relative flex items-center">
+                <Search
+                  className="w-4 h-4 text-neutral-400 absolute left-3.5 pointer-events-none"
+                  aria-hidden="true"
+                />
+                <input
+                  id="global-search-input"
+                  type="search"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari judul dokumen, kode, bab, skrip FAQ, atau langkah SOP..."
+                  className="w-full pl-10 pr-10 py-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors"
+                />
+                {hasSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    aria-label="Hapus kata kunci pencarian"
+                    className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                  >
+                    <X className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  runGuideQuestion(askInput);
+                }}
+                className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2"
+              >
+                <label htmlFor="home-guide-ask-input" className="sr-only">
+                  Tulis pertanyaan untuk dijawab berdasarkan dokumen panduan resmi
+                </label>
+                <div className="relative flex-1 min-w-0 flex items-center">
+                  <Compass
+                    className="w-4 h-4 text-[#EA580C] absolute left-3.5 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="home-guide-ask-input"
+                    type="text"
+                    value={askInput}
+                    onChange={(e) => setAskInput(e.target.value)}
+                    placeholder="Tulis pertanyaan apa saja, misal: bagaimana prosedur retur atau tugas buka toko..."
+                    className="w-full pl-10 pr-9 py-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors"
+                  />
+                  {askInput.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAskInput('');
+                        setAskResult(null);
+                      }}
+                      aria-label="Hapus pertanyaan"
+                      className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                    >
+                      <X className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+                <button
+                  type="submit"
+                  disabled={askInput.trim().length === 0}
+                  className="inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                >
+                  <Send className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>Proses untuk Gemini</span>
+                </button>
+              </form>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                <span className="text-neutral-500 mr-1">Contoh tanya:</span>
+                {sampleAskQuestions.map((sample) => (
+                  <button
+                    key={sample}
+                    type="button"
+                    onClick={() => runGuideQuestion(sample)}
+                    className="text-left px-2.5 py-1 rounded-md border border-neutral-200 bg-white hover:bg-[#FFF7ED] hover:border-[#FED7AA] text-neutral-700 hover:text-[#C2410C] transition-colors cursor-pointer truncate max-w-full sm:max-w-[420px] lg:max-w-[480px]"
+                  >
+                    {sample}
+                  </button>
+                ))}
+              </div>
+
+              <p className="text-xs text-neutral-500 leading-relaxed pt-0.5">
+                <span className="font-semibold text-neutral-700">Tahap Uji Coba (Demo)</span>
+                {' · '}
+                Fitur Tanya Panduan (AI) ini masih dalam tahap pengembangan dan penyempurnaan berkala. Untuk kepastian acuan operasional resmi, mohon tetap merujuk pada dokumen panduan asli di portal.
+              </p>
+            </div>
+          )}
         </div>
       </section>
+
+      {/* Tanya Panduan Result Panel (Mode Lihat Only) */}
+      {effectiveHeroMode === 'ask' && askResult && (
+        <section
+          aria-label="Hasil rujukan Tanya Panduan"
+          className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-6"
+        >
+          <GuideAssistantResultView
+            result={askResult}
+            onSelectSnippet={(snippet) =>
+              onOpenDocument(
+                snippet.docId,
+                snippet.sectionId || undefined,
+                snippet.itemId
+              )
+            }
+            onClose={() => setAskResult(null)}
+          />
+        </section>
+      )}
 
       {/* Live Search Results Panel */}
       {hasSearch && (

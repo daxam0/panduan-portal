@@ -70,6 +70,11 @@ import {
 } from './richText';
 import { buildDocumentPdf } from './exportPdf';
 import { buildDocumentExcelWorkbook } from './exportExcel';
+import {
+  buildPackagedGeminiPrompt,
+  extractPublishedGuideSnippets,
+  getSampleGuideQuestions,
+} from './guideAssistant';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
@@ -2284,6 +2289,358 @@ test('Free Table column header_align normalizes cleanly and propagates across Sh
   assert.equal(headerRow.getCell(2).alignment?.horizontal, 'justify');
   assert.equal(headerRow.getCell(7).alignment?.horizontal, 'left');
 });
+
+test('guideAssistant extracts only published documents, matches Indonesian synonyms, scopes cleanly, and generates sample questions', () => {
+  const pubDoc1: MasterDokumen = {
+    doc_id: 'doc-pub-1',
+    tipe_template: 'Panduan FAQ',
+    kategori_menu: 'Panduan FAQ',
+    judul_dokumen: 'Panduan Layanan & Retur Barang',
+    kode_dokumen: 'FAQ/SBB/01',
+    jabatan_terkait: 'SA',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-06',
+    tanggal_berlaku: '2026-12-06',
+    dibuat_oleh: 'Human Capital',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'Normal',
+    catatan_pembuka: 'Panduan resmi penanganan pengembalian barang di toko.',
+    alur_singkat: '',
+    bagian: 'Toko',
+    is_published: true,
+  };
+  const pubDoc2: MasterDokumen = {
+    ...pubDoc1,
+    doc_id: 'doc-pub-2',
+    tipe_template: 'SOP Alur Kerja',
+    kategori_menu: 'SOP Alur Kerja',
+    judul_dokumen: 'SOP Tutup Toko & Setor Kasir',
+    kode_dokumen: 'SOP/SBB/02',
+    jabatan_terkait: 'Kasir',
+    catatan_pembuka: 'Standar closing kasir dan rekap EDC setiap malam.',
+    is_published: true,
+  };
+  const draftDoc: MasterDokumen = {
+    ...pubDoc1,
+    doc_id: 'doc-draft-secret',
+    judul_dokumen: 'Draf Kebijakan Rahasia Retur',
+    kode_dokumen: 'DRAFT/01',
+    catatan_pembuka: 'RAHASIA DRAFT INTERNAL JANGAN DIBAGIKAN.',
+    is_published: false,
+  };
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [pubDoc1, pubDoc2, draftDoc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-faq-1',
+        doc_id: 'doc-pub-1',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Prosedur Penukaran Produk',
+        tipe_tampilan: 'daftar_faq',
+        urutan: 1,
+      },
+      {
+        section_id: 'sec-sop-2',
+        doc_id: 'doc-pub-2',
+        parent_section_id: '',
+        kode_label: 'B',
+        judul_bagian: 'Rekapitulasi Closing',
+        tipe_tampilan: 'tabel_sop',
+        urutan: 1,
+      },
+      {
+        section_id: 'sec-draft-1',
+        doc_id: 'doc-draft-secret',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Draf Internal',
+        tipe_tampilan: 'list_poin',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [
+      {
+        item_id: 'jd-draft-secret',
+        doc_id: 'doc-draft-secret',
+        section_id: 'sec-draft-1',
+        label_kiri: 'Rahasia Retur',
+        uraian_konten: '<p>Konten draf yang tidak boleh bocor ke Mode Lihat.</p>',
+        urutan: 1,
+        is_updated: false,
+      },
+    ],
+    Isi_Tabel_Bebas: [],
+    Isi_SOP: [
+      {
+        step_id: 'sop-closing-1',
+        doc_id: 'doc-pub-2',
+        section_id: 'sec-sop-2',
+        urutan: 1,
+        periode_situasi: 'Malam Closing',
+        tugas_intisari: 'Settlement mesin EDC dan QRIS',
+        uraian_tugas: '<p>Lakukan settlement semua mesin EDC sebelum tutup toko.</p>',
+        pic: 'Kasir',
+        output_standar_hasil: 'Struk settlement tercetak',
+        is_updated: false,
+      },
+    ],
+    Isi_Panduan_FAQ: [
+      {
+        faq_id: 'faq-retur-1',
+        doc_id: 'doc-pub-1',
+        section_id: 'sec-faq-1',
+        sifat: 'Wajib',
+        urutan: 1,
+        kondisi_pertanyaan: 'Bagaimana ketentuan pengembalian produk cacat oleh customer?',
+        standar_jawaban_tindakan:
+          '<p>Wajib cek struk pembelian maksimal 3 hari kerja dan pastikan kondisi tag utuh.</p>',
+        catatan_pengecualian: 'Produk promo tidak dapat ditukar.',
+        is_updated: false,
+      },
+    ],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [
+      {
+        review_id: 'rev-secret',
+        doc_id: 'doc-pub-1',
+        section_id: 'sec-faq-1',
+        target_item_id: 'faq-retur-1',
+        target_source_type: 'item',
+        jenis_masukan: 'Komentar Poin',
+        target_label: 'A.1',
+        isi_komentar: 'Komentar internal reviewer jangan masuk ke prompt.',
+        nama_reviewer: 'Reviewer',
+        jabatan_reviewer: 'SPV',
+        tanggal_komentar: '2026-12-06',
+        status_review: 'Terbuka',
+        catatan_admin: '',
+      },
+    ],
+  };
+
+  // 1. Draft documents & review comments are strictly excluded
+  const extractedAll = extractPublishedGuideSnippets(db);
+  assert.equal(extractedAll.publishedDocs.length, 2);
+  assert.equal(
+    extractedAll.snippets.some((s) => s.docId === 'doc-draft-secret'),
+    false
+  );
+
+  // 2. Synonym matching ("retur" matches "pengembalian produk cacat") & conversational mentor framing
+  const globalPrompt = buildPackagedGeminiPrompt({
+    db,
+    question: 'Bagaimana cara retur barang yang rusak?',
+    scope: 'all_published',
+  });
+  assert.equal(globalPrompt.hasDirectKeywordMatch, true);
+  assert.equal(globalPrompt.matchedSnippets[0]?.itemId, 'faq-retur-1');
+  assert.equal(globalPrompt.promptText.includes('DRAFT/01'), false);
+  assert.equal(globalPrompt.promptText.includes('Komentar internal reviewer'), false);
+  assert.equal(globalPrompt.promptText.includes('FAQ/SBB/01'), true);
+  assert.equal(globalPrompt.promptText.includes('Bagaimana cara retur barang yang rusak?'), true);
+  assert.equal(globalPrompt.promptText.includes('mentor sekaligus rekan senior'), true);
+  assert.equal(globalPrompt.promptText.includes('JANGAN kaku atau prosedural'), true);
+  assert.equal(
+    globalPrompt.promptText.includes('DILARANG menulis kode dokumen atau sitasi'),
+    true
+  );
+  assert.equal(
+    globalPrompt.promptText.includes('Kumpulkan sumber panduan SATU KALI SAJA di bagian paling bawah'),
+    true
+  );
+
+  // 3. Current-document scope restricts extracted context only to activeDocId and avoids stiff SOP labels
+  const scopedPrompt = buildPackagedGeminiPrompt({
+    db,
+    question: 'Bagaimana settlement EDC saat tutup toko?',
+    scope: 'current_doc',
+    activeDocId: 'doc-pub-2',
+  });
+  assert.equal(scopedPrompt.scope, 'current_doc');
+  assert.equal(
+    scopedPrompt.matchedSnippets.every((s) => s.docId === 'doc-pub-2'),
+    true
+  );
+  assert.equal(scopedPrompt.matchedSnippets[0]?.itemId, 'sop-closing-1');
+  assert.equal(scopedPrompt.matchedSnippets[0]?.plainText.includes('Pelaksana: Kasir'), true);
+  assert.equal(scopedPrompt.matchedSnippets[0]?.plainText.includes('PIC: Kasir'), false);
+
+  // 4. Sample questions work dynamically for both global and active document
+  const globalSamples = getSampleGuideQuestions(db);
+  assert.equal(globalSamples.length, 3);
+  const docSamples = getSampleGuideQuestions(db, pubDoc2);
+  assert.equal(docSamples.length, 3);
+  assert.equal(docSamples.some((q) => q.toLowerCase().includes('settlement')), true);
+});
+
+test('guideAssistant matches roles by whole word and isolates SA queries from Kasir/SPV/GUD documents', () => {
+  const baseMeta = {
+    tipe_template: 'Jobdesk' as const,
+    kategori_menu: 'Jobdesk' as const,
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 2',
+    tanggal_revisi: '2026-12-06',
+    tanggal_berlaku: '2026-12-06',
+    dibuat_oleh: 'Human Capital',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'Normal' as const,
+    catatan_pembuka: '',
+    alur_singkat: '',
+    bagian: 'Toko',
+    is_published: true,
+  };
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [
+      {
+        ...baseMeta,
+        doc_id: 'doc-kasir',
+        tipe_template: 'SOP Alur Kerja',
+        kategori_menu: 'SOP Alur Kerja',
+        judul_dokumen: '[Area Kasir] - SOP Interaksi Kasir',
+        kode_dokumen: 'GR/02/SBB',
+        jabatan_terkait: 'Semua',
+      },
+      {
+        ...baseMeta,
+        doc_id: 'doc-spv',
+        judul_dokumen: 'Jobdesk SPV',
+        kode_dokumen: '001/JOB/0/SBB-SPV/02',
+        jabatan_terkait: 'SPV',
+      },
+      {
+        ...baseMeta,
+        doc_id: 'doc-gud',
+        judul_dokumen: 'Jobdesk GUD',
+        kode_dokumen: '008/JOB/0/SBB-GUD/02',
+        jabatan_terkait: 'GUD',
+      },
+      {
+        ...baseMeta,
+        doc_id: 'doc-sa',
+        judul_dokumen: 'Jobdesk SA (Sales Associate)',
+        kode_dokumen: '005/JOB/0/SBB-SA/02',
+        jabatan_terkait: 'SA',
+      },
+    ],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-kasir',
+        doc_id: 'doc-kasir',
+        parent_section_id: '',
+        kode_label: 'B',
+        judul_bagian: 'Penanganan Transaksi Pending',
+        tipe_tampilan: 'daftar_faq',
+        urutan: 1,
+      },
+      {
+        section_id: 'sec-spv',
+        doc_id: 'doc-spv',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Fungsi',
+        tipe_tampilan: 'list_poin',
+        urutan: 1,
+      },
+      {
+        section_id: 'sec-gud',
+        doc_id: 'doc-gud',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Fungsi',
+        tipe_tampilan: 'list_poin',
+        urutan: 1,
+      },
+      {
+        section_id: 'sec-sa',
+        doc_id: 'doc-sa',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Fungsi & Pelayanan',
+        tipe_tampilan: 'list_poin',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [
+      {
+        item_id: 'jd-spv',
+        doc_id: 'doc-spv',
+        section_id: 'sec-spv',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten:
+          '<p>Bertanggung jawab terhadap penanganan keluhan pelanggan dan menyelesaikan permasalahan operasional.</p>',
+        is_updated: false,
+      },
+      {
+        item_id: 'jd-gud',
+        doc_id: 'doc-gud',
+        section_id: 'sec-gud',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten:
+          '<p>Menjalankan prosedur keamanan gudang serta melakukan koordinasi stok barang.</p>',
+        is_updated: false,
+      },
+      {
+        item_id: 'jd-sa',
+        doc_id: 'doc-sa',
+        section_id: 'sec-sa',
+        urutan: 1,
+        label_kiri: '',
+        uraian_konten:
+          '<p>Memberikan pelayanan ramah kepada pelanggan di area konter dan memastikan produk tertata rapi.</p>',
+        is_updated: false,
+      },
+    ],
+    Isi_Tabel_Bebas: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [
+      {
+        faq_id: 'faq-kasir',
+        doc_id: 'doc-kasir',
+        section_id: 'sec-kasir',
+        sifat: 'Wajib',
+        urutan: 1,
+        kondisi_pertanyaan: 'Ketika terjadi transaksi menggantung (pending) pada EDC',
+        standar_jawaban_tindakan: '<p>Kasir tetap tenang saat melayani transaksi pembayaran.</p>',
+        catatan_pengecualian: '',
+        is_updated: false,
+      },
+    ],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  const saResult = buildPackagedGeminiPrompt({
+    db,
+    question: 'Saya seorang SA, apa saja yang perlu saya perhatikan dalam melakukan pelayanan?',
+    scope: 'all_published',
+  });
+
+  assert.equal(saResult.hasDirectKeywordMatch, true);
+  assert.equal(saResult.matchedSnippets.length > 0, true);
+  assert.equal(
+    saResult.matchedSnippets.every((s) => s.docId === 'doc-sa'),
+    true
+  );
+  assert.equal(saResult.promptText.includes('Jobdesk SPV'), false);
+  assert.equal(saResult.promptText.includes('Jobdesk GUD'), false);
+  assert.equal(saResult.promptText.includes('SOP Interaksi Kasir'), false);
+});
+
+
 
 
 
