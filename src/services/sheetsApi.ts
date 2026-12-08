@@ -1,6 +1,8 @@
+import { DEFAULT_BANK_SOAL_AI } from '../data/defaultBankSoal';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import type {
+  BankSoalAI,
   FreeTableColumn,
   FreeTableRow,
   IsiTabelBebas,
@@ -31,6 +33,7 @@ export const EMPTY_DATABASE: PortalDatabase = {
   Konfigurasi_Organisasi: structuredClone(DEFAULT_ORGANISASI),
   Konfigurasi_Kategori: structuredClone(DEFAULT_KATEGORI),
   Komentar_Review: [],
+  Bank_Soal_AI: structuredClone(DEFAULT_BANK_SOAL_AI),
 };
 
 function parsePublishedFlag(val: unknown): boolean {
@@ -152,7 +155,33 @@ function normalizeColoredItems<T extends { warna?: unknown }>(items: T[]): T[] {
   });
 }
 
+export function normalizeBankSoalList(rawList: unknown[]): BankSoalAI[] {
+  const result: BankSoalAI[] = [];
+  rawList.forEach((rawItem, idx) => {
+    const rec = (rawItem || {}) as Record<string, unknown>;
+    const pertanyaan = String(rec.pertanyaan ?? '').trim();
+    if (!pertanyaan) return;
+    const soalId = String(rec.soal_id ?? '').trim() || `bs-sheet-${idx + 2}`;
+    const kategoriTopik = String(rec.kategori_topik ?? '').trim() || 'Umum';
+    const jabatanTarget = String(rec.jabatan_target ?? '').trim() || 'Semua';
+    const rawUrutan = Number(rec.urutan);
+    result.push({
+      soal_id: soalId,
+      pertanyaan,
+      kategori_topik: kategoriTopik,
+      jabatan_target: jabatanTarget,
+      is_aktif: parsePublishedFlag(rec.is_aktif),
+      urutan: Number.isFinite(rawUrutan) && rawUrutan > 0 ? rawUrutan : idx + 1,
+    });
+  });
+  return result;
+}
+
 export function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDatabase {
+  const normalizedBank = Array.isArray(raw.Bank_Soal_AI)
+    ? normalizeBankSoalList(raw.Bank_Soal_AI)
+    : [];
+
   return {
     Master_Dokumen: Array.isArray(raw.Master_Dokumen)
       ? normalizeMasterDokumenList(raw.Master_Dokumen)
@@ -184,6 +213,10 @@ export function normalizePortalDatabase(raw: Partial<PortalDatabase>): PortalDat
         ? raw.Konfigurasi_Kategori
         : structuredClone(DEFAULT_KATEGORI),
     Komentar_Review: Array.isArray(raw.Komentar_Review) ? raw.Komentar_Review : [],
+    Bank_Soal_AI:
+      normalizedBank.length > 0
+        ? normalizedBank
+        : structuredClone(DEFAULT_BANK_SOAL_AI),
   };
 }
 

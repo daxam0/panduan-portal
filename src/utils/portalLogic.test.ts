@@ -73,12 +73,16 @@ import { buildDocumentExcelWorkbook } from './exportExcel';
 import {
   buildPackagedGeminiPrompt,
   extractPublishedGuideSnippets,
+  getActiveBankQuestions,
   getSampleGuideQuestions,
+  pickRandomizedGuideQuestions,
 } from './guideAssistant';
+import { DEFAULT_BANK_SOAL_AI } from '../data/defaultBankSoal';
 import { DEFAULT_KATEGORI } from '../data/defaultKategori';
 import { DEFAULT_ORGANISASI } from '../data/defaultOrganisasi';
 import { createSampleSaSyllabusBundle } from '../data/silabusSaTemplate';
 import {
+  normalizeBankSoalList,
   normalizeMasterDokumenList,
   normalizePortalDatabase,
   resolveEffectiveGasUrl,
@@ -2639,6 +2643,172 @@ test('guideAssistant matches roles by whole word and isolates SA queries from Ka
   assert.equal(saResult.promptText.includes('Jobdesk GUD'), false);
   assert.equal(saResult.promptText.includes('SOP Interaksi Kasir'), false);
 });
+
+test('DEFAULT_BANK_SOAL_AI has 100 unique questions and normalizePortalDatabase honors Sheet rows vs fallback', () => {
+  assert.equal(DEFAULT_BANK_SOAL_AI.length, 100);
+  const uniqueTexts = new Set(
+    DEFAULT_BANK_SOAL_AI.map((q) => q.pertanyaan.trim().toLowerCase())
+  );
+  assert.equal(uniqueTexts.size, 100);
+  assert.equal(
+    DEFAULT_BANK_SOAL_AI.every((q, idx) => q.is_aktif === true && q.urutan === idx + 1),
+    true
+  );
+
+  // Missing or empty Bank_Soal_AI bootstraps all 100 defaults
+  const seededDb = normalizePortalDatabase({
+    Master_Dokumen: [],
+    Struktur_Bagian: [],
+    Bank_Soal_AI: [],
+  });
+  assert.equal(seededDb.Bank_Soal_AI?.length, 100);
+
+  // Manual Sheet rows (even without soal_id and with string is_aktif FALSE) are preserved as-is
+  const customParsed = normalizeBankSoalList([
+    {
+      soal_id: '',
+      pertanyaan: 'Pertanyaan manual baris 1 dari admin sheet?',
+      kategori_topik: 'SA',
+      jabatan_target: 'SA',
+      is_aktif: 'TRUE',
+      urutan: 1,
+    },
+    {
+      soal_id: 'bs-nonaktif',
+      pertanyaan: 'Pertanyaan yang dinonaktifkan dari sheet?',
+      kategori_topik: 'Kasir',
+      jabatan_target: 'Kasir',
+      is_aktif: 'FALSE',
+      urutan: 2,
+    },
+    {
+      soal_id: 'bs-kosong',
+      pertanyaan: '   ',
+      kategori_topik: 'Umum',
+      jabatan_target: 'Semua',
+      is_aktif: 'TRUE',
+      urutan: 3,
+    },
+  ]);
+
+  assert.equal(customParsed.length, 2);
+  assert.equal(customParsed[0].soal_id, 'bs-sheet-2');
+  assert.equal(customParsed[0].is_aktif, true);
+  assert.equal(customParsed[1].is_aktif, false);
+
+  const customDb = normalizePortalDatabase({
+    Master_Dokumen: [],
+    Struktur_Bagian: [],
+    Bank_Soal_AI: customParsed,
+  });
+  assert.equal(customDb.Bank_Soal_AI?.length, 2);
+  assert.equal(getActiveBankQuestions(customDb).length, 1);
+  assert.equal(
+    getActiveBankQuestions(customDb)[0].pertanyaan,
+    'Pertanyaan manual baris 1 dari admin sheet?'
+  );
+});
+
+test('pickRandomizedGuideQuestions returns 3 visible + 2 more from combined bank & published docs without Draft leaks', () => {
+  const pubDoc: MasterDokumen = {
+    doc_id: 'doc-pub-sampler',
+    tipe_template: 'Panduan FAQ',
+    kategori_menu: 'Panduan FAQ',
+    judul_dokumen: 'FAQ Layanan Pelanggan Toko',
+    kode_dokumen: 'FAQ/SBB/10',
+    jabatan_terkait: 'SA',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-07',
+    tanggal_berlaku: '2026-12-07',
+    dibuat_oleh: 'Pusat',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'Normal',
+    catatan_pembuka: '',
+    alur_singkat: '',
+    bagian: 'Toko',
+    is_published: true,
+  };
+  const draftDoc: MasterDokumen = {
+    ...pubDoc,
+    doc_id: 'doc-draft-sampler',
+    judul_dokumen: 'Draft Rahasia Sampler',
+    is_published: false,
+  };
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [pubDoc, draftDoc],
+    Struktur_Bagian: [],
+    Isi_Jobdesk: [],
+    Isi_Tabel_Bebas: [],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [
+      {
+        faq_id: 'faq-pub-sampler-1',
+        doc_id: 'doc-pub-sampler',
+        section_id: 'sec-1',
+        sifat: 'Wajib',
+        urutan: 1,
+        kondisi_pertanyaan: 'Bagaimana jika pelanggan meminta tukar ukuran sepatu di hari yang sama?',
+        standar_jawaban_tindakan: '<p>Bantu cek stok ukuran pengganti.</p>',
+        catatan_pengecualian: '',
+        is_updated: false,
+      },
+      {
+        faq_id: 'faq-draft-sampler-secret',
+        doc_id: 'doc-draft-sampler',
+        section_id: 'sec-draft',
+        sifat: 'Wajib',
+        urutan: 1,
+        kondisi_pertanyaan: 'PERTANYAAN RAHASIA DRAFT JANGAN MUNCUL DI SAMPLE?',
+        standar_jawaban_tindakan: '<p>Rahasia.</p>',
+        catatan_pengecualian: '',
+        is_updated: false,
+      },
+    ],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+    Bank_Soal_AI: DEFAULT_BANK_SOAL_AI,
+  };
+
+  const makeLcg = (seed: number) => {
+    let state = seed;
+    return () => {
+      state = (state * 1664525 + 1013904223) % 4294967296;
+      return state / 4294967296;
+    };
+  };
+
+  const sampleA = pickRandomizedGuideQuestions({ db, rng: makeLcg(11) });
+  const sampleB = pickRandomizedGuideQuestions({ db, rng: makeLcg(997) });
+
+  assert.equal(sampleA.visible.length, 3);
+  assert.equal(sampleA.more.length, 2);
+  assert.equal(sampleA.all.length, 5);
+  assert.equal(new Set(sampleA.all).size, 5);
+  assert.equal(sampleA.poolSize >= 101, true);
+  assert.equal(
+    sampleA.all.some((q) => q.includes('RAHASIA DRAFT')),
+    false
+  );
+  assert.notDeepEqual(sampleA.all, sampleB.all);
+
+  // Document-scoped sampling prioritizes activeDoc + matching role questions and keeps 3+2 count
+  const docScoped = pickRandomizedGuideQuestions({
+    db,
+    activeDoc: pubDoc,
+    scope: 'current_doc',
+    rng: makeLcg(42),
+  });
+  assert.equal(docScoped.visible.length, 3);
+  assert.equal(docScoped.more.length, 2);
+  assert.equal(docScoped.all.length, 5);
+});
+
 
 
 

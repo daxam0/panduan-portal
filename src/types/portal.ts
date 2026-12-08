@@ -239,6 +239,15 @@ export interface LogPerubahan {
   diupdate_oleh: string;
 }
 
+export interface BankSoalAI {
+  soal_id: string;
+  pertanyaan: string;
+  kategori_topik: string;
+  jabatan_target: string;
+  is_aktif: boolean;
+  urutan: number;
+}
+
 export interface PortalDatabase {
   Master_Dokumen: MasterDokumen[];
   Struktur_Bagian: StrukturBagian[];
@@ -252,6 +261,7 @@ export interface PortalDatabase {
   Konfigurasi_Organisasi: KonfigurasiOrganisasi[];
   Konfigurasi_Kategori?: KonfigurasiKategori[];
   Komentar_Review?: KomentarReview[];
+  Bank_Soal_AI?: BankSoalAI[];
 }
 
 export interface SectionNode extends StrukturBagian {

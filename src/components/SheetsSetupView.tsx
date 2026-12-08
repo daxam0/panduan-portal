@@ -74,6 +74,10 @@ const SHEET_TABS = [
     name: 'Komentar_Review',
     cols: 'review_id, doc_id, section_id, target_item_id, target_source_type, jenis_masukan, target_label, isi_komentar, nama_reviewer, jabatan_reviewer, tanggal_komentar, status_review, catatan_admin',
   },
+  {
+    name: 'Bank_Soal_AI',
+    cols: 'soal_id, pertanyaan, kategori_topik, jabatan_target, is_aktif, urutan',
+  },
 ];
 
 export function SheetsSetupView({
@@ -158,7 +162,7 @@ export function SheetsSetupView({
           Integrasi Google Sheets & Script Code.gs
         </h1>
         <p className="text-sm text-neutral-600 max-w-3xl">
-          Hubungkan portal ini ke Google Spreadsheet perusahaan melalui Google Apps Script Web App API agar seluruh perubahan di Mode Edit dan komentar Mode Review tersimpan terpusat di 12 tab Spreadsheet.
+          Hubungkan portal ini ke Google Spreadsheet perusahaan melalui Google Apps Script Web App API agar seluruh perubahan di Mode Edit, komentar Mode Review, serta daftar Bank Soal Tanya Panduan tersimpan terpusat di 13 tab Spreadsheet.
         </p>
       </div>
 
@@ -353,13 +357,14 @@ export function SheetsSetupView({
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-5 bg-white border border-neutral-200 rounded-xl p-6 space-y-4">
           <h2 className="text-lg font-semibold tracking-tight text-neutral-900">
-            2. Struktur 12 Tab Google Sheets
+            2. Struktur 13 Tab Google Sheets
           </h2>
           <p className="text-[11px] text-neutral-600 leading-relaxed">
-            Salin pembaruan <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Code.gs</code>, jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> sekali untuk menambah kolom akhir baru (<code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">legenda_warna_json</code> &amp; <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">warna</code>) tanpa menghapus data lama, lalu lakukan <strong>Manage deployments → New version</strong>.
+            Salin pembaruan <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Code.gs</code>, jalankan fungsi <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">setupInitialSheets()</code> sekali untuk membuat tab baru <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Bank_Soal_AI</code> tanpa menghapus data lama, lalu lakukan <strong>Manage deployments → New version</strong>. Untuk mengisi 100 contoh soal bawaan ke tab <code className="font-mono bg-neutral-100 px-1 py-0.5 rounded">Bank_Soal_AI</code> agar bisa diedit manual di Sheet, klik <strong>Push Data Lokal ke Sheets</strong>.
           </p>
           <div className="space-y-2.5">
             {SHEET_TABS.map((tab) => {
+              const isNewBankTab = tab.name === 'Bank_Soal_AI';
               const hasNewEndCol =
                 tab.name === 'Master_Dokumen' ||
                 tab.name === 'Isi_Jobdesk' ||
@@ -371,7 +376,7 @@ export function SheetsSetupView({
                 <div
                   key={tab.name}
                   className={`p-3 rounded-lg border space-y-1 ${
-                    hasNewEndCol
+                    isNewBankTab || hasNewEndCol
                       ? 'bg-[#FFF7ED]/70 border-[#FED7AA]'
                       : 'bg-neutral-50 border-neutral-200'
                   }`}
@@ -380,11 +385,15 @@ export function SheetsSetupView({
                     <span className="font-mono text-xs font-semibold text-[#EA580C]">
                       {tab.name}
                     </span>
-                    {hasNewEndCol && (
+                    {isNewBankTab ? (
+                      <span className="text-[10px] font-semibold text-[#C2410C]">
+                        + Tab Baru (Bank Soal AI)
+                      </span>
+                    ) : hasNewEndCol ? (
                       <span className="text-[10px] font-semibold text-[#C2410C]">
                         + Kolom Baru di Akhir
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <p className="font-mono text-[11px] text-neutral-600 leading-relaxed break-words">
                     {tab.cols}

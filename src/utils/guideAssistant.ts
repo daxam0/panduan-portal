@@ -1,4 +1,5 @@
-import type { MasterDokumen, PortalDatabase, StrukturBagian } from '../types/portal';
+import { DEFAULT_BANK_SOAL_AI } from '../data/defaultBankSoal';
+import type { BankSoalAI, MasterDokumen, PortalDatabase, StrukturBagian } from '../types/portal';
 import { isDocumentPublished } from './portalLogic';
 import { stripRichTextTags } from './richText';
 
@@ -914,6 +915,223 @@ export function buildPackagedGeminiPrompt(params: {
     promptText,
     charCount: promptText.length,
   };
+}
+
+export interface SampleQuestionSet {
+  visible: string[];
+  more: string[];
+  all: string[];
+  poolSize: number;
+}
+
+function deduplicateQuestions(questions: string[]): string[] {
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const raw of questions) {
+    const clean = raw.replace(/\s+/g, ' ').trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(clean);
+  }
+  return unique;
+}
+
+function shuffleWithRng<T>(items: T[], rng: () => number): T[] {
+  const copy = items.slice();
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const rawRand = rng();
+    const safeRand = Number.isFinite(rawRand) ? Math.min(0.9999999, Math.max(0, rawRand)) : 0;
+    const j = Math.floor(safeRand * (i + 1));
+    const tmp = copy[i];
+    copy[i] = copy[j];
+    copy[j] = tmp;
+  }
+  return copy;
+}
+
+export function getActiveBankQuestions(db: PortalDatabase): BankSoalAI[] {
+  const source =
+    Array.isArray(db.Bank_Soal_AI) && db.Bank_Soal_AI.length > 0
+      ? db.Bank_Soal_AI
+      : DEFAULT_BANK_SOAL_AI;
+  return source
+    .filter((item) => item && item.is_aktif !== false && cleanText(item.pertanyaan).length > 0)
+    .slice()
+    .sort((a, b) => (a.urutan || 0) - (b.urutan || 0));
+}
+
+function extractQuestionsFromPublishedDocs(
+  db: PortalDatabase,
+  activeDoc?: MasterDokumen
+): string[] {
+  const publishedDocs = db.Master_Dokumen.filter((d) => isDocumentPublished(d));
+  const targetDocs =
+    activeDoc && isDocumentPublished(activeDoc)
+      ? [activeDoc]
+      : publishedDocs;
+  const targetDocIds = new Set(targetDocs.map((d) => d.doc_id));
+  const collected: string[] = [];
+
+  for (const faq of db.Isi_Panduan_FAQ) {
+    if (!targetDocIds.has(faq.doc_id)) continue;
+    const q = cleanText(faq.kondisi_pertanyaan);
+    if (q.length >= 10 && q.length <= 130) {
+      collected.push(q.endsWith('?') ? q : `${q}?`);
+    }
+  }
+
+  for (const step of db.Isi_SOP) {
+    if (!targetDocIds.has(step.doc_id)) continue;
+    const task = cleanText(step.tugas_intisari);
+    if (task.length >= 8 && task.length <= 95) {
+      collected.push(`Bagaimana alur menjalankan ${task}?`);
+    }
+  }
+
+  for (const doc of targetDocs) {
+    if (doc.tipe_template === 'Jobdesk') {
+      collected.push(
+        `Apa saja tanggung jawab harian utama untuk posisi ${doc.jabatan_terkait} di ${doc.judul_dokumen}?`
+      );
+    } else if (doc.tipe_template === 'Silabus') {
+      collected.push(`Apa fokus materi utama dalam ${doc.judul_dokumen}?`);
+    } else if (doc.tipe_template === 'Role Play') {
+      collected.push(`Bagaimana contoh skenario percakapan terbaik di ${doc.judul_dokumen}?`);
+    }
+  }
+
+  return deduplicateQuestions(collected);
+}
+
+export function getGuideSampleQuestionPool(
+  db: PortalDatabase,
+  activeDoc?: MasterDokumen,
+  scope: GuideAssistantScope = activeDoc ? 'current_doc' : 'all_published'
+): string[] {
+  const activeBank = getActiveBankQuestions(db);
+  const bankTexts = activeBank.map((item) => cleanText(item.pertanyaan)).filter(Boolean);
+
+  if (scope === 'current_doc' && activeDoc && isDocumentPublished(activeDoc)) {
+    const docSpecific = extractQuestionsFromPublishedDocs(db, activeDoc);
+    const docRoleCanon = canonicalizeRoleLabel(activeDoc.jabatan_terkait || 'Semua');
+
+    const matchingRoleBank: string[] = [];
+    const generalBank: string[] = [];
+    const otherBank: string[] = [];
+
+    for (const item of activeBank) {
+      const q = cleanText(item.pertanyaan);
+      if (!q) continue;
+      const targetCanon = canonicalizeRoleLabel(item.jabatan_target || 'Semua');
+      if (docRoleCanon !== 'semua' && targetCanon === docRoleCanon) {
+        matchingRoleBank.push(q);
+      } else if (targetCanon === 'semua') {
+        generalBank.push(q);
+      } else {
+        otherBank.push(q);
+      }
+    }
+
+    return deduplicateQuestions([
+      ...docSpecific,
+      ...matchingRoleBank,
+      ...generalBank,
+      ...otherBank,
+    ]);
+  }
+
+  const publishedDocQuestions = extractQuestionsFromPublishedDocs(db);
+  return deduplicateQuestions([...publishedDocQuestions, ...bankTexts]);
+}
+
+export function pickRandomizedGuideQuestions(params: {
+  db: PortalDatabase;
+  activeDoc?: MasterDokumen;
+  scope?: GuideAssistantScope;
+  rng?: () => number;
+  visibleCount?: number;
+  totalCount?: number;
+}): SampleQuestionSet {
+  const rng = params.rng ?? Math.random;
+  const totalCount = params.totalCount ?? 5;
+  const visibleCount = Math.min(params.visibleCount ?? 3, totalCount);
+  const effectiveScope: GuideAssistantScope =
+    params.scope === 'current_doc' && params.activeDoc ? 'current_doc' : 'all_published';
+
+  const fullPool = getGuideSampleQuestionPool(params.db, params.activeDoc, effectiveScope);
+
+  let selected: string[];
+  if (effectiveScope === 'current_doc' && params.activeDoc && isDocumentPublished(params.activeDoc)) {
+    const docQuestions = extractQuestionsFromPublishedDocs(params.db, params.activeDoc);
+    const activeBank = getActiveBankQuestions(params.db);
+    const docRoleCanon = canonicalizeRoleLabel(params.activeDoc.jabatan_terkait || 'Semua');
+
+    const priorityPool = deduplicateQuestions([
+      ...docQuestions,
+      ...activeBank
+        .filter((item) => {
+          const t = canonicalizeRoleLabel(item.jabatan_target || 'Semua');
+          return t === 'semua' || (docRoleCanon !== 'semua' && t === docRoleCanon);
+        })
+        .map((item) => cleanText(item.pertanyaan)),
+    ]);
+
+    const prioritizedSample = shuffleWithRng(priorityPool, rng).slice(0, totalCount);
+    if (prioritizedSample.length >= totalCount) {
+      selected = prioritizedSample;
+    } else {
+      const pickedSet = new Set(prioritizedSample.map((q) => q.toLowerCase()));
+      const remainingPool = shuffleWithRng(
+        fullPool.filter((q) => !pickedSet.has(q.toLowerCase())),
+        rng
+      );
+      selected = [...prioritizedSample, ...remainingPool].slice(0, totalCount);
+    }
+  } else {
+    selected = shuffleWithRng(fullPool, rng).slice(0, totalCount);
+  }
+
+  return {
+    visible: selected.slice(0, visibleCount),
+    more: selected.slice(visibleCount, totalCount),
+    all: selected,
+    poolSize: fullPool.length,
+  };
+}
+
+const SESSION_SAMPLE_CACHE = new Map<string, SampleQuestionSet>();
+
+export function getSessionSampleQuestions(params: {
+  db: PortalDatabase;
+  activeDoc?: MasterDokumen;
+  scope?: GuideAssistantScope;
+}): SampleQuestionSet {
+  const effectiveScope: GuideAssistantScope =
+    params.scope === 'current_doc' && params.activeDoc ? 'current_doc' : 'all_published';
+  const activeBank = getActiveBankQuestions(params.db);
+  const bankSig = `${activeBank.length}:${activeBank
+    .map((b) => `${b.soal_id}:${b.pertanyaan.length}`)
+    .slice(0, 12)
+    .join(',')}`;
+  const publishedDocs = params.db.Master_Dokumen.filter((d) => isDocumentPublished(d));
+  const docSig =
+    effectiveScope === 'current_doc' && params.activeDoc
+      ? `${params.activeDoc.doc_id}:${params.db.Isi_Panduan_FAQ.filter((f) => f.doc_id === params.activeDoc!.doc_id).length}:${params.db.Isi_SOP.filter((s) => s.doc_id === params.activeDoc!.doc_id).length}`
+      : `${publishedDocs.length}:${params.db.Isi_Panduan_FAQ.length}:${params.db.Isi_SOP.length}`;
+  const cacheKey = `${effectiveScope}|${params.activeDoc?.doc_id || 'global'}|${bankSig}|${docSig}`;
+
+  const cached = SESSION_SAMPLE_CACHE.get(cacheKey);
+  if (cached) return cached;
+
+  const picked = pickRandomizedGuideQuestions({
+    db: params.db,
+    activeDoc: params.activeDoc,
+    scope: effectiveScope,
+  });
+  SESSION_SAMPLE_CACHE.set(cacheKey, picked);
+  return picked;
 }
 
 export function getSampleGuideQuestions(

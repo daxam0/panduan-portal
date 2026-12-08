@@ -36,11 +36,12 @@ import {
 import { exportDocumentToPdf, type PdfOrientation } from '../utils/exportPdf';
 import {
   buildPackagedGeminiPrompt,
-  getSampleGuideQuestions,
+  getSessionSampleQuestions,
   type PackagedGeminiPrompt,
 } from '../utils/guideAssistant';
 import { stripRichTextTags } from '../utils/richText';
 import { GuideAssistantResultView } from './GuideAssistantResultView';
+import { GuideSampleQuestionsBar } from './GuideSampleQuestionsBar';
 
 interface HomeViewProps {
   db: PortalDatabase;
@@ -208,7 +209,9 @@ export function HomeView({
   const isViewOnlyMode = !isEditMode && !isReviewMode;
   const effectiveHeroMode: 'search' | 'ask' = isViewOnlyMode ? heroInputMode : 'search';
   const hasSearch = effectiveHeroMode === 'search' && searchQuery.trim().length > 0;
-  const sampleAskQuestions = isViewOnlyMode ? getSampleGuideQuestions(db) : [];
+  const sampleAskQuestions = isViewOnlyMode
+    ? getSessionSampleQuestions({ db, scope: 'all_published' })
+    : null;
 
   const runGuideQuestion = (rawQuestion: string) => {
     const clean = rawQuestion.trim();
@@ -367,19 +370,14 @@ export function HomeView({
                 </button>
               </form>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                <span className="text-neutral-500 mr-1">Contoh tanya:</span>
-                {sampleAskQuestions.map((sample) => (
-                  <button
-                    key={sample}
-                    type="button"
-                    onClick={() => runGuideQuestion(sample)}
-                    className="text-left px-2.5 py-1 rounded-md border border-neutral-200 bg-white hover:bg-[#FFF7ED] hover:border-[#FED7AA] text-neutral-700 hover:text-[#C2410C] transition-colors cursor-pointer truncate max-w-full sm:max-w-[420px] lg:max-w-[480px]"
-                  >
-                    {sample}
-                  </button>
-                ))}
-              </div>
+              {sampleAskQuestions && (
+                <GuideSampleQuestionsBar
+                  samples={sampleAskQuestions}
+                  onSelectQuestion={runGuideQuestion}
+                  variant="inline"
+                  label="Contoh tanya:"
+                />
+              )}
 
               <p className="text-xs text-neutral-500 leading-relaxed pt-0.5">
                 <span className="font-semibold text-neutral-700">Tahap Uji Coba (Demo)</span>

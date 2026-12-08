@@ -3,12 +3,13 @@ import { useEffect, useState } from 'react';
 import type { MasterDokumen, PortalDatabase } from '../types/portal';
 import {
   buildPackagedGeminiPrompt,
-  getSampleGuideQuestions,
+  getSessionSampleQuestions,
   type GuideAssistantScope,
   type GuideContextSnippet,
   type PackagedGeminiPrompt,
 } from '../utils/guideAssistant';
 import { GuideAssistantResultView } from './GuideAssistantResultView';
+import { GuideSampleQuestionsBar } from './GuideSampleQuestionsBar';
 
 interface GuideAssistantDrawerProps {
   open: boolean;
@@ -52,10 +53,11 @@ export function GuideAssistantDrawer({
 
   if (!open) return null;
 
-  const sampleQuestions = getSampleGuideQuestions(
+  const sampleQuestions = getSessionSampleQuestions({
     db,
-    scope === 'current_doc' ? doc : undefined
-  );
+    activeDoc: scope === 'current_doc' ? doc : undefined,
+    scope,
+  });
 
   const runQuestion = (rawQ: string, targetScope: GuideAssistantScope = scope) => {
     const clean = rawQ.trim();
@@ -199,7 +201,7 @@ export function GuideAssistantDrawer({
         </div>
 
         {/* Scrollable Drawer Body */}
-        <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        <div className="flex-1 overflow-y-auto p-5 pb-28 space-y-5">
           {result ? (
             <GuideAssistantResultView
               result={result}
@@ -225,23 +227,12 @@ export function GuideAssistantDrawer({
                 </p>
               </div>
 
-              <div className="space-y-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
-                  Contoh Pertanyaan Cepat
-                </p>
-                <div className="space-y-2">
-                  {sampleQuestions.map((sample) => (
-                    <button
-                      key={sample}
-                      type="button"
-                      onClick={() => runQuestion(sample)}
-                      className="w-full text-left px-3.5 py-2.5 rounded-lg border border-neutral-200 bg-white hover:bg-[#FFF7ED] hover:border-[#FED7AA] text-xs font-medium text-neutral-800 hover:text-[#C2410C] transition-colors cursor-pointer"
-                    >
-                      {sample}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <GuideSampleQuestionsBar
+                samples={sampleQuestions}
+                onSelectQuestion={(sample) => runQuestion(sample)}
+                variant="stacked"
+                label="Contoh Pertanyaan Cepat"
+              />
             </div>
           )}
         </div>

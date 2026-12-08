@@ -3,10 +3,10 @@ export const APPS_SCRIPT_CODE = `/**
  * PT Sinar Bintang Buana - House of Donatello
  *
  * PANDUAN KONFIGURASI:
- * 1. Buat atau buka Google Spreadsheet dengan 12 tab:
+ * 1. Buat atau buka Google Spreadsheet dengan 13 tab:
  *    Master_Dokumen, Struktur_Bagian, Isi_Jobdesk, Isi_Tabel_Bebas, Isi_SOP, Isi_Panduan_FAQ,
  *    Isi_Silabus, Isi_RolePlay, Log_Perubahan, Konfigurasi_Organisasi,
- *    Konfigurasi_Kategori, Komentar_Review
+ *    Konfigurasi_Kategori, Komentar_Review, Bank_Soal_AI
  * 2. Buka Extensions -> Apps Script, tempel kode ini ke Code.gs.
  * 3. Jalankan fungsi setupInitialSheets() sekali untuk membuat tab baru & memperbarui header kolom otomatis.
  * 4. Buka Project Settings (ikon roda gigi) -> Script Properties -> Add script property:
@@ -68,6 +68,9 @@ var SHEET_SCHEMAS = {
     'review_id', 'doc_id', 'section_id', 'target_item_id', 'target_source_type',
     'jenis_masukan', 'target_label', 'isi_komentar', 'nama_reviewer',
     'jabatan_reviewer', 'tanggal_komentar', 'status_review', 'catatan_admin'
+  ],
+  Bank_Soal_AI: [
+    'soal_id', 'pertanyaan', 'kategori_topik', 'jabatan_target', 'is_aktif', 'urutan'
   ]
 };
 
@@ -88,28 +91,36 @@ function jsonResponse(payload) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
-function parseSheetRecords(sheet, headers) {
+function parseSheetRecords(sheet, headers, sheetName) {
   if (!sheet) return [];
   var lastRow = sheet.getLastRow();
   if (lastRow <= 1) return [];
   var values = sheet.getRange(2, 1, lastRow - 1, headers.length).getValues();
-  return values
-    .filter(function (row) { return String(row[0] || '').trim() !== ''; })
-    .map(function (row) {
-      var obj = {};
-      headers.forEach(function (key, idx) {
-        var val = row[idx];
-        if (key === 'urutan') obj[key] = Number(val) || 0;
-        else if (key === 'is_updated') obj[key] = val === true || String(val).toUpperCase() === 'TRUE';
-        else if (key === 'is_published') {
-          if (val === '' || val === undefined || val === null) obj[key] = true;
-          else obj[key] = val === true || String(val).trim().toUpperCase() !== 'FALSE';
-        }
-        else if (val instanceof Date) obj[key] = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
-        else obj[key] = val === undefined || val === null ? '' : String(val);
-      });
-      return obj;
+  var records = [];
+  values.forEach(function (row, rowIdx) {
+    var colA = String(row[0] || '').trim();
+    var colB = String(row[1] || '').trim();
+    var isBankSoal = sheetName === 'Bank_Soal_AI';
+    if (!colA && !(isBankSoal && colB)) return;
+
+    var obj = {};
+    headers.forEach(function (key, idx) {
+      var val = row[idx];
+      if (key === 'urutan') obj[key] = Number(val) || (isBankSoal ? rowIdx + 1 : 0);
+      else if (key === 'is_updated') obj[key] = val === true || String(val).toUpperCase() === 'TRUE';
+      else if (key === 'is_published' || key === 'is_aktif') {
+        if (val === '' || val === undefined || val === null) obj[key] = true;
+        else obj[key] = val === true || String(val).trim().toUpperCase() !== 'FALSE';
+      }
+      else if (val instanceof Date) obj[key] = Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+      else obj[key] = val === undefined || val === null ? '' : String(val);
     });
+    if (isBankSoal && !obj.soal_id) {
+      obj.soal_id = 'bs-sheet-' + (rowIdx + 2);
+    }
+    records.push(obj);
+  });
+  return records;
 }
 
 function writeSheetRecords(ss, sheetName, records) {
@@ -141,7 +152,7 @@ function writeSheetRecords(ss, sheetName, records) {
         return val !== undefined && val !== null && val !== '' ? String(val) : '[]';
       }
       if (key === 'is_updated') return Boolean(val) ? 'TRUE' : 'FALSE';
-      if (key === 'is_published') return val === false ? 'FALSE' : 'TRUE';
+      if (key === 'is_published' || key === 'is_aktif') return val === false ? 'FALSE' : 'TRUE';
       if (key === 'urutan') return Number(val) || 0;
       return val === undefined || val === null ? '' : val;
     });
@@ -180,7 +191,7 @@ function doGet(e) {
     }
     var data = {};
     Object.keys(SHEET_SCHEMAS).forEach(function (sheetName) {
-      data[sheetName] = parseSheetRecords(ss.getSheetByName(sheetName), SHEET_SCHEMAS[sheetName]);
+      data[sheetName] = parseSheetRecords(ss.getSheetByName(sheetName), SHEET_SCHEMAS[sheetName], sheetName);
     });
     return jsonResponse({ ok: true, data: data });
   } catch (err) {
@@ -216,7 +227,7 @@ function doPost(e) {
           sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold');
           sheet.setFrozenRows(1);
         }
-        var existing = parseSheetRecords(sheet, headers);
+        var existing = parseSheetRecords(sheet, headers, 'Komentar_Review');
         var incoming = body.comment;
         var foundIdx = -1;
         for (var i = 0; i < existing.length; i++) {
