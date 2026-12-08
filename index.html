@@ -20,11 +20,46 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <link href="https://fonts.cdnfonts.com/css/opendyslexic" rel="stylesheet" />
+    <script>
+      (function () {
+        try {
+          var root = document.documentElement;
+          var savedTheme = window.localStorage.getItem('hod-portal-theme');
+          var theme = savedTheme === 'dark' ? 'dark' : 'light';
+          if (theme === 'dark') {
+            root.classList.add('dark');
+          } else {
+            root.classList.remove('dark');
+          }
+          root.style.colorScheme = theme;
+
+          var rawA11y = window.localStorage.getItem('hod-portal-a11y');
+          if (rawA11y) {
+            var a11y = JSON.parse(rawA11y);
+            if (a11y && typeof a11y === 'object') {
+              var scale = Number(a11y.fontScale);
+              if (scale === 90 || scale === 115 || scale === 130) {
+                root.style.fontSize = scale + '%';
+              }
+              if (a11y.contrastMode === 'high') root.classList.add('a11y-high-contrast');
+              if (a11y.contrastMode === 'invert') root.classList.add('a11y-invert');
+              if (a11y.dyslexiaFont) root.classList.add('a11y-dyslexia');
+              if (a11y.readableSpacing) root.classList.add('a11y-spacing');
+              if (a11y.highlightLinks) root.classList.add('a11y-highlight-links');
+              if (a11y.highlightHeaders) root.classList.add('a11y-highlight-headers');
+              if (a11y.reduceMotion) root.classList.add('a11y-reduce-motion');
+              if (a11y.enhancedFocus) root.classList.add('a11y-focus-ring');
+            }
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-white text-neutral-900 antialiased selection:bg-[#EA580C]/15 selection:text-[#C2410C]">
+  <body class="bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 antialiased selection:bg-[#EA580C]/15 selection:text-[#C2410C] dark:selection:bg-[#EA580C]/30 dark:selection:text-[#FED7AA] transition-colors">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

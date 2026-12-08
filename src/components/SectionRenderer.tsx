@@ -244,10 +244,10 @@ export function SectionRenderer({
 
   const headingClasses =
     depth === 0
-      ? 'text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 pt-6 border-t border-neutral-200 first:border-t-0 first:pt-0'
+      ? 'text-xl sm:text-2xl font-bold tracking-tight text-neutral-900 dark:text-neutral-50 pt-6 border-t border-neutral-200 dark:border-neutral-800 first:border-t-0 first:pt-0'
       : depth === 1
-        ? 'text-lg font-semibold text-neutral-900 pt-3'
-        : 'text-base font-semibold text-neutral-900 pt-2';
+        ? 'text-lg font-semibold text-neutral-900 dark:text-neutral-100 pt-3'
+        : 'text-base font-semibold text-neutral-900 dark:text-neutral-100 pt-2';
 
   const hasContent =
     listItems.length > 0 ||
@@ -276,12 +276,12 @@ export function SectionRenderer({
   return (
     <section
       id={`section-${node.section_id}`}
-      className={`scroll-mt-24 space-y-4 ${depth > 0 ? 'pl-3 sm:pl-5 border-l border-neutral-200' : ''}`}
+      className={`scroll-mt-24 space-y-4 ${depth > 0 ? 'pl-3 sm:pl-5 border-l border-neutral-200 dark:border-neutral-800' : ''}`}
     >
       {/* Section Heading + Mode Edit / Mode Review Controls */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className={headingClasses}>
-          <span className="font-mono text-sm sm:text-base font-semibold text-[#EA580C] mr-2.5 tabular-nums">
+          <span className="font-mono text-sm sm:text-base font-semibold text-[#EA580C] dark:text-[#FB923C] mr-2.5 tabular-nums">
             {node.kode_label}.
           </span>
           <span>{node.judul_bagian}</span>
@@ -300,14 +300,14 @@ export function SectionRenderer({
           )}
 
           {isEditMode && (
-            <div className="flex flex-wrap items-center gap-1 bg-neutral-50 border border-neutral-200 rounded-lg p-1">
+            <div className="flex flex-wrap items-center gap-1 bg-neutral-50 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-1">
               <div ref={addMenuRef} className="relative">
                 <button
                   type="button"
                   onClick={() => setAddMenuOpen((v) => !v)}
                   aria-haspopup="menu"
                   aria-expanded={addMenuOpen}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#EA580C] hover:bg-white rounded whitespace-nowrap cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-[#EA580C] dark:text-[#FB923C] hover:bg-white dark:hover:bg-neutral-800 rounded whitespace-nowrap cursor-pointer"
                   title="Tambah butir isi (pilih tipe konten)"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -319,9 +319,9 @@ export function SectionRenderer({
                   <div
                     role="menu"
                     aria-label="Pilih tipe butir konten"
-                    className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 z-40 w-72 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5"
+                    className="absolute left-0 sm:right-0 sm:left-auto top-full mt-1.5 z-40 w-72 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg py-1.5"
                   >
-                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                       Tipe Utama Bab Ini
                     </div>
                     <button
@@ -331,12 +331,12 @@ export function SectionRenderer({
                         setAddMenuOpen(false);
                         onAddContentItem(node, primaryTypeOption.value);
                       }}
-                      className="w-full px-3 py-2 text-left text-xs font-semibold text-[#C2410C] bg-[#FFF7ED]/70 hover:bg-[#FFEDD5] transition-colors cursor-pointer"
+                      className="w-full px-3 py-2 text-left text-xs font-semibold text-[#C2410C] dark:text-orange-300 bg-[#FFF7ED]/70 dark:bg-orange-950/40 hover:bg-[#FFEDD5] dark:hover:bg-orange-950/60 transition-colors cursor-pointer"
                     >
                       + {primaryTypeOption.label}
                     </button>
-                    <div className="my-1 border-t border-neutral-100" />
-                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                    <div className="my-1 border-t border-neutral-100 dark:border-neutral-800" />
+                    <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                       Tambah Tipe Konten Lainnya
                     </div>
                     {CONTENT_TYPE_OPTIONS.filter(
@@ -350,7 +350,7 @@ export function SectionRenderer({
                           setAddMenuOpen(false);
                           onAddContentItem(node, opt.value);
                         }}
-                        className="w-full px-3 py-1.5 text-left text-xs text-neutral-700 hover:bg-neutral-50 hover:text-neutral-900 transition-colors cursor-pointer"
+                        className="w-full px-3 py-1.5 text-left text-xs text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-neutral-50 transition-colors cursor-pointer"
                       >
                         + {opt.label}
                       </button>
@@ -361,7 +361,7 @@ export function SectionRenderer({
               <button
                 type="button"
                 onClick={() => onAddSubSection(node)}
-                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-neutral-700 hover:bg-white rounded whitespace-nowrap cursor-pointer"
+                className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:bg-white dark:hover:bg-neutral-800 rounded whitespace-nowrap cursor-pointer"
                 title="Tambah Sub-Bab di bawah bagian ini"
               >
                 <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
@@ -371,7 +371,7 @@ export function SectionRenderer({
                 type="button"
                 onClick={() => onEditSection(node)}
                 aria-label={`Edit bab ${node.kode_label} ${node.judul_bagian}`}
-                className="p-1 text-neutral-600 hover:text-neutral-900 hover:bg-white rounded cursor-pointer"
+                className="p-1 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-white dark:hover:bg-neutral-800 rounded cursor-pointer"
                 title="Ubah nama/tipe/pengantar bab"
               >
                 <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
@@ -381,7 +381,7 @@ export function SectionRenderer({
                 disabled={siblingIndex === 0}
                 onClick={() => onMoveSection(node.section_id, 'up')}
                 aria-label={`Pindahkan bab ${node.kode_label} ke atas`}
-                className="p-1 text-neutral-600 hover:text-neutral-900 hover:bg-white rounded disabled:opacity-30 cursor-pointer"
+                className="p-1 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-white dark:hover:bg-neutral-800 rounded disabled:opacity-30 cursor-pointer"
               >
                 <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -390,7 +390,7 @@ export function SectionRenderer({
                 disabled={siblingIndex === siblingCount - 1}
                 onClick={() => onMoveSection(node.section_id, 'down')}
                 aria-label={`Pindahkan bab ${node.kode_label} ke bawah`}
-                className="p-1 text-neutral-600 hover:text-neutral-900 hover:bg-white rounded disabled:opacity-30 cursor-pointer"
+                className="p-1 text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-white dark:hover:bg-neutral-800 rounded disabled:opacity-30 cursor-pointer"
               >
                 <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -398,7 +398,7 @@ export function SectionRenderer({
                 type="button"
                 onClick={() => onDeleteSection(node)}
                 aria-label={`Hapus bab ${node.kode_label} ${node.judul_bagian}`}
-                className="p-1 text-neutral-500 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
+                className="p-1 text-neutral-500 dark:text-neutral-400 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded cursor-pointer"
               >
                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -428,24 +428,24 @@ export function SectionRenderer({
 
       {/* Optional Free Text Introduction on Bab / Sub-Bab */}
       {!isRichTextEmpty(node.deskripsi_bab || '') && (
-        <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-50/80 border border-neutral-200/80">
+        <div className="p-3.5 sm:p-4 rounded-xl bg-neutral-50/80 dark:bg-neutral-900/80 border border-neutral-200/80 dark:border-neutral-800">
           <RichTextContent
             content={node.deskripsi_bab!}
-            className="text-sm text-neutral-700 leading-relaxed"
+            className="text-sm text-neutral-700 dark:text-neutral-300 leading-relaxed"
           />
         </div>
       )}
 
       {/* Empty Hint only in Edit Mode when section has no items and no children */}
       {isEditMode && !hasContent && node.children.length === 0 && (
-        <div className="p-4 border border-dashed border-neutral-300 rounded-lg bg-neutral-50 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+        <div className="p-4 border border-dashed border-neutral-300 dark:border-neutral-700 rounded-lg bg-neutral-50 dark:bg-neutral-900/60 flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
           <span>
-            Bagian ini bertipe <strong className="text-neutral-700">{node.tipe_tampilan}</strong> dan belum memiliki butir konten.
+            Bagian ini bertipe <strong className="text-neutral-700 dark:text-neutral-200">{node.tipe_tampilan}</strong> dan belum memiliki butir konten.
           </span>
           <button
             type="button"
             onClick={() => onAddContentItem(node, node.tipe_tampilan)}
-            className="text-[#EA580C] font-semibold hover:underline cursor-pointer"
+            className="text-[#EA580C] dark:text-[#FB923C] font-semibold hover:underline cursor-pointer"
           >
             + Tambah Butir Pertama
           </button>
@@ -472,17 +472,17 @@ export function SectionRenderer({
                     id={`item-${item.item_id}`}
                     className={`p-3.5 rounded-lg border transition-colors ${
                       isTarget
-                        ? 'bg-[#FFEDD5]/75 border-[#FB923C]'
+                        ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55 border-[#FB923C] dark:border-orange-500/70'
                         : resolvedColor
                           ? `${resolvedColor.theme.twSoftBgClass} ${resolvedColor.theme.twSoftBorderClass}`
                           : item.is_updated
-                            ? 'bg-[#FFF7ED]/80 border-[#FED7AA]'
-                            : 'bg-white border-neutral-200'
+                            ? 'bg-[#FFF7ED]/80 dark:bg-orange-950/35 border-[#FED7AA] dark:border-orange-900/60'
+                            : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-start gap-3">
-                        <span className="font-mono text-xs font-semibold text-neutral-500 pt-0.5 tabular-nums shrink-0">
+                        <span className="font-mono text-xs font-semibold text-neutral-500 dark:text-neutral-400 pt-0.5 tabular-nums shrink-0">
                           {idx + 1}.
                         </span>
                         <div className="space-y-1.5">
@@ -493,7 +493,7 @@ export function SectionRenderer({
                                 isEditMode={isEditMode}
                               />
                               {item.is_updated && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                   <Sparkles className="w-3 h-3" aria-hidden="true" />
                                   <span>Baru / Diperbarui</span>
                                 </span>
@@ -502,7 +502,7 @@ export function SectionRenderer({
                           )}
                           <RichTextContent
                             content={item.uraian_konten}
-                            className="text-sm text-neutral-900"
+                            className="text-sm text-neutral-900 dark:text-neutral-100"
                           />
                         </div>
                       </div>
@@ -564,9 +564,9 @@ export function SectionRenderer({
           return (
             <div key="tabel_pasangan">
               <TableScrollHint />
-              <div className="overflow-x-auto border border-neutral-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-800 rounded-xl bg-white dark:bg-neutral-900">
                 <table className="w-full min-w-[600px] text-left border-collapse text-sm">
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {pairItems.map((item, idx) => {
                       const isTarget = highlightItemId === item.item_id;
                       const resolvedColor = resolveItemColor(
@@ -575,12 +575,12 @@ export function SectionRenderer({
                         isEditMode
                       );
                       const rowBg = isTarget
-                        ? 'bg-[#FFEDD5]/75'
+                        ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55'
                         : resolvedColor
                           ? resolvedColor.theme.twSoftBgClass
                           : item.is_updated
-                            ? 'bg-[#FFF7ED]/80'
-                            : 'hover:bg-neutral-50/70';
+                            ? 'bg-[#FFF7ED]/80 dark:bg-orange-950/35'
+                            : 'hover:bg-neutral-50/70 dark:hover:bg-neutral-800/40';
                       const hasRowTint = isTarget || Boolean(resolvedColor) || item.is_updated;
                       const itemComments = getCommentsFor(item.item_id);
                       const isCommentOpen = Boolean(openComments[item.item_id]);
@@ -590,13 +590,13 @@ export function SectionRenderer({
                           <tr id={`item-${item.item_id}`} className={rowBg}>
                             <th
                               scope="row"
-                              className={`w-56 min-w-[180px] align-top px-4 py-3 font-semibold text-neutral-700 border-r border-neutral-200 ${
-                                hasRowTint ? '' : 'bg-neutral-50'
+                              className={`w-56 min-w-[180px] align-top px-4 py-3 font-semibold text-neutral-700 dark:text-neutral-200 border-r border-neutral-200 dark:border-neutral-800 ${
+                                hasRowTint ? '' : 'bg-neutral-50 dark:bg-neutral-800/70'
                               }`}
                             >
                               {item.label_kiri || `Atribut ${idx + 1}`}
                             </th>
-                            <td className="min-w-[380px] align-top px-4 py-3 text-neutral-900 leading-relaxed">
+                            <td className="min-w-[380px] align-top px-4 py-3 text-neutral-900 dark:text-neutral-100 leading-relaxed">
                               <div className="flex items-start justify-between gap-3">
                                 <div className="space-y-1.5">
                                   {(resolvedColor || item.is_updated) && (
@@ -606,7 +606,7 @@ export function SectionRenderer({
                                         isEditMode={isEditMode}
                                       />
                                       {item.is_updated && (
-                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                           <Sparkles className="w-3 h-3" aria-hidden="true" />
                                           <span>Baru / Diperbarui</span>
                                         </span>
@@ -615,7 +615,7 @@ export function SectionRenderer({
                                   )}
                                   <RichTextContent
                                     content={item.uraian_konten}
-                                    className="text-sm text-neutral-900"
+                                    className="text-sm text-neutral-900 dark:text-neutral-100"
                                   />
                                 </div>
                                 {canCommentOrSeeComments && (
@@ -650,7 +650,7 @@ export function SectionRenderer({
                           </tr>
                           {canCommentOrSeeComments && isCommentOpen && (
                             <tr>
-                              <td colSpan={2} className="px-4 pb-4 bg-white">
+                              <td colSpan={2} className="px-4 pb-4 bg-white dark:bg-neutral-900">
                                 <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
                                   <InlinePointComments
                                     sectionId={node.section_id}
@@ -712,22 +712,22 @@ export function SectionRenderer({
                     id={`item-${ft.tabel_id}`}
                     className={`rounded-xl border overflow-hidden transition-colors ${
                       isTarget
-                        ? 'border-[#FB923C] bg-[#FFEDD5]/30'
+                        ? 'border-[#FB923C] dark:border-orange-500/70 bg-[#FFEDD5]/30 dark:bg-orange-950/40'
                         : ft.is_updated
-                          ? 'border-[#FED7AA] bg-[#FFF7ED]/30'
-                          : 'border-neutral-200 bg-white'
+                          ? 'border-[#FED7AA] dark:border-orange-900/60 bg-[#FFF7ED]/30 dark:bg-orange-950/25'
+                          : 'border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900'
                     }`}
                   >
                     {(ft.judul_tabel || ft.is_updated || canCommentOrSeeComments) && (
-                      <div className="px-4 py-2.5 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+                      <div className="px-4 py-2.5 bg-neutral-50 dark:bg-neutral-800/70 border-b border-neutral-200 dark:border-neutral-800 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 min-w-0">
                           {ft.judul_tabel && (
-                            <h4 className="text-xs sm:text-sm font-semibold text-neutral-900">
+                            <h4 className="text-xs sm:text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                               {ft.judul_tabel}
                             </h4>
                           )}
                           {ft.is_updated && (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                               <Sparkles className="w-3 h-3" aria-hidden="true" />
                               <span>Baru / Diperbarui</span>
                             </span>
@@ -764,12 +764,12 @@ export function SectionRenderer({
                       <TableScrollHint />
                     </div>
 
-                    <div className="overflow-x-auto bg-white">
+                    <div className="overflow-x-auto bg-white dark:bg-neutral-900">
                       <table className={`block w-full text-left border-collapse text-xs sm:text-sm ${minWidthClass}`}>
                         <thead className="block">
                           <tr
                             style={{ display: 'grid', gridTemplateColumns }}
-                            className="bg-neutral-50/90 border-b-2 border-neutral-200 divide-x divide-neutral-200/80 text-xs font-semibold text-neutral-700 uppercase tracking-wide"
+                            className="bg-neutral-50/90 dark:bg-neutral-800/80 border-b-2 border-neutral-200 dark:border-neutral-700 divide-x divide-neutral-200/80 dark:divide-neutral-700/80 text-xs font-semibold text-neutral-700 dark:text-neutral-200 uppercase tracking-wide"
                           >
                             {ft.kolom_headers.map((col, colIdx) => {
                               const colorTheme = getFreeTableColumnColorTheme(col.warna);
@@ -785,15 +785,9 @@ export function SectionRenderer({
                               return (
                                 <th
                                   key={col.col_id}
-                                  style={
-                                    colorTheme
-                                      ? {
-                                          backgroundColor: colorTheme.headerHex,
-                                          color: colorTheme.headerTextHex,
-                                        }
-                                      : undefined
-                                  }
-                                  className="px-3 py-2.5 min-w-0 flex items-center break-words"
+                                  className={`px-3 py-2.5 min-w-0 flex items-center break-words ${
+                                    colorTheme ? colorTheme.twHeaderClass : ''
+                                  }`}
                                 >
                                   <span className={`w-full ${alignTextClass}`}>
                                     {col.judul || `Kolom ${colIdx + 1}`}
@@ -803,7 +797,7 @@ export function SectionRenderer({
                             })}
                             {isEditMode && (
                               <th
-                                className="px-1 py-2.5 min-w-0 flex items-center justify-center text-center text-[10px] font-semibold text-neutral-500 uppercase tracking-wide no-print"
+                                className="px-1 py-2.5 min-w-0 flex items-center justify-center text-center text-[10px] font-semibold text-neutral-500 dark:text-neutral-400 uppercase tracking-wide no-print"
                                 title="Tandai warna per baris"
                               >
                                 Baris
@@ -811,7 +805,7 @@ export function SectionRenderer({
                             )}
                           </tr>
                         </thead>
-                        <tbody className="block divide-y divide-neutral-200">
+                        <tbody className="block divide-y divide-neutral-200 dark:divide-neutral-800">
                           {ft.baris_data.map((row, rowIdx) => {
                             const resolvedRowColor = resolveItemColor(
                               row.warna,
@@ -822,10 +816,10 @@ export function SectionRenderer({
                               <tr
                                 key={row.row_id}
                                 style={{ display: 'grid', gridTemplateColumns }}
-                                className={`divide-x divide-neutral-200/80 ${
+                                className={`divide-x divide-neutral-200/80 dark:divide-neutral-800 ${
                                   resolvedRowColor
                                     ? resolvedRowColor.theme.twSoftBgClass
-                                    : 'hover:bg-neutral-50/50'
+                                    : 'hover:bg-neutral-50/50 dark:hover:bg-neutral-800/40'
                                 }`}
                               >
                                 {ft.kolom_headers.map((col, colIdx) => {
@@ -834,12 +828,11 @@ export function SectionRenderer({
                                   return (
                                     <td
                                       key={col.col_id}
-                                      style={
+                                      className={`px-3 py-3 min-w-0 leading-relaxed break-words ${
                                         !resolvedRowColor && colorTheme
-                                          ? { backgroundColor: colorTheme.cellHex }
-                                          : undefined
-                                      }
-                                      className="px-3 py-3 min-w-0 text-neutral-800 leading-relaxed break-words"
+                                          ? colorTheme.twCellClass
+                                          : 'text-neutral-800 dark:text-neutral-200'
+                                      }`}
                                     >
                                       {colIdx === badgeColIdx && resolvedRowColor && (
                                         <div className="mb-1.5">
@@ -852,7 +845,7 @@ export function SectionRenderer({
                                       {!isRichTextEmpty(cellHtml) ? (
                                         <RichTextContent content={cellHtml} className="text-xs sm:text-sm" />
                                       ) : (
-                                        <span className="text-xs text-neutral-400">-</span>
+                                        <span className="text-xs text-neutral-400 dark:text-neutral-500">-</span>
                                       )}
                                     </td>
                                   );
@@ -878,7 +871,7 @@ export function SectionRenderer({
                     </div>
 
                     {canCommentOrSeeComments && isCommentOpen && (
-                      <div className="px-4 pb-4 bg-white border-t border-neutral-200">
+                      <div className="px-4 pb-4 bg-white dark:bg-neutral-900 border-t border-neutral-200 dark:border-neutral-800">
                         <InlinePointComments
                           sectionId={node.section_id}
                           targetItemId={ft.tabel_id}
@@ -923,12 +916,12 @@ export function SectionRenderer({
                     id={`item-${item.item_id}`}
                     className={`p-5 rounded-xl border ${
                       isTarget
-                        ? 'bg-[#FFEDD5]/75 border-[#FB923C]'
+                        ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55 border-[#FB923C] dark:border-orange-500/70'
                         : resolvedColor
                           ? `${resolvedColor.theme.twSoftBgClass} ${resolvedColor.theme.twSoftBorderClass}`
                           : item.is_updated
-                            ? 'bg-[#FFF7ED]/80 border-[#FED7AA]'
-                            : 'bg-white border-neutral-200'
+                            ? 'bg-[#FFF7ED]/80 dark:bg-orange-950/35 border-[#FED7AA] dark:border-orange-900/60'
+                            : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
@@ -940,7 +933,7 @@ export function SectionRenderer({
                               isEditMode={isEditMode}
                             />
                             {item.is_updated && (
-                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                 <Sparkles className="w-3 h-3" aria-hidden="true" />
                                 <span>Baru / Diperbarui</span>
                               </span>
@@ -948,13 +941,13 @@ export function SectionRenderer({
                           </div>
                         )}
                         {item.label_kiri && (
-                          <h4 className="font-semibold text-base text-neutral-900">
+                          <h4 className="font-semibold text-base text-neutral-900 dark:text-neutral-100">
                             {item.label_kiri}
                           </h4>
                         )}
                         <RichTextContent
                           content={item.uraian_konten}
-                          className="text-[15px] text-neutral-700 leading-[1.75]"
+                          className="text-[15px] text-neutral-700 dark:text-neutral-300 leading-[1.75]"
                         />
                       </div>
                       {canCommentOrSeeComments && (
@@ -1015,14 +1008,14 @@ export function SectionRenderer({
           return (
             <div key="tabel_sop">
               <TableScrollHint />
-              <div className="overflow-x-auto border border-neutral-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-800 rounded-xl bg-white dark:bg-neutral-900">
                 <table
                   className={`w-full text-left border-collapse text-xs sm:text-sm ${
                     canCommentOrSeeComments ? 'min-w-[1060px]' : 'min-w-[940px]'
                   }`}
                 >
                   <thead>
-                    <tr className="bg-white border-b-2 border-neutral-300 divide-x divide-neutral-200/80 text-xs font-semibold text-neutral-700 uppercase tracking-wide">
+                    <tr className="bg-white dark:bg-neutral-800/80 border-b-2 border-neutral-300 dark:border-neutral-700 divide-x divide-neutral-200/80 dark:divide-neutral-700/80 text-xs font-semibold text-neutral-700 dark:text-neutral-200 uppercase tracking-wide">
                       <th className="px-3.5 py-3 w-12 min-w-[48px]">No</th>
                       <th className="px-3.5 py-3 w-48 min-w-[180px]">Tugas Intisari</th>
                       <th className="px-3.5 py-3 min-w-[300px]">Uraian Tugas</th>
@@ -1036,7 +1029,7 @@ export function SectionRenderer({
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {sopSteps.map((step, idx) => {
                       const isTarget = highlightItemId === step.step_id;
                       const resolvedColor = resolveItemColor(
@@ -1045,11 +1038,11 @@ export function SectionRenderer({
                         isEditMode
                       );
                       const rowTint = isTarget
-                        ? 'bg-[#FFEDD5]/75'
+                        ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55'
                         : resolvedColor
                           ? resolvedColor.theme.twSoftBgClass
                           : step.is_updated
-                            ? 'bg-[#FFF7ED]/80'
+                            ? 'bg-[#FFF7ED]/80 dark:bg-orange-950/35'
                             : '';
                       const stepComments = getCommentsFor(step.step_id);
                       const isCommentOpen = Boolean(openComments[step.step_id]);
@@ -1058,16 +1051,16 @@ export function SectionRenderer({
                         <Fragment key={step.step_id}>
                           <tr
                             id={`item-${step.step_id}`}
-                            className={`divide-x divide-neutral-200/80 ${
-                              rowTint || 'hover:bg-neutral-50/50'
+                            className={`divide-x divide-neutral-200/80 dark:divide-neutral-800 ${
+                              rowTint || 'hover:bg-neutral-50/50 dark:hover:bg-neutral-800/40'
                             }`}
                           >
-                            <td className="px-3.5 py-3.5 align-top font-mono text-xs font-semibold text-neutral-500 tabular-nums">
+                            <td className="px-3.5 py-3.5 align-top font-mono text-xs font-semibold text-neutral-500 dark:text-neutral-400 tabular-nums">
                               {idx + 1}
                             </td>
                             <td
-                              className={`px-3.5 py-3.5 align-top font-semibold text-neutral-900 ${
-                                rowTint ? '' : 'bg-[#FFF7ED]/75'
+                              className={`px-3.5 py-3.5 align-top font-semibold text-neutral-900 dark:text-neutral-100 ${
+                                rowTint ? '' : 'bg-[#FFF7ED]/75 dark:bg-orange-950/25'
                               }`}
                             >
                               {(resolvedColor || step.is_updated) && (
@@ -1077,7 +1070,7 @@ export function SectionRenderer({
                                     isEditMode={isEditMode}
                                   />
                                   {step.is_updated && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                       <Sparkles className="w-3 h-3" aria-hidden="true" />
                                       <span>Baru / Diperbarui</span>
                                     </span>
@@ -1086,23 +1079,23 @@ export function SectionRenderer({
                               )}
                               <div>{step.tugas_intisari}</div>
                             </td>
-                            <td className="px-3.5 py-3.5 align-top text-neutral-700 leading-relaxed">
+                            <td className="px-3.5 py-3.5 align-top text-neutral-700 dark:text-neutral-300 leading-relaxed">
                               <RichTextContent content={step.uraian_tugas} />
                             </td>
                             <td
-                              className={`px-3.5 py-3.5 align-top text-neutral-700 leading-relaxed ${
-                                rowTint ? '' : 'bg-[#F4F4F5]/85'
+                              className={`px-3.5 py-3.5 align-top text-neutral-700 dark:text-neutral-300 leading-relaxed ${
+                                rowTint ? '' : 'bg-[#F4F4F5]/85 dark:bg-neutral-800/45'
                               }`}
                             >
                               <RichTextContent content={step.output_standar_hasil} />
                             </td>
-                            <td className="px-3.5 py-3.5 align-top text-xs font-medium text-neutral-600">
+                            <td className="px-3.5 py-3.5 align-top text-xs font-medium text-neutral-600 dark:text-neutral-300">
                               {step.periode_situasi}
                             </td>
                             <td
                               className={`px-3.5 py-3.5 align-top text-xs font-mono font-semibold ${
-                                step.pic ? 'text-[#DC2626]' : 'text-neutral-400'
-                              } ${rowTint ? '' : 'bg-[#FFF0EC]/85'}`}
+                                step.pic ? 'text-[#DC2626] dark:text-rose-400' : 'text-neutral-400 dark:text-neutral-500'
+                              } ${rowTint ? '' : 'bg-[#FFF0EC]/85 dark:bg-rose-950/25'}`}
                             >
                               {step.pic || '-'}
                             </td>
@@ -1138,7 +1131,7 @@ export function SectionRenderer({
                           </tr>
                           {canCommentOrSeeComments && isCommentOpen && (
                             <tr>
-                              <td colSpan={7} className="px-4 pb-4 bg-white">
+                              <td colSpan={7} className="px-4 pb-4 bg-white dark:bg-neutral-900">
                                 <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
                                   <InlinePointComments
                                     sectionId={node.section_id}
@@ -1192,28 +1185,28 @@ export function SectionRenderer({
                     id={`item-${faq.faq_id}`}
                     className={`p-5 rounded-xl border space-y-3.5 ${
                       isTarget
-                        ? 'bg-[#FFEDD5]/75 border-[#FB923C]'
+                        ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55 border-[#FB923C] dark:border-orange-500/70'
                         : resolvedColor
                           ? `${resolvedColor.theme.twSoftBgClass} ${resolvedColor.theme.twSoftBorderClass}`
                           : faq.is_updated
-                            ? 'bg-[#FFF7ED]/90 border-[#FED7AA]'
+                            ? 'bg-[#FFF7ED]/90 dark:bg-orange-950/40 border-[#FED7AA] dark:border-orange-900/60'
                             : faq.sifat === 'Wajib'
-                              ? 'bg-[#FFF7ED]/70 border-[#FED7AA]/80'
-                              : 'bg-[#F4F4F5]/85 border-neutral-200'
+                              ? 'bg-[#FFF7ED]/70 dark:bg-orange-950/25 border-[#FED7AA]/80 dark:border-orange-900/50'
+                              : 'bg-[#F4F4F5]/85 dark:bg-neutral-900 border-neutral-200 dark:border-neutral-800'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="space-y-1.5">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <span className="font-mono font-semibold text-neutral-500 tabular-nums">
+                          <span className="font-mono font-semibold text-neutral-500 dark:text-neutral-400 tabular-nums">
                             Q{idx + 1}
                           </span>
-                          <span aria-hidden="true" className="text-neutral-300">
+                          <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
                             ·
                           </span>
                           <span
                             className={`font-semibold ${
-                              faq.sifat === 'Wajib' ? 'text-[#EA580C]' : 'text-neutral-600'
+                              faq.sifat === 'Wajib' ? 'text-[#EA580C] dark:text-[#FB923C]' : 'text-neutral-600 dark:text-neutral-300'
                             }`}
                           >
                             {faq.sifat}
@@ -1224,17 +1217,17 @@ export function SectionRenderer({
                           />
                           {faq.is_updated && (
                             <>
-                              <span aria-hidden="true" className="text-neutral-300">
+                              <span aria-hidden="true" className="text-neutral-300 dark:text-neutral-700">
                                 ·
                               </span>
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#C2410C]">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                 <Sparkles className="w-3 h-3" aria-hidden="true" />
                                 <span>Baru / Diperbarui</span>
                               </span>
                             </>
                           )}
                         </div>
-                        <h4 className="font-semibold text-base text-neutral-900 leading-snug">
+                        <h4 className="font-semibold text-base text-neutral-900 dark:text-neutral-100 leading-snug">
                           <RichTextContent content={faq.kondisi_pertanyaan} inline />
                         </h4>
                       </div>
@@ -1271,7 +1264,7 @@ export function SectionRenderer({
                     {stepsHtml && (
                       <RichTextContent
                         content={stepsHtml}
-                        className="text-sm text-neutral-700"
+                        className="text-sm text-neutral-700 dark:text-neutral-300"
                       />
                     )}
 
@@ -1281,20 +1274,20 @@ export function SectionRenderer({
                       return (
                         <div
                           key={key}
-                          className="p-4 rounded-lg bg-white/90 border border-neutral-200/90 space-y-2"
+                          className="p-4 rounded-lg bg-white/90 dark:bg-neutral-950/75 border border-neutral-200/90 dark:border-neutral-800 space-y-2"
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-semibold uppercase tracking-wide text-[#EA580C]">
+                            <span className="text-xs font-semibold uppercase tracking-wide text-[#EA580C] dark:text-[#FB923C]">
                               Skrip Ucapan Langsung
                             </span>
                             <button
                               type="button"
                               onClick={() => handleCopyScript(scriptText, key)}
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-white border border-neutral-300 hover:bg-neutral-100 text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-neutral-900 dark:text-neutral-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                             >
                               {isCopied ? (
                                 <>
-                                  <Check className="w-3.5 h-3.5 text-emerald-700" aria-hidden="true" />
+                                  <Check className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
                                   <span>Tersalin</span>
                                 </>
                               ) : (
@@ -1305,7 +1298,7 @@ export function SectionRenderer({
                               )}
                             </button>
                           </div>
-                          <blockquote className="text-sm sm:text-base font-medium text-neutral-900 leading-relaxed">
+                          <blockquote className="text-sm sm:text-base font-medium text-neutral-900 dark:text-neutral-100 leading-relaxed">
                             &ldquo;{scriptText}&rdquo;
                           </blockquote>
                         </div>
@@ -1313,8 +1306,8 @@ export function SectionRenderer({
                     })}
 
                     {faq.catatan_pengecualian && (
-                      <div className="p-3.5 rounded-lg bg-white/90 border border-neutral-200/90 text-xs text-neutral-700 leading-relaxed space-y-1">
-                        <span className="font-semibold text-neutral-900 block">
+                      <div className="p-3.5 rounded-lg bg-white/90 dark:bg-neutral-950/75 border border-neutral-200/90 dark:border-neutral-800 text-xs text-neutral-700 dark:text-neutral-300 leading-relaxed space-y-1">
+                        <span className="font-semibold text-neutral-900 dark:text-neutral-100 block">
                           Catatan / Batas Aturan:
                         </span>
                         <RichTextContent content={faq.catatan_pengecualian} />
@@ -1351,14 +1344,14 @@ export function SectionRenderer({
             <div key="tabel_silabus" className="space-y-3">
               <div>
                 <TableScrollHint />
-                <div className="overflow-x-auto border border-neutral-200 rounded-xl bg-white">
+                <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-800 rounded-xl bg-white dark:bg-neutral-900">
                   <table
                     className={`w-full text-left border-collapse text-xs sm:text-[13px] ${
                       canCommentOrSeeComments ? 'min-w-[1220px]' : 'min-w-[1100px]'
                     }`}
                   >
                     <thead>
-                      <tr className="bg-neutral-50 border-b border-neutral-200 divide-x divide-neutral-200/80 text-[11px] font-semibold text-neutral-600 uppercase tracking-wide">
+                      <tr className="bg-neutral-50 dark:bg-neutral-800/80 border-b border-neutral-200 dark:border-neutral-700 divide-x divide-neutral-200/80 dark:divide-neutral-700/80 text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 uppercase tracking-wide">
                         <th className="px-3 py-3 w-14 min-w-[56px]">Bulan</th>
                         <th className="px-3 py-3 w-24 min-w-[84px]">Minggu</th>
                         <th className="px-3 py-3 w-44 min-w-[170px]">Kegiatan Utama</th>
@@ -1375,7 +1368,7 @@ export function SectionRenderer({
                         )}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-neutral-200">
+                    <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                       {silabusItems.map((sil, idx) => {
                         const isTarget = highlightItemId === sil.silabus_id;
                         const resolvedColor = resolveItemColor(
@@ -1384,11 +1377,11 @@ export function SectionRenderer({
                           isEditMode
                         );
                         const rowTint = isTarget
-                          ? 'bg-[#FFEDD5]/75'
+                          ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55'
                           : resolvedColor
                             ? resolvedColor.theme.twSoftBgClass
                             : sil.is_updated
-                              ? 'bg-[#FFF7ED]/85'
+                              ? 'bg-[#FFF7ED]/85 dark:bg-orange-950/35'
                               : '';
                         const silComments = getCommentsFor(sil.silabus_id);
                         const isCommentOpen = Boolean(openComments[sil.silabus_id]);
@@ -1398,19 +1391,19 @@ export function SectionRenderer({
                           <Fragment key={sil.silabus_id}>
                             <tr
                               id={`item-${sil.silabus_id}`}
-                              className={`divide-x divide-neutral-200/80 ${
-                                rowTint || 'hover:bg-neutral-50/50'
+                              className={`divide-x divide-neutral-200/80 dark:divide-neutral-800 ${
+                                rowTint || 'hover:bg-neutral-50/50 dark:hover:bg-neutral-800/40'
                               }`}
                             >
-                              <td className="px-3 py-3.5 align-top font-mono text-xs font-semibold text-neutral-900 tabular-nums">
+                              <td className="px-3 py-3.5 align-top font-mono text-xs font-semibold text-neutral-900 dark:text-neutral-100 tabular-nums">
                                 {sil.bulan}
                               </td>
-                              <td className="px-3 py-3.5 align-top font-mono text-xs text-neutral-600 tabular-nums whitespace-nowrap">
+                              <td className="px-3 py-3.5 align-top font-mono text-xs text-neutral-600 dark:text-neutral-300 tabular-nums whitespace-nowrap">
                                 {sil.minggu}
                               </td>
                               <td
-                                className={`px-3 py-3.5 align-top font-semibold text-neutral-900 ${
-                                  rowTint ? '' : 'bg-[#FFF7ED]/55'
+                                className={`px-3 py-3.5 align-top font-semibold text-neutral-900 dark:text-neutral-100 ${
+                                  rowTint ? '' : 'bg-[#FFF7ED]/55 dark:bg-orange-950/20'
                                 }`}
                               >
                                 {(resolvedColor || sil.is_updated) && (
@@ -1420,7 +1413,7 @@ export function SectionRenderer({
                                       isEditMode={isEditMode}
                                     />
                                     {sil.is_updated && (
-                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                      <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                         <Sparkles className="w-3 h-3" aria-hidden="true" />
                                         <span>Baru / Diperbarui</span>
                                       </span>
@@ -1430,30 +1423,30 @@ export function SectionRenderer({
                                 <div>{sil.kegiatan_utama}</div>
                               </td>
                               <td
-                                className={`px-3 py-3.5 align-top font-semibold text-neutral-800 ${
-                                  rowTint ? '' : 'bg-[#F0F9FF]/65'
+                                className={`px-3 py-3.5 align-top font-semibold text-neutral-800 dark:text-neutral-100 ${
+                                  rowTint ? '' : 'bg-[#F0F9FF]/65 dark:bg-sky-950/20'
                                 }`}
                               >
                                 {sil.sub_kegiatan_utama}
                               </td>
                               <td
-                                className={`px-3 py-3.5 align-top text-neutral-700 leading-relaxed ${
-                                  rowTint ? '' : 'bg-[#FEFCE8]/55'
+                                className={`px-3 py-3.5 align-top text-neutral-700 dark:text-neutral-300 leading-relaxed ${
+                                  rowTint ? '' : 'bg-[#FEFCE8]/55 dark:bg-amber-950/20'
                                 }`}
                               >
                                 <RichTextContent content={sil.kegiatan_operasional} />
                               </td>
-                              <td className="px-3 py-3.5 align-top text-xs font-medium text-neutral-700">
+                              <td className="px-3 py-3.5 align-top text-xs font-medium text-neutral-700 dark:text-neutral-300">
                                 {sil.durasi}
                               </td>
                               <td
-                                className={`px-3 py-3.5 align-top text-neutral-700 leading-relaxed ${
-                                  rowTint ? '' : 'bg-[#F0FDF4]/60'
+                                className={`px-3 py-3.5 align-top text-neutral-700 dark:text-neutral-300 leading-relaxed ${
+                                  rowTint ? '' : 'bg-[#F0FDF4]/60 dark:bg-emerald-950/20'
                                 }`}
                               >
                                 <RichTextContent content={sil.indikator_capaian} />
                                 {sil.catatan_penyesuaian && (
-                                  <div className="mt-2.5 p-2.5 rounded-lg bg-[#FFF1F2]/85 border border-rose-200/80 text-xs text-rose-900 leading-relaxed space-y-1">
+                                  <div className="mt-2.5 p-2.5 rounded-lg bg-[#FFF1F2]/85 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 text-xs text-rose-900 dark:text-rose-200 leading-relaxed space-y-1">
                                     <span className="font-semibold block">Penyesuaian:</span>
                                     <RichTextContent content={sil.catatan_penyesuaian} />
                                   </div>
@@ -1491,7 +1484,7 @@ export function SectionRenderer({
                             </tr>
                             {canCommentOrSeeComments && isCommentOpen && (
                               <tr>
-                                <td colSpan={8} className="px-4 pb-4 bg-white">
+                                <td colSpan={8} className="px-4 pb-4 bg-white dark:bg-neutral-900">
                                   <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
                                     <InlinePointComments
                                       sectionId={node.section_id}
@@ -1521,28 +1514,28 @@ export function SectionRenderer({
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-500 px-1">
-                <span className="font-semibold text-neutral-600">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] text-neutral-500 dark:text-neutral-400 px-1">
+                <span className="font-semibold text-neutral-600 dark:text-neutral-300">
                   Keterangan Warna Kolom Tabel:
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs border border-neutral-300 bg-[#FFF7ED]" aria-hidden="true" />
+                  <span className="w-3 h-3 rounded-xs border border-neutral-300 dark:border-orange-800/70 bg-[#FFF7ED] dark:bg-orange-950/60" aria-hidden="true" />
                   <span>Kegiatan Utama</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs border border-neutral-300 bg-[#F0F9FF]" aria-hidden="true" />
+                  <span className="w-3 h-3 rounded-xs border border-neutral-300 dark:border-sky-800/70 bg-[#F0F9FF] dark:bg-sky-950/60" aria-hidden="true" />
                   <span>Sub Kegiatan Utama</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs border border-neutral-300 bg-[#FEFCE8]" aria-hidden="true" />
+                  <span className="w-3 h-3 rounded-xs border border-neutral-300 dark:border-amber-800/70 bg-[#FEFCE8] dark:bg-amber-950/60" aria-hidden="true" />
                   <span>Kegiatan Operasional</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs border border-neutral-300 bg-[#F0FDF4]" aria-hidden="true" />
+                  <span className="w-3 h-3 rounded-xs border border-neutral-300 dark:border-emerald-800/70 bg-[#F0FDF4] dark:bg-emerald-950/60" aria-hidden="true" />
                   <span>Aspek Penilaian</span>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="w-3 h-3 rounded-xs border border-rose-200 bg-[#FFF1F2]" aria-hidden="true" />
+                  <span className="w-3 h-3 rounded-xs border border-rose-200 dark:border-rose-800/70 bg-[#FFF1F2] dark:bg-rose-950/60" aria-hidden="true" />
                   <span>Penyesuaian</span>
                 </span>
               </div>
@@ -1554,14 +1547,14 @@ export function SectionRenderer({
           return (
             <div key="tabel_roleplay">
               <TableScrollHint />
-              <div className="overflow-x-auto border border-neutral-200 rounded-xl bg-white">
+              <div className="overflow-x-auto border border-neutral-200 dark:border-neutral-800 rounded-xl bg-white dark:bg-neutral-900">
                 <table
                   className={`w-full text-left border-collapse text-xs sm:text-[13px] ${
                     canCommentOrSeeComments ? 'min-w-[980px]' : 'min-w-[860px]'
                   }`}
                 >
                   <thead>
-                    <tr className="bg-neutral-50 border-b border-neutral-200 divide-x divide-neutral-200/80 text-[11px] font-semibold text-neutral-600 uppercase tracking-wide">
+                    <tr className="bg-neutral-50 dark:bg-neutral-800/80 border-b border-neutral-200 dark:border-neutral-700 divide-x divide-neutral-200/80 dark:divide-neutral-700/80 text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 uppercase tracking-wide">
                       <th className="px-3.5 py-3 w-48 min-w-[170px]">Tahap / Skenario</th>
                       <th className="px-3.5 py-3 min-w-[230px]">
                         {rolePlayItems[0]?.label_peran_a || 'Peran A'}
@@ -1577,7 +1570,7 @@ export function SectionRenderer({
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-neutral-200">
+                  <tbody className="divide-y divide-neutral-200 dark:divide-neutral-800">
                     {rolePlayItems.map((rp, idx) => {
                       const isTarget = highlightItemId === rp.roleplay_id;
                       const resolvedColor = resolveItemColor(
@@ -1586,11 +1579,11 @@ export function SectionRenderer({
                         isEditMode
                       );
                       const rowTint = isTarget
-                        ? 'bg-[#FFEDD5]/75'
+                        ? 'bg-[#FFEDD5]/75 dark:bg-orange-950/55'
                         : resolvedColor
                           ? resolvedColor.theme.twSoftBgClass
                           : rp.is_updated
-                            ? 'bg-[#FFF7ED]/85'
+                            ? 'bg-[#FFF7ED]/85 dark:bg-orange-950/35'
                             : '';
                       const rpComments = getCommentsFor(rp.roleplay_id);
                       const isCommentOpen = Boolean(openComments[rp.roleplay_id]);
@@ -1600,12 +1593,12 @@ export function SectionRenderer({
                         <Fragment key={rp.roleplay_id}>
                           <tr
                             id={`item-${rp.roleplay_id}`}
-                            className={`divide-x divide-neutral-200/80 ${
-                              rowTint || 'hover:bg-neutral-50/50'
+                            className={`divide-x divide-neutral-200/80 dark:divide-neutral-800 ${
+                              rowTint || 'hover:bg-neutral-50/50 dark:hover:bg-neutral-800/40'
                             }`}
                           >
-                            <td className="px-3.5 py-3.5 align-top font-semibold text-neutral-900">
-                              <div className="font-mono text-[11px] text-[#EA580C] mb-1 tabular-nums">
+                            <td className="px-3.5 py-3.5 align-top font-semibold text-neutral-900 dark:text-neutral-100">
+                              <div className="font-mono text-[11px] text-[#EA580C] dark:text-[#FB923C] mb-1 tabular-nums">
                                 Tahap {idx + 1}
                               </div>
                               {(resolvedColor || rp.is_updated) && (
@@ -1615,7 +1608,7 @@ export function SectionRenderer({
                                     isEditMode={isEditMode}
                                   />
                                   {rp.is_updated && (
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C]">
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C]">
                                       <Sparkles className="w-3 h-3" aria-hidden="true" />
                                       <span>Baru / Diperbarui</span>
                                     </span>
@@ -1625,34 +1618,34 @@ export function SectionRenderer({
                               <div>{rp.skenario_tahap}</div>
                             </td>
                             <td
-                              className={`px-3.5 py-3.5 align-top text-neutral-800 leading-relaxed ${
-                                rowTint ? '' : 'bg-[#FFF7ED]/55'
+                              className={`px-3.5 py-3.5 align-top text-neutral-800 dark:text-neutral-200 leading-relaxed ${
+                                rowTint ? '' : 'bg-[#FFF7ED]/55 dark:bg-orange-950/20'
                               }`}
                             >
-                              <div className="text-[11px] font-semibold uppercase tracking-wide text-[#C2410C] mb-1.5">
+                              <div className="text-[11px] font-semibold uppercase tracking-wide text-[#C2410C] dark:text-[#FB923C] mb-1.5">
                                 {rp.label_peran_a || 'Peran A'}
                               </div>
                               <RichTextContent content={rp.aksi_peran_a} />
                             </td>
                             <td
-                              className={`px-3.5 py-3.5 align-top text-neutral-800 leading-relaxed ${
-                                rowTint ? '' : 'bg-[#F0F9FF]/60'
+                              className={`px-3.5 py-3.5 align-top text-neutral-800 dark:text-neutral-200 leading-relaxed ${
+                                rowTint ? '' : 'bg-[#F0F9FF]/60 dark:bg-sky-950/20'
                               }`}
                             >
-                              <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-800 mb-1.5">
+                              <div className="text-[11px] font-semibold uppercase tracking-wide text-sky-800 dark:text-sky-300 mb-1.5">
                                 {rp.label_peran_b || 'Peran B'}
                               </div>
                               <RichTextContent content={rp.aksi_peran_b} />
                             </td>
                             <td
-                              className={`px-3.5 py-3.5 align-top text-neutral-700 leading-relaxed ${
-                                rowTint ? '' : 'bg-[#F0FDF4]/55'
+                              className={`px-3.5 py-3.5 align-top text-neutral-700 dark:text-neutral-300 leading-relaxed ${
+                                rowTint ? '' : 'bg-[#F0FDF4]/55 dark:bg-emerald-950/20'
                               }`}
                             >
                               {rp.catatan_evaluasi ? (
                                 <RichTextContent content={rp.catatan_evaluasi} />
                               ) : (
-                                <span className="text-xs text-neutral-400">—</span>
+                                <span className="text-xs text-neutral-400 dark:text-neutral-500">—</span>
                               )}
                             </td>
                             {canCommentOrSeeComments && (
@@ -1687,7 +1680,7 @@ export function SectionRenderer({
                           </tr>
                           {canCommentOrSeeComments && isCommentOpen && (
                             <tr>
-                              <td colSpan={5} className="px-4 pb-4 bg-white">
+                              <td colSpan={5} className="px-4 pb-4 bg-white dark:bg-neutral-900">
                                 <div className="sticky left-4 max-w-[calc(100vw-3rem)] md:max-w-[680px] lg:max-w-[740px] xl:max-w-[820px]">
                                   <InlinePointComments
                                     sectionId={node.section_id}
@@ -1789,10 +1782,10 @@ export function SectionRenderer({
 function TableScrollHint() {
   return (
     <div
-      className="lg:hidden flex items-center justify-end gap-1.5 text-[11px] font-medium text-neutral-500 mb-1.5 no-print"
+      className="lg:hidden flex items-center justify-end gap-1.5 text-[11px] font-medium text-neutral-500 dark:text-neutral-400 mb-1.5 no-print"
       aria-hidden="true"
     >
-      <MoveHorizontal className="w-3.5 h-3.5 text-[#EA580C]" />
+      <MoveHorizontal className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" />
       <span>Geser tabel ke samping &rarr;</span>
     </div>
   );
@@ -1832,10 +1825,10 @@ function PointCommentButton({
         isOpen
           ? 'bg-[#EA580C] border-[#EA580C] text-white'
           : openCount > 0
-            ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5]'
+            ? 'bg-[#FFF7ED] dark:bg-orange-950/50 border-[#FED7AA] dark:border-orange-800/70 text-[#C2410C] dark:text-orange-300 hover:bg-[#FFEDD5] dark:hover:bg-orange-950/80'
             : totalCount > 0
-              ? 'bg-neutral-100 border-neutral-300 text-neutral-700 hover:bg-neutral-200'
-              : 'bg-white border-neutral-200 text-neutral-500 hover:text-[#EA580C] hover:border-[#FED7AA]'
+              ? 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-200 dark:hover:bg-neutral-700'
+              : 'bg-white dark:bg-neutral-900 border-neutral-200 dark:border-neutral-700 text-neutral-500 dark:text-neutral-400 hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:border-[#FED7AA] dark:hover:border-orange-800/70'
       }`}
     >
       <MessageSquare className="w-3 h-3" aria-hidden="true" />
@@ -1919,8 +1912,8 @@ function ItemActionToolbar({
         title={isUpdated ? 'Matikan sorotan Baru/Diperbarui' : 'Tandai Baru/Diperbarui'}
         className={`p-1 rounded cursor-pointer ${
           isUpdated
-            ? 'text-[#C2410C] bg-[#FFEDD5]'
-            : 'text-neutral-400 hover:text-[#EA580C] hover:bg-neutral-100'
+            ? 'text-[#C2410C] dark:text-orange-300 bg-[#FFEDD5] dark:bg-orange-950/70'
+            : 'text-neutral-400 dark:text-neutral-500 hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:bg-neutral-100 dark:hover:bg-neutral-800'
         }`}
       >
         <Sparkles className="w-3.5 h-3.5" aria-hidden="true" />
@@ -1929,7 +1922,7 @@ function ItemActionToolbar({
         type="button"
         onClick={onEdit}
         aria-label={`Edit ${label}`}
-        className="p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 rounded cursor-pointer"
+        className="p-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded cursor-pointer"
       >
         <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
@@ -1938,7 +1931,7 @@ function ItemActionToolbar({
         disabled={!canUp}
         onClick={onUp}
         aria-label={`Naikkan urutan ${label}`}
-        className="p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 rounded disabled:opacity-30 cursor-pointer"
+        className="p-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded disabled:opacity-30 cursor-pointer"
       >
         <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
@@ -1947,7 +1940,7 @@ function ItemActionToolbar({
         disabled={!canDown}
         onClick={onDown}
         aria-label={`Turunkan urutan ${label}`}
-        className="p-1 text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 rounded disabled:opacity-30 cursor-pointer"
+        className="p-1 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded disabled:opacity-30 cursor-pointer"
       >
         <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
       </button>
@@ -1955,7 +1948,7 @@ function ItemActionToolbar({
         type="button"
         onClick={onDelete}
         aria-label={`Hapus ${label}`}
-        className="p-1 text-neutral-400 hover:text-red-700 hover:bg-red-50 rounded cursor-pointer"
+        className="p-1 text-neutral-400 dark:text-neutral-500 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 rounded cursor-pointer"
       >
         <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
       </button>

@@ -98,6 +98,8 @@ export interface FreeTableColumnColorTheme {
   headerTextRgb: [number, number, number];
   cellHex: string;
   cellRgb: [number, number, number];
+  twHeaderClass: string;
+  twCellClass: string;
 }
 
 export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
@@ -111,6 +113,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [66, 32, 6],
     cellHex: '#FEFCE8',
     cellRgb: [254, 252, 232],
+    twHeaderClass:
+      'bg-[#FDE047] text-[#422006] dark:bg-yellow-900/55 dark:text-yellow-100',
+    twCellClass:
+      'bg-[#FEFCE8] text-neutral-800 dark:bg-yellow-950/30 dark:text-neutral-100',
   },
   {
     key: 'gray',
@@ -122,6 +128,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [31, 41, 55],
     cellHex: '#F3F4F6',
     cellRgb: [243, 244, 246],
+    twHeaderClass:
+      'bg-[#D1D5DB] text-[#1F2937] dark:bg-neutral-700/80 dark:text-neutral-100',
+    twCellClass:
+      'bg-[#F3F4F6] text-neutral-800 dark:bg-neutral-800/65 dark:text-neutral-100',
   },
   {
     key: 'green',
@@ -133,6 +143,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [20, 83, 45],
     cellHex: '#F0FDF4',
     cellRgb: [240, 253, 244],
+    twHeaderClass:
+      'bg-[#86EFAC] text-[#14532D] dark:bg-emerald-900/55 dark:text-emerald-100',
+    twCellClass:
+      'bg-[#F0FDF4] text-neutral-800 dark:bg-emerald-950/30 dark:text-neutral-100',
   },
   {
     key: 'orange',
@@ -144,6 +158,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [67, 20, 7],
     cellHex: '#FFF7ED',
     cellRgb: [255, 247, 237],
+    twHeaderClass:
+      'bg-[#FDBA74] text-[#431407] dark:bg-orange-900/55 dark:text-orange-100',
+    twCellClass:
+      'bg-[#FFF7ED] text-neutral-800 dark:bg-orange-950/30 dark:text-neutral-100',
   },
   {
     key: 'red',
@@ -155,6 +173,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [69, 10, 10],
     cellHex: '#FEF2F2',
     cellRgb: [254, 242, 242],
+    twHeaderClass:
+      'bg-[#FCA5A5] text-[#450A0A] dark:bg-red-900/55 dark:text-red-100',
+    twCellClass:
+      'bg-[#FEF2F2] text-neutral-800 dark:bg-red-950/30 dark:text-neutral-100',
   },
   {
     key: 'pink',
@@ -166,6 +188,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [80, 7, 36],
     cellHex: '#FDF2F8',
     cellRgb: [253, 242, 248],
+    twHeaderClass:
+      'bg-[#F9A8D4] text-[#500724] dark:bg-pink-900/55 dark:text-pink-100',
+    twCellClass:
+      'bg-[#FDF2F8] text-neutral-800 dark:bg-pink-950/30 dark:text-neutral-100',
   },
   {
     key: 'lightblue',
@@ -177,6 +203,10 @@ export const FREE_TABLE_COLUMN_COLORS: FreeTableColumnColorTheme[] = [
     headerTextRgb: [12, 74, 110],
     cellHex: '#F0F9FF',
     cellRgb: [240, 249, 255],
+    twHeaderClass:
+      'bg-[#7DD3FC] text-[#0C4A6E] dark:bg-sky-900/55 dark:text-sky-100',
+    twCellClass:
+      'bg-[#F0F9FF] text-neutral-800 dark:bg-sky-950/30 dark:text-neutral-100',
   },
 ];
 
@@ -216,9 +246,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#FEF9C3',
     badgeBorderHex: '#FACC15',
     badgeTextHex: '#854D0E',
-    twSoftBgClass: 'bg-[#FEF9C3]/55',
-    twSoftBorderClass: 'border-[#FDE047]/80',
-    twBadgeClass: 'bg-[#FEF9C3] border-[#FACC15]/75 text-[#854D0E]',
+    twSoftBgClass: 'bg-[#FEF9C3]/55 dark:bg-yellow-950/35',
+    twSoftBorderClass: 'border-[#FDE047]/80 dark:border-yellow-700/60',
+    twBadgeClass:
+      'bg-[#FEF9C3] border-[#FACC15]/75 text-[#854D0E] dark:bg-yellow-950/60 dark:border-yellow-700/70 dark:text-yellow-200',
     twDotClass: 'bg-[#EAB308]',
     softBgRgb: [254, 251, 224],
     softBorderRgb: [250, 204, 21],
@@ -234,9 +265,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#F4F4F5',
     badgeBorderHex: '#A1A1AA',
     badgeTextHex: '#3F3F46',
-    twSoftBgClass: 'bg-[#F4F4F5]/85',
-    twSoftBorderClass: 'border-[#D4D4D8]',
-    twBadgeClass: 'bg-[#F4F4F5] border-[#D4D4D8] text-[#3F3F46]',
+    twSoftBgClass: 'bg-[#F4F4F5]/85 dark:bg-neutral-800/70',
+    twSoftBorderClass: 'border-[#D4D4D8] dark:border-neutral-700',
+    twBadgeClass:
+      'bg-[#F4F4F5] border-[#D4D4D8] text-[#3F3F46] dark:bg-neutral-800 dark:border-neutral-600 dark:text-neutral-200',
     twDotClass: 'bg-[#71717A]',
     softBgRgb: [244, 244, 245],
     softBorderRgb: [212, 212, 216],
@@ -252,9 +284,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#DCFCE7',
     badgeBorderHex: '#4ADE80',
     badgeTextHex: '#166534',
-    twSoftBgClass: 'bg-[#DCFCE7]/60',
-    twSoftBorderClass: 'border-[#86EFAC]/85',
-    twBadgeClass: 'bg-[#DCFCE7] border-[#4ADE80]/75 text-[#166534]',
+    twSoftBgClass: 'bg-[#DCFCE7]/60 dark:bg-emerald-950/35',
+    twSoftBorderClass: 'border-[#86EFAC]/85 dark:border-emerald-700/60',
+    twBadgeClass:
+      'bg-[#DCFCE7] border-[#4ADE80]/75 text-[#166534] dark:bg-emerald-950/60 dark:border-emerald-700/70 dark:text-emerald-200',
     twDotClass: 'bg-[#16A34A]',
     softBgRgb: [236, 253, 243],
     softBorderRgb: [134, 239, 172],
@@ -270,9 +303,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#FFEDD5',
     badgeBorderHex: '#FB923C',
     badgeTextHex: '#9A3412',
-    twSoftBgClass: 'bg-[#FFEDD5]/65',
-    twSoftBorderClass: 'border-[#FDBA74]/85',
-    twBadgeClass: 'bg-[#FFEDD5] border-[#FB923C]/75 text-[#9A3412]',
+    twSoftBgClass: 'bg-[#FFEDD5]/65 dark:bg-orange-950/35',
+    twSoftBorderClass: 'border-[#FDBA74]/85 dark:border-orange-700/60',
+    twBadgeClass:
+      'bg-[#FFEDD5] border-[#FB923C]/75 text-[#9A3412] dark:bg-orange-950/60 dark:border-orange-700/70 dark:text-orange-200',
     twDotClass: 'bg-[#EA580C]',
     softBgRgb: [255, 244, 232],
     softBorderRgb: [253, 186, 116],
@@ -288,9 +322,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#FEE2E2',
     badgeBorderHex: '#F87171',
     badgeTextHex: '#991B1B',
-    twSoftBgClass: 'bg-[#FEE2E2]/60',
-    twSoftBorderClass: 'border-[#FCA5A5]/85',
-    twBadgeClass: 'bg-[#FEE2E2] border-[#F87171]/75 text-[#991B1B]',
+    twSoftBgClass: 'bg-[#FEE2E2]/60 dark:bg-red-950/35',
+    twSoftBorderClass: 'border-[#FCA5A5]/85 dark:border-red-700/60',
+    twBadgeClass:
+      'bg-[#FEE2E2] border-[#F87171]/75 text-[#991B1B] dark:bg-red-950/60 dark:border-red-700/70 dark:text-red-200',
     twDotClass: 'bg-[#DC2626]',
     softBgRgb: [254, 238, 238],
     softBorderRgb: [252, 165, 165],
@@ -306,9 +341,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#FCE7F3',
     badgeBorderHex: '#F472B6',
     badgeTextHex: '#9D174D',
-    twSoftBgClass: 'bg-[#FCE7F3]/60',
-    twSoftBorderClass: 'border-[#F9A8D4]/85',
-    twBadgeClass: 'bg-[#FCE7F3] border-[#F472B6]/75 text-[#9D174D]',
+    twSoftBgClass: 'bg-[#FCE7F3]/60 dark:bg-pink-950/35',
+    twSoftBorderClass: 'border-[#F9A8D4]/85 dark:border-pink-700/60',
+    twBadgeClass:
+      'bg-[#FCE7F3] border-[#F472B6]/75 text-[#9D174D] dark:bg-pink-950/60 dark:border-pink-700/70 dark:text-pink-200',
     twDotClass: 'bg-[#DB2777]',
     softBgRgb: [253, 239, 247],
     softBorderRgb: [249, 168, 212],
@@ -324,9 +360,10 @@ export const ITEM_COLOR_THEMES: ItemColorTheme[] = [
     badgeBgHex: '#E0F2FE',
     badgeBorderHex: '#38BDF8',
     badgeTextHex: '#075985',
-    twSoftBgClass: 'bg-[#E0F2FE]/65',
-    twSoftBorderClass: 'border-[#7DD3FC]/85',
-    twBadgeClass: 'bg-[#E0F2FE] border-[#38BDF8]/75 text-[#075985]',
+    twSoftBgClass: 'bg-[#E0F2FE]/65 dark:bg-sky-950/35',
+    twSoftBorderClass: 'border-[#7DD3FC]/85 dark:border-sky-700/60',
+    twBadgeClass:
+      'bg-[#E0F2FE] border-[#38BDF8]/75 text-[#075985] dark:bg-sky-950/60 dark:border-sky-700/70 dark:text-sky-200',
     twDotClass: 'bg-[#0284C7]',
     softBgRgb: [235, 247, 255],
     softBorderRgb: [125, 211, 252],

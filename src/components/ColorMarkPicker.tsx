@@ -104,8 +104,8 @@ export function ColorMarkPopoverButton({
           activeTheme
             ? `${activeTheme.twBadgeClass}`
             : isOpen
-              ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
-              : 'border-transparent text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100'
+              ? 'border-[#EA580C] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-orange-950/60 text-[#C2410C] dark:text-[#FB923C]'
+              : 'border-transparent text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800'
         }`}
       >
         {activeTheme ? (
@@ -124,19 +124,20 @@ export function ColorMarkPopoverButton({
         createPortal(
           <div
             ref={popoverRef}
+            data-no-tts="true"
             style={{ top: coords.top, left: coords.left }}
             onClick={(e) => e.stopPropagation()}
-            className="fixed z-[90] w-[244px] bg-white border border-neutral-200 rounded-xl shadow-xl p-2 space-y-1 text-xs"
+            className="fixed z-[90] w-[244px] bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-xl p-2 space-y-1 text-xs text-neutral-900 dark:text-neutral-100"
           >
-            <div className="flex items-center justify-between px-1.5 py-1 border-b border-neutral-100">
-              <span className="text-[11px] font-semibold text-neutral-800">
+            <div className="flex items-center justify-between px-1.5 py-1 border-b border-neutral-100 dark:border-neutral-800">
+              <span className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-100">
                 Penanda Warna Butir/Baris
               </span>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
                 aria-label="Tutup pemilih warna"
-                className="p-0.5 rounded text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                className="p-0.5 rounded text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
@@ -150,15 +151,15 @@ export function ColorMarkPopoverButton({
               }}
               className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg text-left transition-colors cursor-pointer ${
                 !value
-                  ? 'bg-neutral-100 text-neutral-900 font-semibold'
-                  : 'text-neutral-600 hover:bg-neutral-50'
+                  ? 'bg-neutral-100 dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800/70'
               }`}
             >
               <span className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 rounded-full border border-neutral-300 bg-white shrink-0" />
+                <span className="w-3.5 h-3.5 rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-950 shrink-0" />
                 <span className="text-[11px]">Normal (Tanpa Penanda)</span>
               </span>
-              {!value && <Check className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />}
+              {!value && <Check className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />}
             </button>
 
             <div className="space-y-0.5 pt-0.5">
@@ -178,8 +179,8 @@ export function ColorMarkPopoverButton({
                     }}
                     className={`w-full flex items-center justify-between gap-2 px-2 py-1.5 rounded-lg border text-left transition-colors cursor-pointer ${
                       isSelected
-                        ? `${theme.twSoftBgClass} ${theme.twSoftBorderClass} text-neutral-900 font-semibold`
-                        : 'border-transparent hover:bg-neutral-50 text-neutral-800'
+                        ? `${theme.twSoftBgClass} ${theme.twSoftBorderClass} text-neutral-900 dark:text-neutral-100 font-semibold`
+                        : 'border-transparent hover:bg-neutral-50 dark:hover:bg-neutral-800/70 text-neutral-800 dark:text-neutral-200'
                     }`}
                   >
                     <span className="flex items-center gap-2 min-w-0">
@@ -193,14 +194,14 @@ export function ColorMarkPopoverButton({
                       {isEditOnly && (
                         <span
                           title="Hanya tampil di Mode Edit"
-                          className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-neutral-100 border border-neutral-200 text-[9px] font-medium text-neutral-500"
+                          className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 text-[9px] font-medium text-neutral-500 dark:text-neutral-400"
                         >
                           <EyeOff className="w-2.5 h-2.5" aria-hidden="true" />
                           Edit
                         </span>
                       )}
                       {isSelected && (
-                        <Check className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                        <Check className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                       )}
                     </span>
                   </button>
@@ -224,28 +225,28 @@ export function InlineColorMarkSelector({
   onChange: (next?: HighlightColorKey) => void;
 }) {
   return (
-    <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3 space-y-2">
+    <div className="rounded-xl border border-neutral-200 dark:border-neutral-700 bg-neutral-50/70 dark:bg-neutral-800/60 p-3 space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-neutral-800 flex items-center gap-1.5">
-          <Palette className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+        <span className="text-xs font-semibold text-neutral-800 dark:text-neutral-100 flex items-center gap-1.5">
+          <Palette className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
           <span>Penanda Warna Butir/Baris (Opsional)</span>
         </span>
         {value ? (
-          <span className="text-[11px] text-neutral-500">
+          <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
             {getLegendEntryForColor(docLegend, value).tampil_publik ? (
-              <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
+              <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-medium">
                 <Eye className="w-3 h-3" aria-hidden="true" />
                 Tampil Publik &amp; Edit
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1 text-neutral-600 font-medium">
+              <span className="inline-flex items-center gap-1 text-neutral-600 dark:text-neutral-300 font-medium">
                 <EyeOff className="w-3 h-3" aria-hidden="true" />
                 Hanya Mode Edit
               </span>
             )}
           </span>
         ) : (
-          <span className="text-[11px] text-neutral-400">Normal / Tanpa Penanda</span>
+          <span className="text-[11px] text-neutral-400 dark:text-neutral-500">Normal / Tanpa Penanda</span>
         )}
       </div>
 
@@ -256,11 +257,11 @@ export function InlineColorMarkSelector({
           aria-pressed={!value}
           className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium text-left transition-colors cursor-pointer ${
             !value
-              ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
-              : 'border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-50'
+              ? 'border-[#EA580C] dark:border-[#FB923C] bg-[#FFF7ED] dark:bg-orange-950/60 text-[#C2410C] dark:text-[#FB923C]'
+              : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-50 dark:hover:bg-neutral-800'
           }`}
         >
-          <span className="w-3 h-3 rounded-full border border-neutral-300 bg-white shrink-0" />
+          <span className="w-3 h-3 rounded-full border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-950 shrink-0" />
           <span className="truncate">Tanpa Warna</span>
         </button>
 
@@ -283,8 +284,8 @@ export function InlineColorMarkSelector({
               }
               className={`flex items-center justify-between gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-medium text-left transition-colors cursor-pointer ${
                 isSelected
-                  ? `${theme.twSoftBgClass} border-[#EA580C] ring-1 ring-[#EA580C]/40 text-neutral-900`
-                  : 'border-neutral-200 bg-white text-neutral-800 hover:bg-neutral-50'
+                  ? `${theme.twSoftBgClass} border-[#EA580C] dark:border-[#FB923C] ring-1 ring-[#EA580C]/40 text-neutral-900 dark:text-neutral-100`
+                  : 'border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 text-neutral-800 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800'
               }`}
             >
               <span className="flex items-center gap-1.5 min-w-0">
@@ -295,7 +296,7 @@ export function InlineColorMarkSelector({
                 <span className="truncate">{displayLabel}</span>
               </span>
               {isEditOnly && (
-                <EyeOff className="w-3 h-3 text-neutral-400 shrink-0" aria-hidden="true" />
+                <EyeOff className="w-3 h-3 text-neutral-400 dark:text-neutral-500 shrink-0" aria-hidden="true" />
               )}
             </button>
           );

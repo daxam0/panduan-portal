@@ -33,17 +33,17 @@ export interface ReviewCommentInput {
 }
 
 const STATUS_STYLE: Record<StatusReview, string> = {
-  Terbuka: 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C]',
-  Diterima: 'bg-sky-50 border-sky-200 text-sky-800',
-  Selesai: 'bg-emerald-50 border-emerald-200 text-emerald-800',
-  Ditolak: 'bg-neutral-100 border-neutral-300 text-neutral-600',
+  Terbuka: 'bg-[#FFF7ED] dark:bg-orange-950/50 border-[#FED7AA] dark:border-orange-800/70 text-[#C2410C] dark:text-orange-300',
+  Diterima: 'bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800/70 text-sky-800 dark:text-sky-300',
+  Selesai: 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300',
+  Ditolak: 'bg-neutral-100 dark:bg-neutral-800 border-neutral-300 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300',
 };
 
 const JENIS_STYLE: Record<JenisMasukanReview, string> = {
-  'Komentar Poin': 'bg-neutral-100 border-neutral-200 text-neutral-700',
-  'Tambah Poin/Sub-Poin': 'bg-emerald-50 border-emerald-200 text-emerald-800',
-  'Hapus Poin/Sub-Poin': 'bg-rose-50 border-rose-200 text-rose-800',
-  'Catatan Umum': 'bg-amber-50 border-amber-200 text-amber-800',
+  'Komentar Poin': 'bg-neutral-100 dark:bg-neutral-800 border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200',
+  'Tambah Poin/Sub-Poin': 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800/70 text-emerald-800 dark:text-emerald-300',
+  'Hapus Poin/Sub-Poin': 'bg-rose-50 dark:bg-rose-950/50 border-rose-200 dark:border-rose-800/70 text-rose-800 dark:text-rose-300',
+  'Catatan Umum': 'bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800/70 text-amber-800 dark:text-amber-300',
 };
 
 const STATUS_TITLE: Record<StatusReview, string> = {
@@ -103,14 +103,14 @@ function ReviewerCommentEditForm({
         onChange={(e) => setDraft(e.target.value)}
         placeholder="Perbarui isi komentar review..."
         aria-label="Edit isi komentar review"
-        className="w-full px-3 py-2 text-xs border border-neutral-300 rounded-lg bg-white text-neutral-800 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
+        className="w-full px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
       />
       <div className="flex items-center justify-end gap-1.5">
         <button
           type="button"
           onClick={onCancel}
           disabled={saving}
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200 text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
         >
           <X className="w-3 h-3" aria-hidden="true" />
           <span>Batal</span>
@@ -167,14 +167,14 @@ function AdminResolutionForm({
   return (
     <form
       onSubmit={handleSave}
-      className="mt-2.5 pt-2.5 border-t border-neutral-200/80 space-y-2"
+      className="mt-2.5 pt-2.5 border-t border-neutral-200/80 dark:border-neutral-800 space-y-2"
     >
       <div className="flex flex-wrap items-center gap-2">
         <select
           aria-label="Status tindak lanjut komentar"
           value={status}
           onChange={(e) => setStatus(e.target.value as StatusReview)}
-          className="px-2 py-1 text-[11px] font-medium border border-neutral-300 rounded bg-white text-neutral-800"
+          className="px-2 py-1 text-[11px] font-medium border border-neutral-300 dark:border-neutral-700 rounded bg-white dark:bg-neutral-950 text-neutral-800 dark:text-neutral-100"
         >
           <option value="Terbuka">Terbuka</option>
           <option value="Diterima">Diterima (Akan Direvisi)</option>
@@ -184,7 +184,7 @@ function AdminResolutionForm({
 
         <button
           type="submit"
-          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-neutral-900 hover:bg-neutral-800 text-white text-[11px] font-semibold cursor-pointer"
+          className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-neutral-900 dark:bg-neutral-100 hover:bg-neutral-800 dark:hover:bg-white text-white dark:text-neutral-900 text-[11px] font-semibold cursor-pointer"
         >
           <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
           <span>{savedNotice ? 'Tersimpan' : 'Simpan Status'}</span>
@@ -193,7 +193,7 @@ function AdminResolutionForm({
         <button
           type="button"
           onClick={() => onDelete(comment.review_id)}
-          className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded border border-neutral-200 hover:border-red-300 hover:bg-red-50 text-[11px] text-neutral-500 hover:text-red-700 cursor-pointer"
+          className="ml-auto inline-flex items-center gap-1 px-2 py-1 rounded border border-neutral-200 dark:border-neutral-700 hover:border-red-300 dark:hover:border-red-800 hover:bg-red-50 dark:hover:bg-red-950/40 text-[11px] text-neutral-500 dark:text-neutral-400 hover:text-red-700 dark:hover:text-red-300 cursor-pointer"
         >
           <Trash2 className="w-3 h-3" aria-hidden="true" />
           <span>Hapus</span>
@@ -204,7 +204,7 @@ function AdminResolutionForm({
         value={reply}
         onChange={(e) => setReply(e.target.value)}
         placeholder="Catatan tindak lanjut admin (opsional)..."
-        className="w-full px-2.5 py-1.5 text-xs border border-neutral-300 rounded-md bg-white text-neutral-800"
+        className="w-full px-2.5 py-1.5 text-xs border border-neutral-300 dark:border-neutral-700 rounded-md bg-white dark:bg-neutral-950 text-neutral-800 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500"
       />
     </form>
   );
@@ -274,26 +274,26 @@ export function InlinePointComments({
   };
 
   return (
-    <div className="mt-3 p-3.5 rounded-lg bg-[#FAFAFA] border border-neutral-200 space-y-3 text-xs no-print">
+    <div className="mt-3 p-3.5 rounded-lg bg-[#FAFAFA] dark:bg-neutral-950/70 border border-neutral-200 dark:border-neutral-800 space-y-3 text-xs no-print">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 text-neutral-800 font-semibold">
-          <MessageSquare className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+        <div className="flex items-center gap-1.5 text-neutral-800 dark:text-neutral-100 font-semibold">
+          <MessageSquare className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
           <span>Komentar Poin ({comments.length})</span>
-          <span className="font-normal text-neutral-500 truncate max-w-[260px]">
+          <span className="font-normal text-neutral-500 dark:text-neutral-400 truncate max-w-[260px]">
             · {targetLabel}
           </span>
         </div>
         <button
           type="button"
           onClick={onClose}
-          className="text-[11px] font-medium text-neutral-500 hover:text-neutral-900 cursor-pointer"
+          className="text-[11px] font-medium text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
         >
           Tutup
         </button>
       </div>
 
       {comments.length === 0 ? (
-        <p className="text-[11px] text-neutral-500">
+        <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
           Belum ada komentar pada butir ini.
         </p>
       ) : (
@@ -304,19 +304,19 @@ export function InlinePointComments({
             return (
               <div
                 key={c.review_id}
-                className="p-2.5 rounded-md bg-white border border-neutral-200 space-y-1.5"
+                className="p-2.5 rounded-md bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-1.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-semibold text-neutral-900">
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                       {c.nama_reviewer}
                     </span>
                     {c.jabatan_reviewer && (
-                      <span className="text-neutral-500">
+                      <span className="text-neutral-500 dark:text-neutral-400">
                         ({c.jabatan_reviewer})
                       </span>
                     )}
-                    <span className="font-mono text-[10px] text-neutral-400 tabular-nums">
+                    <span className="font-mono text-[10px] text-neutral-400 dark:text-neutral-500 tabular-nums">
                       · {formatTanggalDisplay(c.tanggal_komentar)}
                     </span>
                   </div>
@@ -325,7 +325,7 @@ export function InlinePointComments({
                       <button
                         type="button"
                         onClick={() => setEditingId(c.review_id)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-200 bg-white hover:border-[#EA580C]/50 hover:bg-[#FFF7ED] text-[10px] font-semibold text-neutral-600 hover:text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:border-[#EA580C]/50 hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 text-[10px] font-semibold text-neutral-600 dark:text-neutral-300 hover:text-[#C2410C] dark:hover:text-orange-300 whitespace-nowrap shrink-0 cursor-pointer"
                         title="Edit komentar (hanya selama status masih Terbuka)"
                       >
                         <Pencil className="w-2.5 h-2.5" aria-hidden="true" />
@@ -343,19 +343,19 @@ export function InlinePointComments({
                     onCancel={() => setEditingId(null)}
                   />
                 ) : (
-                  <p className="text-xs text-neutral-800 whitespace-pre-line leading-relaxed">
+                  <p className="text-xs text-neutral-800 dark:text-neutral-200 whitespace-pre-line leading-relaxed">
                     {c.isi_komentar}
                   </p>
                 )}
 
               {c.catatan_admin && (
-                <div className="p-2 rounded bg-neutral-50 border border-neutral-200 text-[11px] text-neutral-700 flex items-start gap-1.5">
+                <div className="p-2 rounded bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 text-[11px] text-neutral-700 dark:text-neutral-300 flex items-start gap-1.5">
                   <CornerDownRight
-                    className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5"
+                    className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <div>
-                    <span className="font-semibold text-neutral-900">
+                    <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                       Balasan Admin:{' '}
                     </span>
                     <span className="whitespace-pre-line">{c.catatan_admin}</span>
@@ -377,13 +377,13 @@ export function InlinePointComments({
       )}
 
       {isReviewMode && (
-        <form onSubmit={handleSubmit} className="space-y-2 pt-1 border-t border-neutral-200">
+        <form onSubmit={handleSubmit} className="space-y-2 pt-1 border-t border-neutral-200 dark:border-neutral-800">
           <textarea
             rows={2}
             value={text}
             onChange={(e) => setText(e.target.value)}
             placeholder={`Tulis catatan revisi atau pertanyaan untuk "${targetLabel}" sebagai ${reviewerSession?.nama || 'Reviewer'}...`}
-            className="w-full px-3 py-2 text-xs border border-neutral-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
+            className="w-full px-3 py-2 text-xs border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
           />
           <div className="flex justify-end">
             <button
@@ -593,20 +593,20 @@ export function DocumentReviewPanel({
   return (
     <section
       aria-label="Panel Review & Usulan Dokumen"
-      className="border border-[#FED7AA] bg-[#FFF7ED]/40 rounded-xl p-5 space-y-5 no-print"
+      className="border border-[#FED7AA] dark:border-orange-900/60 bg-[#FFF7ED]/40 dark:bg-orange-950/20 rounded-xl p-5 space-y-5 no-print"
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FED7AA]/70 pb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#FED7AA]/70 dark:border-orange-900/50 pb-3.5">
         <div className="space-y-0.5">
-          <h2 className="text-sm font-bold text-neutral-900 flex items-center gap-2">
-            <MessageSquarePlus className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
+          <h2 className="text-sm font-bold text-neutral-900 dark:text-neutral-100 flex items-center gap-2">
+            <MessageSquarePlus className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
             <span>Catatan Review &amp; Usulan Struktur Dokumen</span>
           </h2>
-          <p className="text-xs text-neutral-600">
+          <p className="text-xs text-neutral-600 dark:text-neutral-400">
             Hanya terlihat pada Mode Review &amp; Mode Edit. Reviewer dapat memberi masukan keseluruhan maupun saran tambah/hapus poin secara terstruktur.
           </p>
         </div>
 
-        <div className="flex items-center gap-1 bg-white border border-neutral-200 rounded-lg p-1 text-xs">
+        <div className="flex items-center gap-1 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg p-1 text-xs">
           {(
             [
               { id: 'Semua', label: `Semua (${comments.length})` },
@@ -621,7 +621,7 @@ export function DocumentReviewPanel({
               className={`px-2.5 py-1 rounded-md font-medium whitespace-nowrap cursor-pointer transition-colors ${
                 filterTab === tab.id
                   ? 'bg-[#EA580C] text-white font-semibold'
-                  : 'text-neutral-600 hover:bg-neutral-100'
+                  : 'text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800'
               }`}
             >
               {tab.label}
@@ -634,15 +634,15 @@ export function DocumentReviewPanel({
       {isReviewMode && (
         <form
           onSubmit={handleSubmitOverall}
-          className="bg-white border border-neutral-200 rounded-xl p-4 space-y-3 text-xs"
+          className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-3 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-neutral-900">
+            <span className="font-semibold text-neutral-900 dark:text-neutral-100">
               Tambah Komentar Keseluruhan / Usulan Poin
             </span>
             {reviewerSession && (
-              <span className="text-[11px] text-neutral-500">
-                Pengirim: <strong className="text-neutral-800">{reviewerSession.nama}</strong>
+              <span className="text-[11px] text-neutral-500 dark:text-neutral-400">
+                Pengirim: <strong className="text-neutral-800 dark:text-neutral-100">{reviewerSession.nama}</strong>
                 {reviewerSession.jabatan ? ` · ${reviewerSession.jabatan}` : ''}
               </span>
             )}
@@ -652,7 +652,7 @@ export function DocumentReviewPanel({
             <div>
               <label
                 htmlFor="rev-jenis-masukan"
-                className="block font-semibold text-neutral-700 mb-1"
+                className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
               >
                 Jenis Masukan
               </label>
@@ -664,7 +664,7 @@ export function DocumentReviewPanel({
                   setJenisMasukan(next);
                   setTargetItemId('SECTION_ALL');
                 }}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
               >
                 <option value="Catatan Umum">Catatan Umum Keseluruhan</option>
                 <option value="Tambah Poin/Sub-Poin">
@@ -681,7 +681,7 @@ export function DocumentReviewPanel({
               <div>
                 <label
                   htmlFor="rev-bab-tujuan"
-                  className="block font-semibold text-neutral-700 mb-1"
+                  className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
                 >
                   Bab / Sub-Bab Tujuan
                 </label>
@@ -692,7 +692,7 @@ export function DocumentReviewPanel({
                     setTargetSectionId(e.target.value);
                     setTargetItemId('SECTION_ALL');
                   }}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+                  className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
                 >
                   {flatSections.map(({ node, depth }) => (
                     <option key={node.section_id} value={node.section_id}>
@@ -714,7 +714,7 @@ export function DocumentReviewPanel({
             <div>
               <label
                 htmlFor="rev-item-sasaran"
-                className="block font-semibold text-neutral-700 mb-1"
+                className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
               >
                 Poin / Sub-Bab yang Diusulkan Dihapus
               </label>
@@ -722,7 +722,7 @@ export function DocumentReviewPanel({
                 id="rev-item-sasaran"
                 value={targetItemId}
                 onChange={(e) => setTargetItemId(e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
               >
                 <option value="SECTION_ALL">
                   Seluruh Bab/Sub-Bab: {selectedSection.kode_label}. {selectedSection.judul_bagian}
@@ -739,7 +739,7 @@ export function DocumentReviewPanel({
           <div>
             <label
               htmlFor="rev-isi-komentar"
-              className="block font-semibold text-neutral-700 mb-1"
+              className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
             >
               {jenisMasukan === 'Tambah Poin/Sub-Poin'
                 ? 'Draf Poin / Sub-Poin Baru yang Diusulkan'
@@ -759,7 +759,7 @@ export function DocumentReviewPanel({
                     ? 'Jelaskan mengapa poin atau sub-bab tersebut perlu dihapus atau digabung...'
                     : 'Tuliskan ringkasan masukan keseluruhan dokumen (alur, konsistensi aturan, atau kelengkapan)...'
               }
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
             />
           </div>
 
@@ -778,7 +778,7 @@ export function DocumentReviewPanel({
 
       {/* List of All Comments for This Document */}
       {filteredComments.length === 0 ? (
-        <div className="p-4 rounded-lg bg-white border border-neutral-200 text-xs text-neutral-500 text-center">
+        <div className="p-4 rounded-lg bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 text-xs text-neutral-500 dark:text-neutral-400 text-center">
           Belum ada catatan review pada kategori ini. Klik ikon komentar di tiap poin/bab atau kirim masukan keseluruhan di atas.
         </div>
       ) : (
@@ -790,7 +790,7 @@ export function DocumentReviewPanel({
             return (
               <article
                 key={c.review_id}
-                className="p-3.5 rounded-xl bg-white border border-neutral-200 space-y-2 text-xs"
+                className="p-3.5 rounded-xl bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 space-y-2 text-xs"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -806,13 +806,13 @@ export function DocumentReviewPanel({
                               : undefined
                           )
                         }
-                        className="font-semibold text-[#EA580C] hover:underline text-left cursor-pointer"
+                        className="font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline text-left cursor-pointer"
                         title="Loncat ke lokasi target di dokumen"
                       >
                         {c.target_label}
                       </button>
                     ) : (
-                      <span className="font-semibold text-neutral-800">
+                      <span className="font-semibold text-neutral-800 dark:text-neutral-100">
                         {c.target_label}
                       </span>
                     )}
@@ -822,7 +822,7 @@ export function DocumentReviewPanel({
                       <button
                         type="button"
                         onClick={() => setEditingId(c.review_id)}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-200 bg-white hover:border-[#EA580C]/50 hover:bg-[#FFF7ED] text-[11px] font-semibold text-neutral-600 hover:text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:border-[#EA580C]/50 hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 text-[11px] font-semibold text-neutral-600 dark:text-neutral-300 hover:text-[#C2410C] dark:hover:text-orange-300 whitespace-nowrap shrink-0 cursor-pointer"
                         title="Edit komentar (hanya selama status masih Terbuka)"
                       >
                         <Pencil className="w-3 h-3" aria-hidden="true" />
@@ -840,13 +840,13 @@ export function DocumentReviewPanel({
                     onCancel={() => setEditingId(null)}
                   />
                 ) : (
-                  <p className="text-xs sm:text-[13px] text-neutral-800 whitespace-pre-line leading-relaxed">
+                  <p className="text-xs sm:text-[13px] text-neutral-800 dark:text-neutral-200 whitespace-pre-line leading-relaxed">
                     {c.isi_komentar}
                   </p>
                 )}
 
-                <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500">
-                  <span className="font-semibold text-neutral-700">
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-neutral-500 dark:text-neutral-400">
+                  <span className="font-semibold text-neutral-700 dark:text-neutral-200">
                     {c.nama_reviewer}
                   </span>
                   {c.jabatan_reviewer && <span>({c.jabatan_reviewer})</span>}
@@ -857,13 +857,13 @@ export function DocumentReviewPanel({
                 </div>
 
                 {c.catatan_admin && (
-                  <div className="p-2.5 rounded-lg bg-neutral-50 border border-neutral-200 text-xs text-neutral-700 flex items-start gap-2">
+                  <div className="p-2.5 rounded-lg bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 text-xs text-neutral-700 dark:text-neutral-300 flex items-start gap-2">
                     <CornerDownRight
-                      className="w-3.5 h-3.5 text-[#EA580C] shrink-0 mt-0.5"
+                      className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
                     <div>
-                      <span className="font-semibold text-neutral-900">
+                      <span className="font-semibold text-neutral-900 dark:text-neutral-100">
                         Tindak Lanjut Admin:{' '}
                       </span>
                       <span className="whitespace-pre-line">{c.catatan_admin}</span>

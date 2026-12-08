@@ -87,7 +87,7 @@ function renderAstNodes(
               e.stopPropagation();
               onOpenDocLink?.(node.docId!, node.sectionId);
             }}
-            className="inline text-left text-[#C2410C] hover:text-[#9A3412] underline decoration-[#EA580C]/60 underline-offset-2 font-medium cursor-pointer transition-colors"
+            className="inline text-left text-[#C2410C] dark:text-[#FB923C] hover:text-[#9A3412] dark:hover:text-[#FDBA74] underline decoration-[#EA580C]/60 dark:decoration-[#FB923C]/70 underline-offset-2 font-medium cursor-pointer transition-colors"
           >
             {children}
           </button>
@@ -97,7 +97,7 @@ function renderAstNodes(
         return (
           <ol
             key={key}
-            className={`list-decimal pl-5 space-y-1 marker:font-mono marker:text-[11px] marker:font-semibold marker:text-neutral-500 ${alignClass}`.trim()}
+            className={`list-decimal pl-5 space-y-1 marker:font-mono marker:text-[11px] marker:font-semibold marker:text-neutral-500 dark:marker:text-neutral-400 ${alignClass}`.trim()}
           >
             {children}
           </ol>
@@ -106,7 +106,7 @@ function renderAstNodes(
         return (
           <ul
             key={key}
-            className={`list-disc pl-5 space-y-1 marker:text-neutral-500 ${alignClass}`.trim()}
+            className={`list-disc pl-5 space-y-1 marker:text-neutral-500 dark:marker:text-neutral-400 ${alignClass}`.trim()}
           >
             {children}
           </ul>

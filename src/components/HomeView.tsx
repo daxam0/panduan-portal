@@ -51,7 +51,6 @@ interface HomeViewProps {
   onKategoriChange?: (kat: 'Semua' | KategoriMenu) => void;
   onOpenDocument: (docId: string, focusSectionId?: string, focusItemId?: string) => void;
   onOpenNewDocModal: () => void;
-  onImportSampleSaSyllabus: () => void;
   onOpenOrgConfig: () => void;
   onOpenDuplicateModal: (doc: MasterDokumen) => void;
   onDeleteDocument: (doc: MasterDokumen) => void;
@@ -66,7 +65,6 @@ export function HomeView({
   onKategoriChange,
   onOpenDocument,
   onOpenNewDocModal,
-  onImportSampleSaSyllabus,
   onOpenOrgConfig,
   onOpenDuplicateModal,
   onDeleteDocument,
@@ -229,25 +227,25 @@ export function HomeView({
   return (
     <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-8 sm:py-10 space-y-8">
       {/* Hero Header & Search Bar Positioned Directly Underneath */}
-      <section className="border-b border-neutral-200 pb-8 space-y-5">
+      <section className="border-b border-neutral-200 dark:border-neutral-800 pb-8 space-y-5">
         <div className="max-w-3xl space-y-3">
           <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-x-2.5 gap-y-1 text-xs">
-            <span className="font-semibold tracking-wide text-[#EA580C]">
+            <span className="font-semibold tracking-wide text-[#EA580C] dark:text-[#FB923C]">
               PT Sinar Bintang Buana · Standar Operasional
             </span>
-            <span aria-hidden="true" className="hidden sm:inline text-neutral-300">
+            <span aria-hidden="true" className="hidden sm:inline text-neutral-300 dark:text-neutral-700">
               /
             </span>
-            <span className="font-mono tabular-nums text-neutral-500">
-              {visibleDocs.length} Dokumen Aktif · {visibleSectionCount} Bab & Sub-Bab
+            <span className="font-mono tabular-nums text-neutral-500 dark:text-neutral-400">
+              {visibleDocs.length} Dokumen Aktif · {visibleSectionCount} Bab &amp; Sub-Bab
             </span>
           </div>
 
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-[1.15] text-neutral-900 text-balance">
-            Portal Panduan Digital & e-Book Operasional
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-[1.15] text-neutral-900 dark:text-neutral-100 text-balance">
+            Portal Panduan Digital &amp; e-Book Operasional
           </h1>
 
-          <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+          <p className="text-sm sm:text-base text-neutral-600 dark:text-neutral-300 leading-relaxed">
             Pusat acuan resmi Uraian Jabatan, SOP Alur Kerja, Skrip Panduan Pelayanan, Product Knowledge, serta pedoman lainnya.
           </p>
         </div>
@@ -258,7 +256,7 @@ export function HomeView({
             <div
               role="tablist"
               aria-label="Pilih mode pencarian atau tanya panduan"
-              className="inline-flex items-center gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-lg"
+              className="inline-flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg"
             >
               <button
                 type="button"
@@ -267,8 +265,8 @@ export function HomeView({
                 onClick={() => setHeroInputMode('search')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
                   effectiveHeroMode === 'search'
-                    ? 'bg-white text-neutral-900 shadow-xs font-semibold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-white dark:bg-neutral-800 text-neutral-900 dark:text-neutral-100 shadow-xs font-semibold'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
                 <Search className="w-3.5 h-3.5" aria-hidden="true" />
@@ -281,8 +279,8 @@ export function HomeView({
                 onClick={() => setHeroInputMode('ask')}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
                   effectiveHeroMode === 'ask'
-                    ? 'bg-white text-[#EA580C] shadow-xs font-semibold'
-                    : 'text-neutral-600 hover:text-neutral-900'
+                    ? 'bg-white dark:bg-neutral-800 text-[#EA580C] dark:text-[#FB923C] shadow-xs font-semibold'
+                    : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                 }`}
               >
                 <Compass className="w-3.5 h-3.5" aria-hidden="true" />
@@ -298,7 +296,7 @@ export function HomeView({
               </label>
               <div className="relative flex items-center">
                 <Search
-                  className="w-4 h-4 text-neutral-400 absolute left-3.5 pointer-events-none"
+                  className="w-4 h-4 text-neutral-400 dark:text-neutral-500 absolute left-3.5 pointer-events-none"
                   aria-hidden="true"
                 />
                 <input
@@ -307,14 +305,14 @@ export function HomeView({
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Cari judul dokumen, kode, bab, skrip FAQ, atau langkah SOP..."
-                  className="w-full pl-10 pr-10 py-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors"
+                  className="w-full pl-10 pr-10 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:bg-white dark:focus:bg-neutral-950 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] dark:focus:border-[#FB923C] transition-colors"
                 />
                 {hasSearch && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Hapus kata kunci pencarian"
-                    className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                    className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
                   >
                     <X className="w-4 h-4" aria-hidden="true" />
                   </button>
@@ -335,7 +333,7 @@ export function HomeView({
                 </label>
                 <div className="relative flex-1 min-w-0 flex items-center">
                   <Compass
-                    className="w-4 h-4 text-[#EA580C] absolute left-3.5 pointer-events-none"
+                    className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] absolute left-3.5 pointer-events-none"
                     aria-hidden="true"
                   />
                   <input
@@ -344,7 +342,7 @@ export function HomeView({
                     value={askInput}
                     onChange={(e) => setAskInput(e.target.value)}
                     placeholder="Tulis pertanyaan apa saja, misal: bagaimana prosedur retur atau tugas buka toko..."
-                    className="w-full pl-10 pr-9 py-3 bg-neutral-50 border border-neutral-300 rounded-xl text-sm text-neutral-900 placeholder:text-neutral-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors"
+                    className="w-full pl-10 pr-9 py-3 bg-neutral-50 dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-xl text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:bg-white dark:focus:bg-neutral-950 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] dark:focus:border-[#FB923C] transition-colors"
                   />
                   {askInput.trim().length > 0 && (
                     <button
@@ -354,7 +352,7 @@ export function HomeView({
                         setAskResult(null);
                       }}
                       aria-label="Hapus pertanyaan"
-                      className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                      className="absolute right-2.5 p-1 text-neutral-400 hover:text-neutral-700 dark:hover:text-neutral-200 cursor-pointer"
                     >
                       <X className="w-4 h-4" aria-hidden="true" />
                     </button>
@@ -379,8 +377,10 @@ export function HomeView({
                 />
               )}
 
-              <p className="text-xs text-neutral-500 leading-relaxed pt-0.5">
-                <span className="font-semibold text-neutral-700">Tahap Uji Coba (Demo)</span>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 leading-relaxed pt-0.5">
+                <span className="font-semibold text-neutral-700 dark:text-neutral-200">
+                  Tahap Uji Coba (Demo)
+                </span>
                 {' · '}
                 Fitur Tanya Panduan (AI) ini masih dalam tahap pengembangan dan penyempurnaan berkala. Untuk kepastian acuan operasional resmi, mohon tetap merujuk pada dokumen panduan asli di portal.
               </p>
@@ -393,7 +393,7 @@ export function HomeView({
       {effectiveHeroMode === 'ask' && askResult && (
         <section
           aria-label="Hasil rujukan Tanya Panduan"
-          className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-6"
+          className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 sm:p-6"
         >
           <GuideAssistantResultView
             result={askResult}
@@ -413,21 +413,21 @@ export function HomeView({
       {hasSearch && (
         <section
           aria-label="Hasil pencarian global"
-          className="bg-white border border-neutral-200 rounded-xl p-5 sm:p-6 space-y-4"
+          className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 sm:p-6 space-y-4"
         >
-          <div className="flex items-center justify-between gap-4 border-b border-neutral-200 pb-3">
+          <div className="flex items-center justify-between gap-4 border-b border-neutral-200 dark:border-neutral-800 pb-3">
             <div>
-              <h2 className="text-base font-semibold text-neutral-900">
+              <h2 className="text-base font-semibold text-neutral-900 dark:text-neutral-100">
                 Hasil Pencarian untuk &ldquo;{searchQuery}&rdquo;
               </h2>
-              <p className="text-xs text-neutral-500 mt-0.5 tabular-nums">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5 tabular-nums">
                 Ditemukan pada {searchResults.length} dokumen
               </p>
             </div>
             <button
               type="button"
               onClick={() => setSearchQuery('')}
-              className="text-xs font-medium text-neutral-600 hover:text-neutral-900 cursor-pointer"
+              className="text-xs font-medium text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 cursor-pointer"
             >
               Tutup Hasil
             </button>
@@ -435,26 +435,26 @@ export function HomeView({
 
           {searchResults.length === 0 ? (
             <div className="py-8 text-center space-y-2">
-              <p className="text-sm font-medium text-neutral-700">
+              <p className="text-sm font-medium text-neutral-700 dark:text-neutral-200">
                 Tidak ada konten yang cocok dengan kata kunci tersebut.
               </p>
-              <p className="text-xs text-neutral-500">
-                Coba ubah kata kunci atau atur filter Kategori & Jabatan ke &ldquo;Semua&rdquo;.
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Coba ubah kata kunci atau atur filter Kategori &amp; Jabatan ke &ldquo;Semua&rdquo;.
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-neutral-200">
+            <div className="divide-y divide-neutral-200 dark:divide-neutral-800">
               {searchResults.map(({ document, matches }) => (
                 <div key={document.doc_id} className="py-4 first:pt-1 last:pb-1 space-y-2.5">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <button
                       type="button"
                       onClick={() => onOpenDocument(document.doc_id)}
-                      className="text-left font-semibold text-sm sm:text-base text-neutral-900 hover:text-[#EA580C] cursor-pointer transition-colors"
+                      className="text-left font-semibold text-sm sm:text-base text-neutral-900 dark:text-neutral-100 hover:text-[#EA580C] dark:hover:text-[#FB923C] cursor-pointer transition-colors"
                     >
                       {document.judul_dokumen}
                     </button>
-                    <span className="text-xs font-mono text-neutral-500 tabular-nums">
+                    <span className="text-xs font-mono text-neutral-500 dark:text-neutral-400 tabular-nums">
                       {document.kode_dokumen} · {document.jabatan_terkait}
                     </span>
                   </div>
@@ -466,19 +466,19 @@ export function HomeView({
                         onClick={() =>
                           onOpenDocument(document.doc_id, m.sectionId || undefined, m.itemId)
                         }
-                        className="text-left p-3.5 rounded-lg bg-neutral-50 hover:bg-[#FFF7ED]/70 border border-neutral-200 hover:border-[#FED7AA] transition-colors cursor-pointer space-y-1"
+                        className="text-left p-3.5 rounded-lg bg-neutral-50 dark:bg-neutral-800/70 hover:bg-[#FFF7ED]/70 dark:hover:bg-orange-950/40 border border-neutral-200 dark:border-neutral-700 hover:border-[#FED7AA] dark:hover:border-orange-800 transition-colors cursor-pointer space-y-1"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-medium text-[#EA580C] truncate">
+                          <span className="font-medium text-[#EA580C] dark:text-[#FB923C] truncate">
                             {m.sectionLabel}
                           </span>
                           {m.isUpdated && (
-                            <span className="text-[11px] font-semibold text-[#C2410C] shrink-0">
+                            <span className="text-[11px] font-semibold text-[#C2410C] dark:text-[#FB923C] shrink-0">
                               Diperbarui
                             </span>
                           )}
                         </div>
-                        <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-neutral-600 dark:text-neutral-300 line-clamp-2 leading-relaxed">
                           {m.snippet}
                         </p>
                       </button>
@@ -493,13 +493,13 @@ export function HomeView({
 
       {/* Filter Toolbar & Edit Action */}
       <section aria-label="Filter dan katalog dokumen" className="space-y-8">
-        <div className="space-y-3.5 border-b border-neutral-200 pb-4">
+        <div className="space-y-3.5 border-b border-neutral-200 dark:border-neutral-800 pb-4">
           <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
             {/* Category Segmented Filter — fills available horizontal space */}
             <div
               role="tablist"
               aria-label="Filter kategori panduan"
-              className="w-full flex-1 min-w-0 flex items-center gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-lg overflow-x-auto"
+              className="w-full flex-1 min-w-0 flex items-center gap-1 p-1 bg-neutral-100 dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-lg overflow-x-auto"
             >
               {kategoriOptions.map((kat) => {
                 const active = kategoriFilter === kat;
@@ -512,8 +512,8 @@ export function HomeView({
                     onClick={() => setKategoriFilter(kat)}
                     className={`flex-1 min-w-max px-3.5 py-2 text-xs font-medium rounded-md whitespace-nowrap text-center transition-colors cursor-pointer ${
                       active
-                        ? 'bg-white text-[#EA580C] shadow-xs font-semibold'
-                        : 'text-neutral-600 hover:text-neutral-900'
+                        ? 'bg-white dark:bg-neutral-800 text-[#EA580C] dark:text-[#FB923C] shadow-xs font-semibold'
+                        : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
                     }`}
                   >
                     {kat}
@@ -527,17 +527,10 @@ export function HomeView({
                 <button
                   type="button"
                   onClick={onOpenOrgConfig}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-800 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  <Building2 className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                  <Building2 className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                   <span>Konfigurasi Kategori &amp; Posisi</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={onImportSampleSaSyllabus}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  <span>Impor Contoh Silabus SA</span>
                 </button>
                 <button
                   type="button"
@@ -559,7 +552,7 @@ export function HomeView({
                 <div className="flex items-center gap-2 min-w-0">
                   <label
                     htmlFor="bagian-filter"
-                    className="w-14 shrink-0 text-xs font-medium text-neutral-600 whitespace-nowrap"
+                    className="w-14 shrink-0 text-xs font-medium text-neutral-600 dark:text-neutral-400 whitespace-nowrap"
                   >
                     Bagian:
                   </label>
@@ -573,7 +566,7 @@ export function HomeView({
                         setDivisiFilter('Semua');
                         setJabatanFilter('Semua');
                       }}
-                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg text-neutral-900 hover:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors truncate cursor-pointer"
+                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 hover:border-neutral-400 dark:hover:border-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] dark:focus:border-[#FB923C] transition-colors truncate cursor-pointer"
                     >
                       <option value="Semua">Semua Bagian</option>
                       {bagianOptions.map((bag) => (
@@ -592,7 +585,7 @@ export function HomeView({
                 <div className="flex items-center gap-2 min-w-0">
                   <label
                     htmlFor="divisi-filter"
-                    className="w-14 shrink-0 text-xs font-medium text-neutral-600 whitespace-nowrap"
+                    className="w-14 shrink-0 text-xs font-medium text-neutral-600 dark:text-neutral-400 whitespace-nowrap"
                   >
                     Divisi:
                   </label>
@@ -604,7 +597,7 @@ export function HomeView({
                         setDivisiFilter(e.target.value);
                         setJabatanFilter('Semua');
                       }}
-                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg text-neutral-900 hover:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors truncate cursor-pointer"
+                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 hover:border-neutral-400 dark:hover:border-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] dark:focus:border-[#FB923C] transition-colors truncate cursor-pointer"
                     >
                       <option value="Semua">Semua Divisi</option>
                       {divisiOptions.map((div) => (
@@ -623,7 +616,7 @@ export function HomeView({
                 <div className="flex items-center gap-2 min-w-0">
                   <label
                     htmlFor="jabatan-filter"
-                    className="w-14 shrink-0 text-xs font-medium text-neutral-600 whitespace-nowrap"
+                    className="w-14 shrink-0 text-xs font-medium text-neutral-600 dark:text-neutral-400 whitespace-nowrap"
                   >
                     Jabatan:
                   </label>
@@ -634,7 +627,7 @@ export function HomeView({
                       onChange={(e) =>
                         setJabatanFilter(e.target.value as 'Semua' | JabatanTerkait)
                       }
-                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white border border-neutral-300 rounded-lg text-neutral-900 hover:border-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] transition-colors truncate cursor-pointer"
+                      className="w-full appearance-none pl-3 pr-8 py-2 text-xs font-medium bg-white dark:bg-neutral-900 border border-neutral-300 dark:border-neutral-700 rounded-lg text-neutral-900 dark:text-neutral-100 hover:border-neutral-400 dark:hover:border-neutral-600 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] dark:focus:border-[#FB923C] transition-colors truncate cursor-pointer"
                     >
                       <option value="Semua">Semua Jabatan</option>
                       {jabatanOptions.map((jab) => (
@@ -663,15 +656,15 @@ export function HomeView({
                     setDivisiFilter('Semua');
                     setJabatanFilter('Semua');
                   }}
-                  className="self-start lg:self-auto text-xs font-medium text-[#EA580C] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  className="self-start lg:self-auto text-xs font-medium text-[#EA580C] dark:text-[#FB923C] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Reset Filter
                 </button>
               )}
             </div>
 
-            <div className="text-xs text-neutral-500 tabular-nums hidden xl:block whitespace-nowrap shrink-0">
-              Menampilkan <strong className="text-neutral-900">{searchResults.length}</strong> dari {visibleDocs.length} dokumen
+            <div className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums hidden xl:block whitespace-nowrap shrink-0">
+              Menampilkan <strong className="text-neutral-900 dark:text-neutral-100">{searchResults.length}</strong> dari {visibleDocs.length} dokumen
             </div>
           </div>
         </div>
@@ -681,22 +674,22 @@ export function HomeView({
           {/* Document Catalog */}
           <div className="lg:col-span-8 xl:col-span-9 space-y-5">
             <div className="flex items-baseline justify-between">
-              <h2 className="text-xl font-semibold tracking-tight text-neutral-900">
+              <h2 className="text-xl font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
                 Pustaka Dokumen Operasional
               </h2>
-              <span className="text-xs text-neutral-500 tabular-nums xl:hidden">
+              <span className="text-xs text-neutral-500 dark:text-neutral-400 tabular-nums xl:hidden">
                 {searchResults.length} dokumen
               </span>
             </div>
 
             {searchResults.length === 0 ? (
-              <div className="bg-white border border-neutral-200 rounded-xl p-10 text-center space-y-3">
+              <div className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-10 text-center space-y-3">
                 {visibleDocs.length === 0 ? (
                   <>
-                    <p className="text-sm font-semibold text-neutral-900">
+                    <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100">
                       Belum ada dokumen operasional.
                     </p>
-                    <p className="text-xs text-neutral-600 max-w-md mx-auto leading-relaxed">
+                    <p className="text-xs text-neutral-600 dark:text-neutral-400 max-w-md mx-auto leading-relaxed">
                       {isEditMode
                         ? 'Mulai buat dokumen Jobdesk, SOP Alur Kerja, Panduan FAQ, Silabus, atau lampiran PDF Google Drive baru Anda dari awal.'
                         : 'Dokumen operasional akan tampil di sini setelah diterbitkan oleh tim pusat.'}
@@ -711,19 +704,12 @@ export function HomeView({
                           <FilePlus2 className="w-3.5 h-3.5" aria-hidden="true" />
                           <span>Buat Dokumen Pertama</span>
                         </button>
-                        <button
-                          type="button"
-                          onClick={onImportSampleSaSyllabus}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-800 cursor-pointer transition-colors"
-                        >
-                          <span>Impor Contoh Silabus SA (T-SA)</span>
-                        </button>
                       </div>
                     )}
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-medium text-neutral-700">
+                    <p className="text-sm font-medium text-neutral-700 dark:text-neutral-200">
                       Belum ada dokumen pada filter Kategori / Bagian / Divisi / Jabatan ini.
                     </p>
                     <button
@@ -735,7 +721,7 @@ export function HomeView({
                         setJabatanFilter('Semua');
                         setSearchQuery('');
                       }}
-                      className="px-4 py-2 text-xs font-medium border border-neutral-300 rounded-lg hover:bg-neutral-50 cursor-pointer"
+                      className="px-4 py-2 text-xs font-medium border border-neutral-300 dark:border-neutral-700 text-neutral-800 dark:text-neutral-200 rounded-lg hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
                     >
                       Tampilkan Semua Dokumen
                     </button>
@@ -763,25 +749,25 @@ export function HomeView({
                   return (
                     <article
                       key={document.doc_id}
-                      className="bg-white border border-neutral-200 rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-neutral-300 transition-colors"
+                      className="bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-neutral-300 dark:hover:border-neutral-700 transition-colors"
                     >
                       <div className="space-y-2.5">
                         {/* Unboxed Metadata Line */}
                         <div className="flex items-center justify-between gap-2 text-xs">
                           <span
                             title={`${document.kode_dokumen} · ${document.versi_revisi}`}
-                            className="font-mono text-neutral-500 tabular-nums truncate min-w-0"
+                            className="font-mono text-neutral-500 dark:text-neutral-400 tabular-nums truncate min-w-0"
                           >
                             {document.kode_dokumen} · {document.versi_revisi}
                           </span>
                           <div className="flex items-center gap-2 shrink-0 whitespace-nowrap">
                             {canViewDrafts && !isDocumentPublished(document) && (
-                              <span className="font-semibold tracking-wide uppercase text-amber-700">
+                              <span className="font-semibold tracking-wide uppercase text-amber-700 dark:text-amber-400">
                                 DRAFT
                               </span>
                             )}
                             {openReviewCount > 0 && (
-                              <span className="inline-flex items-center gap-1 font-semibold text-[#C2410C] tabular-nums">
+                              <span className="inline-flex items-center gap-1 font-semibold text-[#C2410C] dark:text-[#FB923C] tabular-nums">
                                 <MessageSquare className="w-3 h-3" aria-hidden="true" />
                                 <span>{openReviewCount} review</span>
                               </span>
@@ -790,8 +776,8 @@ export function HomeView({
                               <span
                                 className={`font-semibold tracking-wide uppercase ${
                                   document.status_badge === 'BARU'
-                                    ? 'text-[#EA580C]'
-                                    : 'text-[#C2410C]'
+                                    ? 'text-[#EA580C] dark:text-[#FB923C]'
+                                    : 'text-[#C2410C] dark:text-[#FB923C]'
                                 }`}
                               >
                                 {document.status_badge}
@@ -800,25 +786,25 @@ export function HomeView({
                           </div>
                         </div>
 
-                        <h3 className="text-lg font-semibold leading-snug text-neutral-900">
+                        <h3 className="text-lg font-semibold leading-snug text-neutral-900 dark:text-neutral-100">
                           <button
                             type="button"
                             onClick={() => onOpenDocument(document.doc_id)}
-                            className="text-left hover:text-[#EA580C] transition-colors cursor-pointer"
+                            className="text-left hover:text-[#EA580C] dark:hover:text-[#FB923C] transition-colors cursor-pointer"
                           >
                             {document.judul_dokumen}
                           </button>
                         </h3>
 
-                        <p className="text-xs text-neutral-600 line-clamp-2 leading-relaxed">
+                        <p className="text-xs text-neutral-600 dark:text-neutral-400 line-clamp-2 leading-relaxed">
                           {stripRichTextTags(document.catatan_pembuka) ||
                             document.alur_singkat ||
                             `Panduan resmi kategori ${document.kategori_menu} untuk ${document.jabatan_terkait}.`}
                         </p>
                       </div>
 
-                      <div className="pt-3 border-t border-neutral-100 flex items-center justify-between gap-2">
-                        <div className="text-xs text-neutral-500 truncate">
+                      <div className="pt-3 border-t border-neutral-100 dark:border-neutral-800 flex items-center justify-between gap-2">
+                        <div className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
                           <span>{document.bagian || 'Toko'}</span>
                           <span aria-hidden="true"> · </span>
                           <span>{document.divisi}</span>
@@ -829,7 +815,7 @@ export function HomeView({
                           {document.pdf_url && (
                             <>
                               <span aria-hidden="true"> · </span>
-                              <span className="text-[#EA580C] font-medium">PDF Tersemat</span>
+                              <span className="text-[#EA580C] dark:text-[#FB923C] font-medium">PDF Tersemat</span>
                             </>
                           )}
                         </div>
@@ -842,7 +828,7 @@ export function HomeView({
                                 onClick={() => onOpenDuplicateModal(document)}
                                 aria-label={`Duplikat ${document.judul_dokumen}`}
                                 title="Duplikat Dokumen"
-                                className="p-1.5 rounded-md text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer"
+                                className="p-1.5 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
                               >
                                 <Copy className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -851,7 +837,7 @@ export function HomeView({
                                 onClick={() => onDeleteDocument(document)}
                                 aria-label={`Hapus ${document.judul_dokumen}`}
                                 title="Hapus Dokumen"
-                                className="p-1.5 rounded-md text-neutral-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                                className="p-1.5 rounded-md text-neutral-500 dark:text-neutral-400 hover:text-red-700 dark:hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/40 cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                               </button>
@@ -876,8 +862,8 @@ export function HomeView({
                               title="Unduh PDF (Portrait / Landscape)"
                               className={`inline-flex items-center gap-0.5 p-1.5 rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 ${
                                 isDownloadMenuOpen
-                                  ? 'bg-[#FFF7ED] text-[#EA580C]'
-                                  : 'text-neutral-500 hover:text-[#EA580C] hover:bg-[#FFF7ED]'
+                                  ? 'bg-[#FFF7ED] dark:bg-orange-950/60 text-[#EA580C] dark:text-[#FB923C]'
+                                  : 'text-neutral-500 dark:text-neutral-400 hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40'
                               }`}
                             >
                               <Download className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -891,9 +877,9 @@ export function HomeView({
                               <div
                                 role="menu"
                                 aria-label={`Pilih orientasi PDF untuk ${document.judul_dokumen}`}
-                                className="absolute right-0 mt-1.5 w-52 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40"
+                                className="absolute right-0 mt-1.5 w-52 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg py-1.5 z-40"
                               >
-                                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                                   Orientasi Kertas A4
                                 </div>
                                 <button
@@ -903,18 +889,18 @@ export function HomeView({
                                     e.stopPropagation();
                                     handleQuickDownloadPdf(document, 'portrait');
                                   }}
-                                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                                 >
                                   <span className="flex items-center gap-2">
                                     <span
-                                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 dark:border-neutral-500 bg-neutral-50 dark:bg-neutral-800 shrink-0"
                                       aria-hidden="true"
                                     />
-                                    <span className="text-xs font-medium text-neutral-900">
+                                    <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                                       Portrait (A4 Tegak)
                                     </span>
                                   </span>
-                                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                                  <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
                                     210×297
                                   </span>
                                 </button>
@@ -925,18 +911,18 @@ export function HomeView({
                                     e.stopPropagation();
                                     handleQuickDownloadPdf(document, 'landscape');
                                   }}
-                                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                                 >
                                   <span className="flex items-center gap-2">
                                     <span
-                                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 dark:border-neutral-500 bg-neutral-50 dark:bg-neutral-800 shrink-0"
                                       aria-hidden="true"
                                     />
-                                    <span className="text-xs font-medium text-neutral-900">
+                                    <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                                       Landscape (A4 Mendatar)
                                     </span>
                                   </span>
-                                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                                  <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
                                     297×210
                                   </span>
                                 </button>
@@ -946,7 +932,7 @@ export function HomeView({
                           <button
                             type="button"
                             onClick={() => onOpenDocument(document.doc_id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#EA580C] hover:bg-[#FFF7ED] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                           >
                             <span>{isReviewMode ? 'Buka & Review' : 'Lihat'}</span>
                           </button>
@@ -960,29 +946,29 @@ export function HomeView({
           </div>
 
           {/* What's New / Info Pembaruan Terbaru */}
-          <aside className="lg:col-span-4 xl:col-span-3 bg-white border border-neutral-200 rounded-xl p-5 space-y-4">
-            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+          <aside className="lg:col-span-4 xl:col-span-3 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-3">
               <div className="flex items-center gap-2">
-                <History className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
-                <h2 className="text-base font-semibold tracking-tight text-neutral-900">
+                <History className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                <h2 className="text-base font-semibold tracking-tight text-neutral-900 dark:text-neutral-100">
                   Info Pembaruan Terbaru
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={onOpenChangelog}
-                className="text-xs font-medium text-[#EA580C] hover:text-[#C2410C] hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                className="text-xs font-medium text-[#EA580C] dark:text-[#FB923C] hover:text-[#C2410C] dark:hover:text-[#FDBA74] hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 Semua Log
               </button>
             </div>
 
             {latestLogs.length === 0 ? (
-              <p className="text-xs text-neutral-500 py-4">
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 py-4">
                 Belum ada riwayat perubahan yang tercatat.
               </p>
             ) : (
-              <ol className="divide-y divide-neutral-100">
+              <ol className="divide-y divide-neutral-100 dark:divide-neutral-800">
                 {latestLogs.map((log: LogPerubahan) => (
                   <li key={log.log_id} className="py-3.5 first:pt-1 last:pb-1">
                     <button
@@ -990,18 +976,18 @@ export function HomeView({
                       onClick={() => onOpenDocument(log.doc_id)}
                       className="w-full text-left group space-y-1 cursor-pointer"
                     >
-                      <div className="flex items-center justify-between gap-2 text-xs text-neutral-500">
+                      <div className="flex items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
                         <span className="font-mono tabular-nums">
                           {formatTanggalDisplay(log.tanggal_update)} · {log.versi_revisi}
                         </span>
-                        <span className="font-medium text-[#EA580C]">
+                        <span className="font-medium text-[#EA580C] dark:text-[#FB923C]">
                           {log.jenis_perubahan}
                         </span>
                       </div>
-                      <p className="text-sm font-semibold text-neutral-900 group-hover:text-[#EA580C] transition-colors">
+                      <p className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 group-hover:text-[#EA580C] dark:group-hover:text-[#FB923C] transition-colors">
                         {log.judul_dokumen}
                       </p>
-                      <p className="text-xs text-neutral-600 leading-relaxed line-clamp-2">
+                      <p className="text-xs text-neutral-600 dark:text-neutral-400 leading-relaxed line-clamp-2">
                         {log.ringkasan_perubahan}
                       </p>
                     </button>

@@ -326,7 +326,7 @@ export function DocumentReader({
   };
 
   return (
-    <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
+    <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
       {/* Top Action Bar — Strictly 1 line across Mobile, Tablet, and Desktop */}
       <div className="flex items-center justify-between gap-1 sm:gap-2 mb-6 no-print flex-nowrap min-w-0">
         <button
@@ -334,7 +334,7 @@ export function DocumentReader({
           onClick={onBack}
           aria-label="Kembali ke Pustaka Dokumen"
           title="Kembali ke Pustaka Dokumen"
-          className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-0 xl:py-0 rounded-lg xl:rounded-none border border-neutral-300 xl:border-0 bg-white xl:bg-transparent text-xs sm:text-sm font-medium text-neutral-600 hover:text-[#EA580C] hover:bg-neutral-50 xl:hover:bg-transparent whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-0 xl:py-0 rounded-lg xl:rounded-none border border-neutral-300 dark:border-neutral-700 xl:border-0 bg-white dark:bg-neutral-900 xl:bg-transparent dark:xl:bg-transparent text-xs sm:text-sm font-medium text-neutral-600 dark:text-neutral-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:bg-neutral-50 dark:hover:bg-neutral-800 xl:hover:bg-transparent dark:xl:hover:bg-transparent whitespace-nowrap shrink-0 cursor-pointer transition-colors"
         >
           <ArrowLeft className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
           <span className="hidden sm:inline 2xl:hidden">Kembali</span>
@@ -347,7 +347,7 @@ export function DocumentReader({
             onClick={() => setMobileTocOpen((v) => !v)}
             aria-label={`Daftar Isi (${flatToc.length})`}
             title={`Daftar Isi (${flatToc.length})`}
-            className="lg:hidden inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+            className="lg:hidden inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
           >
             <ListTree className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
             <span className="hidden md:inline tabular-nums">
@@ -361,9 +361,9 @@ export function DocumentReader({
               onClick={() => setAssistantOpen(true)}
               aria-label="Tanya Panduan (AI)"
               title="Tanya Panduan dengan akun Gemini pribadi Anda"
-              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-3 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] hover:bg-[#FFEDD5] text-xs font-semibold text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-3 rounded-lg border border-[#FED7AA] dark:border-orange-800 bg-[#FFF7ED] dark:bg-orange-950/60 hover:bg-[#FFEDD5] dark:hover:bg-orange-950 text-xs font-semibold text-[#C2410C] dark:text-[#FB923C] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
             >
-              <Compass className="w-3.5 h-3.5 shrink-0 text-[#EA580C]" aria-hidden="true" />
+              <Compass className="w-3.5 h-3.5 shrink-0 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
               <span className="hidden sm:inline lg:hidden">Tanya</span>
               <span className="hidden lg:inline">Tanya Panduan</span>
             </button>
@@ -379,8 +379,8 @@ export function DocumentReader({
                 reviewPanelOpen
                   ? 'bg-[#EA580C] border-[#EA580C] text-white'
                   : openReviewCount > 0
-                    ? 'bg-[#FFF7ED] border-[#FED7AA] text-[#C2410C] hover:bg-[#FFEDD5]'
-                    : 'bg-white border-neutral-300 text-neutral-900 hover:bg-neutral-50'
+                    ? 'bg-[#FFF7ED] dark:bg-orange-950/60 border-[#FED7AA] dark:border-orange-800 text-[#C2410C] dark:text-[#FB923C] hover:bg-[#FFEDD5] dark:hover:bg-orange-950'
+                    : 'bg-white dark:bg-neutral-900 border-neutral-300 dark:border-neutral-700 text-neutral-900 dark:text-neutral-100 hover:bg-neutral-50 dark:hover:bg-neutral-800'
               }`}
             >
               <MessageSquare className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -405,41 +405,41 @@ export function DocumentReader({
               aria-expanded={pdfMenuOpen}
               aria-label="Download PDF (A4)"
               title="Download PDF format rapi kertas A4 (Portrait / Landscape)"
-              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
             >
-              <Download className="w-3.5 h-3.5 text-[#EA580C] shrink-0" aria-hidden="true" />
+              <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
               <span className="hidden sm:inline lg:hidden">PDF</span>
               <span className="hidden lg:inline">
                 {isExportingPdf ? 'Membuat PDF...' : 'Download PDF'}
               </span>
-              <ChevronDown className="w-3 h-3 text-neutral-500 shrink-0" aria-hidden="true" />
+              <ChevronDown className="w-3 h-3 text-neutral-500 dark:text-neutral-400 shrink-0" aria-hidden="true" />
             </button>
 
             {pdfMenuOpen && (
               <div
                 role="menu"
                 aria-label="Pilih orientasi PDF A4"
-                className="absolute right-0 mt-1.5 w-52 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40"
+                className="absolute right-0 mt-1.5 w-52 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg py-1.5 z-40"
               >
-                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                   Orientasi Kertas A4
                 </div>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => handleDownloadPdf('portrait')}
-                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <span
-                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 dark:border-neutral-500 bg-neutral-50 dark:bg-neutral-800 shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="text-xs font-medium text-neutral-900">
+                    <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                       Portrait (A4 Tegak)
                     </span>
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
                     210×297
                   </span>
                 </button>
@@ -447,18 +447,18 @@ export function DocumentReader({
                   type="button"
                   role="menuitem"
                   onClick={() => handleDownloadPdf('landscape')}
-                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <span
-                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 dark:border-neutral-500 bg-neutral-50 dark:bg-neutral-800 shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="text-xs font-medium text-neutral-900">
+                    <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                       Landscape (A4 Mendatar)
                     </span>
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
                     297×210
                   </span>
                 </button>
@@ -473,9 +473,9 @@ export function DocumentReader({
               disabled={isExportingExcel}
               aria-label="Ekspor Excel (.xlsx)"
               title="Ekspor Panduan ke Excel (.xlsx)"
-              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-emerald-300 bg-emerald-50/70 hover:bg-emerald-100/80 text-xs font-medium text-emerald-900 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50/70 dark:bg-emerald-950/50 hover:bg-emerald-100/80 dark:hover:bg-emerald-950 text-xs font-medium text-emerald-900 dark:text-emerald-200 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
             >
-              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 shrink-0" aria-hidden="true" />
+              <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" aria-hidden="true" />
               <span className="hidden md:inline lg:hidden">Excel</span>
               <span className="hidden lg:inline">
                 {isExportingExcel ? 'Mengekspor...' : 'Ekspor Excel'}
@@ -495,40 +495,40 @@ export function DocumentReader({
               aria-expanded={printMenuOpen}
               aria-label="Cetak Dokumen (A4)"
               title="Cetak format rapi kertas A4 (Portrait / Landscape)"
-              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
+              className="inline-flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60 transition-colors"
             >
               <Printer className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="hidden lg:inline">
                 {isPreparingPrint ? 'Menyiapkan...' : 'Cetak'}
               </span>
-              <ChevronDown className="w-3 h-3 text-neutral-500 shrink-0" aria-hidden="true" />
+              <ChevronDown className="w-3 h-3 text-neutral-500 dark:text-neutral-400 shrink-0" aria-hidden="true" />
             </button>
 
             {printMenuOpen && (
               <div
                 role="menu"
                 aria-label="Pilih orientasi cetak A4"
-                className="absolute right-0 mt-1.5 w-52 bg-white border border-neutral-200 rounded-xl shadow-lg py-1.5 z-40"
+                className="absolute right-0 mt-1.5 w-52 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-700 rounded-xl shadow-lg py-1.5 z-40"
               >
-                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400">
+                <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">
                   Orientasi Cetak A4
                 </div>
                 <button
                   type="button"
                   role="menuitem"
                   onClick={() => handlePrintPdf('portrait')}
-                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <span
-                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      className="inline-block w-3 h-4 rounded-[2px] border border-neutral-400 dark:border-neutral-500 bg-neutral-50 dark:bg-neutral-800 shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="text-xs font-medium text-neutral-900">
+                    <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                       Portrait (A4 Tegak)
                     </span>
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
                     210×297
                   </span>
                 </button>
@@ -536,18 +536,18 @@ export function DocumentReader({
                   type="button"
                   role="menuitem"
                   onClick={() => handlePrintPdf('landscape')}
-                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  className="w-full px-3 py-2 text-left hover:bg-[#FFF7ED] dark:hover:bg-orange-950/50 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <span
-                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 bg-neutral-50 shrink-0"
+                      className="inline-block w-4 h-3 rounded-[2px] border border-neutral-400 dark:border-neutral-500 bg-neutral-50 dark:bg-neutral-800 shrink-0"
                       aria-hidden="true"
                     />
-                    <span className="text-xs font-medium text-neutral-900">
+                    <span className="text-xs font-medium text-neutral-900 dark:text-neutral-100">
                       Landscape (A4 Mendatar)
                     </span>
                   </span>
-                  <span className="text-[10px] font-mono tabular-nums text-neutral-400">
+                  <span className="text-[10px] font-mono tabular-nums text-neutral-400 dark:text-neutral-500">
                     297×210
                   </span>
                 </button>
@@ -562,7 +562,7 @@ export function DocumentReader({
                 onClick={() => onEditDocMeta(doc)}
                 aria-label="Edit Info Dokumen"
                 title="Edit Info Dokumen"
-                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <Edit3 className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden xl:inline 2xl:hidden">Edit Info</span>
@@ -575,11 +575,11 @@ export function DocumentReader({
                 title="Atur arti & visibilitas 7 penanda warna dokumen ini"
                 className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   configuredLegendCount > 0
-                    ? 'border-[#FED7AA] bg-[#FFF7ED] hover:bg-[#FFEDD5] text-[#C2410C]'
-                    : 'border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-900'
+                    ? 'border-[#FED7AA] dark:border-orange-800 bg-[#FFF7ED] dark:bg-orange-950/60 hover:bg-[#FFEDD5] dark:hover:bg-orange-950 text-[#C2410C] dark:text-[#FB923C]'
+                    : 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-900 dark:text-neutral-100'
                 }`}
               >
-                <Palette className="w-3.5 h-3.5 shrink-0 text-[#EA580C]" aria-hidden="true" />
+                <Palette className="w-3.5 h-3.5 shrink-0 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                 <span className="hidden xl:inline 2xl:hidden">Legenda</span>
                 <span className="hidden 2xl:inline">Legenda Warna</span>
                 {configuredLegendCount > 0 && (
@@ -593,7 +593,7 @@ export function DocumentReader({
                 onClick={() => onDuplicateDoc(doc)}
                 aria-label="Duplikat Dokumen"
                 title="Duplikat Dokumen"
-                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                className="inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
                 <Copy className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                 <span className="hidden xl:inline">Duplikat</span>
@@ -611,8 +611,8 @@ export function DocumentReader({
                 }
                 className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-1.5 xl:px-2.5 rounded-lg border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                   isDocumentPublished(doc)
-                    ? 'border-neutral-300 bg-white hover:bg-neutral-50 text-neutral-700'
-                    : 'border-emerald-600 bg-emerald-50 hover:bg-emerald-100 text-emerald-800'
+                    ? 'border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-neutral-700 dark:text-neutral-200'
+                    : 'border-emerald-600 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-950 text-emerald-800 dark:text-emerald-200'
                 }`}
               >
                 {isDocumentPublished(doc) ? (
@@ -648,17 +648,17 @@ export function DocumentReader({
       {mobileTocOpen && (
         <nav
           aria-label="Daftar Isi Dokumen Seluler"
-          className="lg:hidden mb-6 bg-white border border-neutral-200 rounded-xl p-4 space-y-2 no-print"
+          className="lg:hidden mb-6 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 space-y-2 no-print"
         >
-          <div className="flex items-center justify-between border-b border-neutral-200 pb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
+          <div className="flex items-center justify-between border-b border-neutral-200 dark:border-neutral-800 pb-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-300">
               Daftar Isi Otomatis
             </span>
             {isEditMode && (
               <button
                 type="button"
                 onClick={() => onAddRootSection(doc.doc_id)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] cursor-pointer"
               >
                 <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Bab Baru</span>
@@ -672,9 +672,9 @@ export function DocumentReader({
                   type="button"
                   onClick={() => jumpToSection(node.section_id)}
                   style={{ paddingLeft: `${depth * 14 + 8}px` }}
-                  className="w-full text-left py-1.5 pr-2 text-xs text-neutral-700 hover:text-[#EA580C] hover:bg-neutral-50 rounded cursor-pointer"
+                  className="w-full text-left py-1.5 pr-2 text-xs text-neutral-700 dark:text-neutral-300 hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:bg-neutral-50 dark:hover:bg-neutral-800 rounded cursor-pointer"
                 >
-                  <span className="font-mono font-semibold text-[#EA580C] mr-1.5">
+                  <span className="font-mono font-semibold text-[#EA580C] dark:text-[#FB923C] mr-1.5">
                     {node.kode_label}.
                   </span>
                   <span>{node.judul_bagian}</span>
@@ -688,11 +688,11 @@ export function DocumentReader({
       {/* Main 2-Column e-Book Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Desktop Sticky TOC Sidebar */}
-        <aside className="hidden lg:block lg:col-span-3 sticky top-24 bg-white border border-neutral-200 rounded-xl p-5 space-y-4 no-print">
-          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 pb-3">
+        <aside className="hidden lg:block lg:col-span-3 sticky top-24 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 space-y-4 no-print">
+          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-3">
             <div className="flex items-center gap-2">
-              <BookMarked className="w-4 h-4 text-[#EA580C]" aria-hidden="true" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
+              <BookMarked className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-200">
                 Daftar Isi
               </h2>
             </div>
@@ -700,7 +700,7 @@ export function DocumentReader({
               <button
                 type="button"
                 onClick={() => onAddRootSection(doc.doc_id)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline cursor-pointer"
               >
                 <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Bab Baru</span>
@@ -709,7 +709,7 @@ export function DocumentReader({
           </div>
 
           {flatToc.length === 0 ? (
-            <p className="text-xs text-neutral-500">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400">
               Dokumen belum memiliki bab.
             </p>
           ) : (
@@ -721,13 +721,13 @@ export function DocumentReader({
                       type="button"
                       onClick={() => jumpToSection(node.section_id)}
                       style={{ paddingLeft: `${depth * 14 + 6}px` }}
-                      className={`w-full text-left py-1.5 pr-2 rounded-md text-xs transition-colors cursor-pointer hover:bg-[#FFF7ED] hover:text-[#C2410C] ${
+                      className={`w-full text-left py-1.5 pr-2 rounded-md text-xs transition-colors cursor-pointer hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 hover:text-[#C2410C] dark:hover:text-[#FB923C] ${
                         depth === 0
-                          ? 'font-semibold text-neutral-900'
-                          : 'font-normal text-neutral-600'
+                          ? 'font-semibold text-neutral-900 dark:text-neutral-100'
+                          : 'font-normal text-neutral-600 dark:text-neutral-400'
                       }`}
                     >
-                      <span className="font-mono text-[#EA580C] mr-1.5 tabular-nums">
+                      <span className="font-mono text-[#EA580C] dark:text-[#FB923C] mr-1.5 tabular-nums">
                         {node.kode_label}.
                       </span>
                       <span>{node.judul_bagian}</span>
@@ -740,18 +740,18 @@ export function DocumentReader({
         </aside>
 
         {/* e-Book Document Canvas */}
-        <article className="lg:col-span-9 bg-white border border-neutral-200 rounded-xl p-6 sm:p-8 lg:p-10 space-y-8">
+        <article className="lg:col-span-9 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 sm:p-8 lg:p-10 space-y-8">
           {/* Document Cover / Metadata Header */}
-          <header className="space-y-5 border-b border-neutral-200 pb-6">
+          <header className="space-y-5 border-b border-neutral-200 dark:border-neutral-800 pb-6">
             {(isEditMode || isReviewMode) && !isDocumentPublished(doc) && (
-              <div className="px-3.5 py-2.5 rounded-lg border border-amber-200 bg-amber-50/75 text-xs text-amber-900 leading-relaxed no-print">
+              <div className="px-3.5 py-2.5 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/75 dark:bg-amber-950/40 text-xs text-amber-900 dark:text-amber-200 leading-relaxed no-print">
                 <strong className="font-semibold">Status: Draft (Belum Publish)</strong> —
                 Perubahan otomatis tersimpan ke database/Spreadsheet, namun dokumen ini hanya tampil di Mode Edit &amp; Mode Review hingga tombol{' '}
                 <strong className="font-semibold">Publish</strong> atau{' '}
                 <strong className="font-semibold">Publish &amp; Catat Log</strong> diklik.
               </div>
             )}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
               <span>
                 {doc.kategori_menu === doc.tipe_template
                   ? doc.kategori_menu
@@ -762,7 +762,9 @@ export function DocumentReader({
                     {' · '}
                     <span
                       className={`font-semibold ${
-                        isDocumentPublished(doc) ? 'text-emerald-700' : 'text-amber-700'
+                        isDocumentPublished(doc)
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-amber-700 dark:text-amber-400'
                       }`}
                     >
                       {isDocumentPublished(doc) ? 'Terbit (Mode Lihat)' : 'DRAFT'}
@@ -770,57 +772,57 @@ export function DocumentReader({
                   </>
                 )}
               </span>
-              <span className="font-mono tabular-nums text-[#EA580C] font-semibold">
+              <span className="font-mono tabular-nums text-[#EA580C] dark:text-[#FB923C] font-semibold">
                 {doc.kode_dokumen} · {doc.versi_revisi}
               </span>
             </div>
 
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 leading-tight text-balance">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 dark:text-neutral-100 leading-tight text-balance">
               {doc.judul_dokumen}
             </h1>
 
             <dl className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 text-xs">
               <div>
-                <dt className="text-neutral-500">Divisi</dt>
-                <dd className="font-medium text-neutral-900 mt-0.5">{doc.divisi}</dd>
+                <dt className="text-neutral-500 dark:text-neutral-400">Divisi</dt>
+                <dd className="font-medium text-neutral-900 dark:text-neutral-100 mt-0.5">{doc.divisi}</dd>
               </div>
               <div>
-                <dt className="text-neutral-500">Tanggal Berlaku</dt>
-                <dd className="font-mono tabular-nums font-medium text-neutral-900 mt-0.5">
+                <dt className="text-neutral-500 dark:text-neutral-400">Tanggal Berlaku</dt>
+                <dd className="font-mono tabular-nums font-medium text-neutral-900 dark:text-neutral-100 mt-0.5">
                   {formatTanggalDisplay(doc.tanggal_berlaku)}
                 </dd>
               </div>
               <div>
-                <dt className="text-neutral-500">Dibuat Oleh</dt>
-                <dd className="font-medium text-neutral-900 mt-0.5">{doc.dibuat_oleh}</dd>
+                <dt className="text-neutral-500 dark:text-neutral-400">Dibuat Oleh</dt>
+                <dd className="font-medium text-neutral-900 dark:text-neutral-100 mt-0.5">{doc.dibuat_oleh}</dd>
               </div>
               <div>
-                <dt className="text-neutral-500">Disetujui Oleh</dt>
-                <dd className="font-medium text-neutral-900 mt-0.5">{doc.disetujui_oleh}</dd>
+                <dt className="text-neutral-500 dark:text-neutral-400">Disetujui Oleh</dt>
+                <dd className="font-medium text-neutral-900 dark:text-neutral-100 mt-0.5">{doc.disetujui_oleh}</dd>
               </div>
             </dl>
           </header>
 
           {/* Opening Notes (5S / Disclaimer PIC / Cross References) */}
           {doc.catatan_pembuka && (
-            <div className="p-4 sm:p-5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-1.5">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#EA580C]">
-                Prinsip Dasar & Catatan Pembuka
+            <div className="p-4 sm:p-5 rounded-xl bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 space-y-1.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-[#EA580C] dark:text-[#FB923C]">
+                Prinsip Dasar &amp; Catatan Pembuka
               </h2>
               <RichTextContent
                 content={doc.catatan_pembuka}
-                className="text-sm text-neutral-700"
+                className="text-sm text-neutral-700 dark:text-neutral-200"
               />
             </div>
           )}
 
           {/* Quick Workflow Summary (if SOP or present) */}
           {doc.alur_singkat && (
-            <div className="p-4 sm:p-5 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-600">
+            <div className="p-4 sm:p-5 rounded-xl bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 space-y-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-600 dark:text-neutral-300">
                 Alur Kerja Ringkas
               </h2>
-              <p className="text-sm font-medium text-neutral-900 leading-relaxed">
+              <p className="text-sm font-medium text-neutral-900 dark:text-neutral-100 leading-relaxed">
                 {doc.alur_singkat}
               </p>
             </div>
@@ -830,16 +832,16 @@ export function DocumentReader({
           {embeddedPdfUrl && (
             <section
               aria-label="Lampiran File PDF Google Drive"
-              className="border border-neutral-200 rounded-xl overflow-hidden bg-white no-print"
+              className="border border-neutral-200 dark:border-neutral-700 rounded-xl overflow-hidden bg-white dark:bg-neutral-900 no-print"
             >
-              <div className="px-4 py-3 bg-neutral-50 border-b border-neutral-200 flex flex-wrap items-center justify-between gap-2">
+              <div className="px-4 py-3 bg-neutral-50 dark:bg-neutral-800/80 border-b border-neutral-200 dark:border-neutral-700 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
-                  <FileText className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
+                  <FileText className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
-                    <h2 className="text-xs font-semibold text-neutral-900">
+                    <h2 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                       Lampiran Dokumen PDF (Google Drive)
                     </h2>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
                       Pastikan akses tautan Google Drive diatur &ldquo;Anyone with the link — Viewer&rdquo;.
                     </p>
                   </div>
@@ -849,7 +851,7 @@ export function DocumentReader({
                     <button
                       type="button"
                       onClick={() => setPdfTall((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {pdfTall ? (
                         <>
@@ -867,7 +869,7 @@ export function DocumentReader({
                   <button
                     type="button"
                     onClick={() => setPdfExpanded((v) => !v)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-100 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-600 bg-white dark:bg-neutral-900 hover:bg-neutral-100 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {pdfExpanded ? (
                       <>
@@ -888,7 +890,7 @@ export function DocumentReader({
                 <iframe
                   src={embeddedPdfUrl}
                   title={`Lampiran PDF ${doc.judul_dokumen}`}
-                  className={`w-full border-0 bg-neutral-50 transition-all ${
+                  className={`w-full border-0 bg-neutral-50 dark:bg-neutral-900 transition-all ${
                     pdfTall ? 'h-[82vh]' : 'h-[560px]'
                   }`}
                   allow="autoplay"
@@ -919,12 +921,12 @@ export function DocumentReader({
           {visibleLegendEntries.length > 0 && (
             <section
               aria-label="Legenda Penanda Warna Butir & Baris"
-              className="p-4 rounded-xl bg-neutral-50/80 border border-neutral-200 space-y-2.5"
+              className="p-4 rounded-xl bg-neutral-50/80 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 space-y-2.5"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5">
-                  <Palette className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
-                  <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700">
+                  <Palette className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-200">
                     Legenda Penanda Warna Butir &amp; Baris
                   </h2>
                 </div>
@@ -932,7 +934,7 @@ export function DocumentReader({
                   <button
                     type="button"
                     onClick={() => onOpenColorLegend(doc)}
-                    className="text-xs font-semibold text-[#EA580C] hover:underline cursor-pointer no-print"
+                    className="text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline cursor-pointer no-print"
                   >
                     Atur Legenda
                   </button>
@@ -962,14 +964,14 @@ export function DocumentReader({
 
           {/* Mode Edit Helper Bar */}
           {isEditMode && (
-            <div className="p-3.5 rounded-xl bg-neutral-50 border border-dashed border-neutral-300 flex flex-wrap items-center justify-between gap-3">
-              <span className="text-xs text-neutral-600">
+            <div className="p-3.5 rounded-xl bg-neutral-50 dark:bg-neutral-800/60 border border-dashed border-neutral-300 dark:border-neutral-700 flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-neutral-600 dark:text-neutral-300">
                 Susun bab, sub-bab bertingkat, dan butir isi langsung di bawah ini.
               </span>
               <button
                 type="button"
                 onClick={() => onAddRootSection(doc.doc_id)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-neutral-100 hover:bg-neutral-800 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-xs font-semibold cursor-pointer"
               >
                 <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Tambah Bab Utama</span>
@@ -980,8 +982,8 @@ export function DocumentReader({
           {/* Dynamic Recursive Sections */}
           {sectionTree.length === 0 ? (
             (!embeddedPdfUrl || isEditMode) && (
-              <div className="py-12 text-center space-y-3 border border-dashed border-neutral-300 rounded-xl">
-                <p className="text-sm text-neutral-600">
+              <div className="py-12 text-center space-y-3 border border-dashed border-neutral-300 dark:border-neutral-700 rounded-xl">
+                <p className="text-sm text-neutral-600 dark:text-neutral-300">
                   Dokumen ini belum memiliki struktur Bab / Sub-Bab.
                 </p>
                 {isEditMode && (
@@ -1060,18 +1062,19 @@ export function DocumentReader({
 
       {printFallback && (
         <div
+          data-no-tts="true"
           role="dialog"
           aria-modal="true"
           aria-label="Pratinjau Cetak PDF A4"
           className="fixed inset-0 z-50 bg-neutral-950/60 flex items-center justify-center p-4 no-print"
         >
-          <div className="bg-white rounded-xl border border-neutral-200 shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
-            <div className="px-4 py-3 border-b border-neutral-200 flex items-center justify-between gap-3">
+          <div className="bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-800 shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
+            <div className="px-4 py-3 border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <h3 className="text-sm font-semibold text-neutral-900 truncate">
+                <h3 className="text-sm font-semibold text-neutral-900 dark:text-neutral-100 truncate">
                   Pratinjau Cetak PDF (A4)
                 </h3>
-                <p className="text-xs text-neutral-500 truncate">
+                <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
                   Gunakan tombol Cetak pada penampil PDF atau simpan salinan PDF.
                 </p>
               </div>
@@ -1079,15 +1082,15 @@ export function DocumentReader({
                 <a
                   href={printFallback.url}
                   download={printFallback.filename}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-900 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-800 hover:bg-neutral-50 dark:hover:bg-neutral-700 text-xs font-medium text-neutral-900 dark:text-neutral-100 whitespace-nowrap"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                  <Download className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                   <span>Simpan PDF</span>
                 </a>
                 <button
                   type="button"
                   onClick={closePrintFallback}
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-medium cursor-pointer"
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-neutral-900 dark:bg-neutral-100 hover:bg-neutral-800 dark:hover:bg-neutral-200 text-white dark:text-neutral-900 text-xs font-medium cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Tutup</span>
@@ -1097,7 +1100,7 @@ export function DocumentReader({
             <iframe
               src={printFallback.url}
               title="Pratinjau Cetak PDF A4"
-              className="w-full flex-1 border-0 bg-neutral-100"
+              className="w-full flex-1 border-0 bg-neutral-100 dark:bg-neutral-950"
             />
           </div>
         </div>
@@ -1106,6 +1109,7 @@ export function DocumentReader({
       {isViewOnlyMode && !assistantOpen && (
         <button
           type="button"
+          data-no-tts="true"
           onClick={() => setAssistantOpen(true)}
           aria-label="Buka asisten Tanya Panduan"
           className="fixed bottom-4 right-4 z-30 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold shadow-lg transition-colors cursor-pointer no-print"
@@ -1129,6 +1133,6 @@ export function DocumentReader({
           }}
         />
       )}
-    </div>
+    </main>
   );
 }

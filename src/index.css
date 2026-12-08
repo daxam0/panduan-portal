@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
@@ -25,6 +26,142 @@
   }
 }
 
+/* Accessibility: Dyslexia-Friendly Font */
+html.a11y-dyslexia,
+html.a11y-dyslexia body {
+  font-family: "OpenDyslexic", "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif !important;
+  letter-spacing: 0.025em;
+  word-spacing: 0.08em;
+}
+
+html.a11y-dyslexia main p,
+html.a11y-dyslexia main li,
+html.a11y-dyslexia main td,
+html.a11y-dyslexia main th {
+  line-height: 1.8;
+}
+
+/* Accessibility: Readable Spacing */
+html.a11y-spacing main p,
+html.a11y-spacing main li,
+html.a11y-spacing main td,
+html.a11y-spacing main blockquote {
+  line-height: 1.95 !important;
+  letter-spacing: 0.02em;
+  word-spacing: 0.06em;
+}
+
+html.a11y-spacing main p + p,
+html.a11y-spacing main li + li {
+  margin-top: 0.65rem;
+}
+
+/* Accessibility: Highlight Links & Interactive Actions */
+html.a11y-highlight-links a,
+html.a11y-highlight-links [data-doc-id],
+html.a11y-highlight-links main button:not([data-no-highlight]) {
+  text-decoration: underline !important;
+  text-underline-offset: 3px;
+  outline: 2px solid rgba(234, 88, 12, 0.55);
+  outline-offset: 2px;
+}
+
+html.dark.a11y-highlight-links a,
+html.dark.a11y-highlight-links [data-doc-id],
+html.dark.a11y-highlight-links main button:not([data-no-highlight]) {
+  outline-color: rgba(251, 146, 60, 0.7);
+}
+
+/* Accessibility: Highlight Section Headers */
+html.a11y-highlight-headers main h1,
+html.a11y-highlight-headers main h2,
+html.a11y-highlight-headers main h3,
+html.a11y-highlight-headers main h4 {
+  background-color: rgba(255, 237, 213, 0.72);
+  border-left: 4px solid #EA580C;
+  padding: 0.25rem 0.65rem;
+  border-radius: 0.375rem;
+}
+
+html.dark.a11y-highlight-headers main h1,
+html.dark.a11y-highlight-headers main h2,
+html.dark.a11y-highlight-headers main h3,
+html.dark.a11y-highlight-headers main h4 {
+  background-color: rgba(154, 52, 18, 0.32);
+  border-left-color: #FB923C;
+}
+
+/* Accessibility: High Contrast Mode */
+html.a11y-high-contrast body {
+  background-color: #FFFFFF !important;
+  color: #000000 !important;
+}
+
+html.dark.a11y-high-contrast body {
+  background-color: #000000 !important;
+  color: #FFFFFF !important;
+}
+
+html.a11y-high-contrast * {
+  border-color: #171717;
+}
+
+html.dark.a11y-high-contrast * {
+  border-color: #E5E5E5;
+}
+
+html.a11y-high-contrast p,
+html.a11y-high-contrast span,
+html.a11y-high-contrast td,
+html.a11y-high-contrast th,
+html.a11y-high-contrast li {
+  font-weight: 500;
+}
+
+html.a11y-high-contrast mark {
+  outline: 1.5px solid #000000;
+  color: #000000 !important;
+}
+
+/* Accessibility: Invert Colors */
+html.a11y-invert {
+  filter: invert(1) hue-rotate(180deg);
+  background-color: #FFFFFF;
+}
+
+html.a11y-invert img,
+html.a11y-invert video,
+html.a11y-invert iframe,
+html.a11y-invert [data-no-invert] {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Accessibility: Enhanced Keyboard Focus Ring */
+html.a11y-focus-ring *:focus-visible {
+  outline: 3px solid #EA580C !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 5px rgba(234, 88, 12, 0.2) !important;
+}
+
+html.dark.a11y-focus-ring *:focus-visible {
+  outline-color: #FB923C !important;
+  box-shadow: 0 0 0 5px rgba(251, 146, 60, 0.28) !important;
+}
+
+/* Accessibility: Reduce Motion */
+html.a11y-reduce-motion {
+  scroll-behavior: auto !important;
+}
+
+html.a11y-reduce-motion *,
+html.a11y-reduce-motion *::before,
+html.a11y-reduce-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -35,6 +172,24 @@
   @page {
     size: A4;
     margin: 14mm;
+  }
+
+  html {
+    font-size: 100% !important;
+    filter: none !important;
+    color-scheme: light !important;
+    background: #FFFFFF !important;
+  }
+
+  body {
+    background: #FFFFFF !important;
+    color: #171717 !important;
+  }
+
+  html.a11y-invert img,
+  html.a11y-invert video,
+  html.a11y-invert iframe {
+    filter: none !important;
   }
 
   header,

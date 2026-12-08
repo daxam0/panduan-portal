@@ -95,25 +95,26 @@ function ModalFrame({
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-title"
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-[2px]"
+      data-no-tts="true"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 dark:bg-black/70 backdrop-blur-[2px]"
     >
       <div
-        className={`bg-white border border-neutral-200 rounded-xl shadow-lg w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto`}
+        className={`bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl shadow-lg w-full ${maxWidthClass} max-h-[90vh] overflow-y-auto`}
       >
-        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-neutral-200">
+        <div className="flex items-start justify-between gap-4 px-5 py-4 border-b border-neutral-200 dark:border-neutral-800">
           <div>
-            <h2 id="modal-title" className="text-lg font-semibold text-neutral-900">
+            <h2 id="modal-title" className="text-lg font-semibold text-neutral-900 dark:text-neutral-100">
               {title}
             </h2>
             {subtitle && (
-              <p className="text-xs text-neutral-500 mt-0.5">{subtitle}</p>
+              <p className="text-xs text-neutral-500 dark:text-neutral-400 mt-0.5">{subtitle}</p>
             )}
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Tutup dialog"
-            className="p-1.5 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+            className="p-1.5 rounded-lg text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -168,13 +169,13 @@ export function PasswordModal({
         <div className="space-y-1.5">
           <label
             htmlFor="edit-password-input"
-            className="block text-xs font-semibold text-neutral-700"
+            className="block text-xs font-semibold text-neutral-700 dark:text-neutral-200"
           >
             Password Admin Operasional
           </label>
           <div className="relative flex items-center">
             <KeyRound
-              className="w-4 h-4 text-neutral-400 absolute left-3 pointer-events-none"
+              className="w-4 h-4 text-neutral-400 dark:text-neutral-500 absolute left-3 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -184,7 +185,7 @@ export function PasswordModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan password..."
-              className="w-full pl-9 pr-10 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+              className="w-full pl-9 pr-10 py-2.5 text-sm bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
             />
             <button
               type="button"
@@ -192,7 +193,7 @@ export function PasswordModal({
               aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
               aria-pressed={showPassword}
               title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-              className="absolute right-2.5 p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+              className="absolute right-2.5 p-1 rounded-md text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
               {showPassword ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -202,7 +203,7 @@ export function PasswordModal({
             </button>
           </div>
           {!hasGasConnection && (
-            <p className="text-[11px] text-neutral-500">
+            <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
               Mode penyimpanan lokal aktif. Anda dapat mengatur sandi kustom lewat environment server atau menghubungkan Google Apps Script.
             </p>
           )}
@@ -211,7 +212,7 @@ export function PasswordModal({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800"
+            className="flex items-start gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-xs text-red-800 dark:text-red-300"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{error}</span>
@@ -222,7 +223,7 @@ export function PasswordModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+            className="px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -306,7 +307,7 @@ export function ReviewPasswordModal({
           <div>
             <label
               htmlFor="rev-nama-input"
-              className="block font-semibold text-neutral-700 mb-1"
+              className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
             >
               Nama Peninjau / Reviewer
             </label>
@@ -317,13 +318,13 @@ export function ReviewPasswordModal({
               value={nama}
               onChange={(e) => setNama(e.target.value)}
               placeholder="Contoh: Ibu Rina / Pak Budi"
-              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
             />
           </div>
           <div>
             <label
               htmlFor="rev-jabatan-select"
-              className="block font-semibold text-neutral-700 mb-1"
+              className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
             >
               Jabatan / Posisi
             </label>
@@ -331,7 +332,7 @@ export function ReviewPasswordModal({
               id="rev-jabatan-select"
               value={jabatanSelect}
               onChange={(e) => setJabatanSelect(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 text-sm border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {jabatanChoices.map((jab) => (
                 <option key={jab} value={jab}>
@@ -347,7 +348,7 @@ export function ReviewPasswordModal({
           <div>
             <label
               htmlFor="rev-jabatan-custom"
-              className="block text-xs font-semibold text-neutral-700 mb-1"
+              className="block text-xs font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
             >
               Jabatan Khusus
             </label>
@@ -357,7 +358,7 @@ export function ReviewPasswordModal({
               value={jabatanCustom}
               onChange={(e) => setJabatanCustom(e.target.value)}
               placeholder="Contoh: Area Manager / Trainer Pusat"
-              className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg"
+              className="w-full px-3 py-2 text-sm bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
             />
           </div>
         )}
@@ -365,13 +366,13 @@ export function ReviewPasswordModal({
         <div className="space-y-1.5">
           <label
             htmlFor="review-password-input"
-            className="block text-xs font-semibold text-neutral-700"
+            className="block text-xs font-semibold text-neutral-700 dark:text-neutral-200"
           >
             Password Mode Review
           </label>
           <div className="relative flex items-center">
             <MessageSquare
-              className="w-4 h-4 text-neutral-400 absolute left-3 pointer-events-none"
+              className="w-4 h-4 text-neutral-400 dark:text-neutral-500 absolute left-3 pointer-events-none"
               aria-hidden="true"
             />
             <input
@@ -380,7 +381,7 @@ export function ReviewPasswordModal({
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Masukkan password review..."
-              className="w-full pl-9 pr-10 py-2.5 text-sm border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+              className="w-full pl-9 pr-10 py-2.5 text-sm bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
             />
             <button
               type="button"
@@ -388,7 +389,7 @@ export function ReviewPasswordModal({
               aria-label={showPassword ? 'Sembunyikan password' : 'Lihat password'}
               aria-pressed={showPassword}
               title={showPassword ? 'Sembunyikan password' : 'Lihat password'}
-              className="absolute right-2.5 p-1 rounded-md text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+              className="absolute right-2.5 p-1 rounded-md text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer"
             >
               {showPassword ? (
                 <EyeOff className="w-4 h-4" aria-hidden="true" />
@@ -397,7 +398,7 @@ export function ReviewPasswordModal({
               )}
             </button>
           </div>
-          <p className="text-[11px] text-neutral-500">
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400">
             Mode Review hanya mengizinkan pemberian komentar &amp; usulan perubahan tanpa mengubah isi panduan.
           </p>
         </div>
@@ -405,7 +406,7 @@ export function ReviewPasswordModal({
         {error && (
           <div
             role="alert"
-            className="flex items-start gap-2 p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800"
+            className="flex items-start gap-2 p-3 rounded-lg bg-red-50 dark:bg-red-950/50 border border-red-200 dark:border-red-900/60 text-xs text-red-800 dark:text-red-300"
           >
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
             <span>{error}</span>
@@ -416,7 +417,7 @@ export function ReviewPasswordModal({
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+            className="px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -597,7 +598,7 @@ export function DocumentFormModal({
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="doc-template" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-template" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Tipe Template
             </label>
               <select
@@ -629,7 +630,7 @@ export function DocumentFormModal({
                     }
                   }
                 }}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
               >
                 <option value="Jobdesk">Jobdesk</option>
                 <option value="SOP Alur Kerja">SOP Alur Kerja</option>
@@ -640,7 +641,7 @@ export function DocumentFormModal({
               </select>
             </div>
             <div>
-              <label htmlFor="doc-kategori" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="doc-kategori" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Kategori Menu
               </label>
               <select
@@ -658,7 +659,7 @@ export function DocumentFormModal({
                     }
                   }
                 }}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
               >
                 {kategoriChoices.map((kat) => (
                   <option key={kat} value={kat}>
@@ -670,7 +671,7 @@ export function DocumentFormModal({
           </div>
 
         <div>
-          <label htmlFor="doc-judul" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="doc-judul" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Judul Dokumen
           </label>
           <input
@@ -679,20 +680,20 @@ export function DocumentFormModal({
             value={judulDokumen}
             onChange={(e) => setJudulDokumen(e.target.value)}
             placeholder="Contoh: Uraian Jabatan Sales Associate (SA)"
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
           />
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="doc-bagian" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-bagian" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Bagian
             </label>
             <select
               id="doc-bagian"
               value={bagian}
               onChange={(e) => handleBagianChange(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {bagianChoices.map((bag) => (
                 <option key={bag} value={bag}>
@@ -702,14 +703,14 @@ export function DocumentFormModal({
             </select>
           </div>
           <div>
-            <label htmlFor="doc-divisi" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-divisi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Divisi
             </label>
             <select
               id="doc-divisi"
               value={divisi}
               onChange={(e) => handleDivisiChange(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {divisiChoices.map((div) => (
                 <option key={div} value={div}>
@@ -719,14 +720,14 @@ export function DocumentFormModal({
             </select>
           </div>
           <div>
-            <label htmlFor="doc-jabatan" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-jabatan" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Jabatan / Posisi
             </label>
             <select
               id="doc-jabatan"
               value={jabatanTerkait}
               onChange={(e) => setJabatanTerkait(e.target.value as JabatanTerkait)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {jabatanChoices.map((jab) => (
                 <option key={jab} value={jab}>
@@ -739,7 +740,7 @@ export function DocumentFormModal({
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           <div>
-            <label htmlFor="doc-kode" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-kode" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Kode Dokumen
             </label>
             <input
@@ -748,18 +749,18 @@ export function DocumentFormModal({
               value={kodeDokumen}
               onChange={(e) => setKodeDokumen(e.target.value)}
               placeholder="SA/O/06"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
             />
           </div>
           <div>
-            <label htmlFor="doc-status" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-status" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Status Badge
             </label>
             <select
               id="doc-status"
               value={statusBadge}
               onChange={(e) => setStatusBadge(e.target.value as StatusBadge)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               <option value="Normal">Normal</option>
               <option value="BARU">BARU</option>
@@ -767,7 +768,7 @@ export function DocumentFormModal({
             </select>
           </div>
           <div>
-            <label htmlFor="doc-versi" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-versi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Versi Revisi
             </label>
             <input
@@ -775,11 +776,11 @@ export function DocumentFormModal({
               type="text"
               value={versiRevisi}
               onChange={(e) => setVersiRevisi(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
             />
           </div>
           <div>
-            <label htmlFor="doc-berlaku" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-berlaku" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Tanggal Berlaku
             </label>
             <input
@@ -787,14 +788,14 @@ export function DocumentFormModal({
               type="date"
               value={tanggalBerlaku}
               onChange={(e) => setTanggalBerlaku(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
             />
           </div>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="doc-dibuat" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-dibuat" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Dibuat Oleh
             </label>
             <input
@@ -802,11 +803,11 @@ export function DocumentFormModal({
               type="text"
               value={dibuatOleh}
               onChange={(e) => setDibuatOleh(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
             />
           </div>
           <div>
-            <label htmlFor="doc-disetujui" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="doc-disetujui" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Disetujui Oleh
             </label>
             <input
@@ -814,13 +815,13 @@ export function DocumentFormModal({
               type="text"
               value={disetujuiOleh}
               onChange={(e) => setDisetujuiOleh(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="doc-catatan" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="doc-catatan" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Catatan Pembuka (Prinsip 5S / Disclaimer PIC / Rujukan Silang)
           </label>
           <RichTextEditor
@@ -833,7 +834,7 @@ export function DocumentFormModal({
         </div>
 
         <div>
-          <label htmlFor="doc-alur" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="doc-alur" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Alur Singkat / Durasi Program (Opsional, cocok untuk SOP &amp; Silabus)
           </label>
           <input
@@ -842,12 +843,12 @@ export function DocumentFormModal({
             value={alurSingkat}
             onChange={(e) => setAlurSingkat(e.target.value)}
             placeholder="1. Pembukaan → 2. Pelaksanaan → 3. Penutupan"
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
           />
         </div>
 
         <div>
-          <label htmlFor="doc-pdf-url" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="doc-pdf-url" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Lampiran File PDF Google Drive (Opsional — Tersemat di Portal)
           </label>
           <input
@@ -856,20 +857,20 @@ export function DocumentFormModal({
             value={pdfUrl}
             onChange={(e) => setPdfUrl(e.target.value)}
             placeholder="https://drive.google.com/file/d/.../view"
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
           />
-          <p className="text-[11px] text-neutral-500 mt-1">
+          <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-1">
             Tempel tautan Share Google Drive (pastikan akses file disetel &ldquo;Anyone with the link — Viewer&rdquo;). Link otomatis diubah agar langsung tampil tersemat di aplikasi.
           </p>
         </div>
 
-        {error && <p className="text-red-700 font-medium">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-400 font-medium">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 hover:bg-neutral-50 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -956,7 +957,7 @@ export function DuplicateDocModal({
     >
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
         <div>
-          <label htmlFor="dup-title" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="dup-title" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Judul Dokumen Baru
           </label>
           <input
@@ -964,11 +965,11 @@ export function DuplicateDocModal({
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
           />
         </div>
         <div>
-          <label htmlFor="dup-code" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="dup-code" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Kode Dokumen Baru
           </label>
           <input
@@ -976,12 +977,12 @@ export function DuplicateDocModal({
             type="text"
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
           />
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="dup-bagian" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="dup-bagian" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Bagian
             </label>
             <select
@@ -997,7 +998,7 @@ export function DuplicateDocModal({
                 setDivisi(nextDivs[0] || 'Semua');
                 setRole('Semua');
               }}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {bagianChoices.map((bag) => (
                 <option key={bag} value={bag}>
@@ -1007,7 +1008,7 @@ export function DuplicateDocModal({
             </select>
           </div>
           <div>
-            <label htmlFor="dup-divisi" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="dup-divisi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Divisi
             </label>
             <select
@@ -1017,7 +1018,7 @@ export function DuplicateDocModal({
                 setDivisi(e.target.value);
                 setRole('Semua');
               }}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {divisiChoices.map((div) => (
                 <option key={div} value={div}>
@@ -1027,14 +1028,14 @@ export function DuplicateDocModal({
             </select>
           </div>
           <div>
-            <label htmlFor="dup-role" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="dup-role" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Jabatan Terkait
             </label>
             <select
               id="dup-role"
               value={role}
               onChange={(e) => setRole(e.target.value as JabatanTerkait)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               {roleChoices.map((jab) => (
                 <option key={jab} value={jab}>
@@ -1044,12 +1045,12 @@ export function DuplicateDocModal({
             </select>
           </div>
         </div>
-        {error && <p className="text-red-700 font-medium">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-400 font-medium">{error}</p>}
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -1122,7 +1123,7 @@ export function SectionFormModal({
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
-            <label htmlFor="sec-kode" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="sec-kode" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Kode Label
             </label>
             <input
@@ -1131,18 +1132,18 @@ export function SectionFormModal({
               value={kodeLabel}
               onChange={(e) => setKodeLabel(e.target.value)}
               placeholder="A / B.3.1 / 1"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
             />
           </div>
           <div className="sm:col-span-2">
-            <label htmlFor="sec-tipe" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="sec-tipe" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Tipe Tampilan Konten
             </label>
             <select
               id="sec-tipe"
               value={tipeTampilan}
               onChange={(e) => setTipeTampilan(e.target.value as TipeTampilan)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               <option value="list_poin">list_poin (Daftar Poin Bernomor)</option>
               <option value="tabel_pasangan">tabel_pasangan (Tabel 2 Kolom)</option>
@@ -1157,7 +1158,7 @@ export function SectionFormModal({
         </div>
 
         <div>
-          <label htmlFor="sec-judul" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="sec-judul" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Judul Bab / Sub-Bab
           </label>
           <input
@@ -1167,12 +1168,12 @@ export function SectionFormModal({
             value={judulBagian}
             onChange={(e) => setJudulBagian(e.target.value)}
             placeholder="Contoh: Kontrol Visual Merchandising & Size"
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
           />
         </div>
 
         <div>
-          <label htmlFor="sec-deskripsi" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="sec-deskripsi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Free Text / Pengantar Bab (Opsional)
           </label>
           <RichTextEditor
@@ -1184,13 +1185,13 @@ export function SectionFormModal({
           />
         </div>
 
-        {error && <p className="text-red-700 font-medium">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-400 font-medium">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -1785,14 +1786,14 @@ export function ContentItemModal({
     >
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
         <div>
-          <label htmlFor="item-section" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="item-section" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Bab / Sub-Bab Penempatan
           </label>
           <select
             id="item-section"
             value={targetSectionId}
             onChange={(e) => setTargetSectionId(e.target.value)}
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+            className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
           >
             {availableSections.map(({ node, depth }) => (
               <option key={node.section_id} value={node.section_id}>
@@ -1808,7 +1809,7 @@ export function ContentItemModal({
             {(resolvedJobdeskType === 'tabel_pasangan' ||
               resolvedJobdeskType === 'paragraf_bebas') && (
               <div>
-                <label htmlFor="jd-label" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="jd-label" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   {resolvedJobdeskType === 'tabel_pasangan'
                     ? 'Label Kiri (Contoh: Tanggung Jawab / Hardskill)'
                     : 'Sub-Judul Paragraf (Opsional)'}
@@ -1818,12 +1819,12 @@ export function ContentItemModal({
                   type="text"
                   value={labelKiri}
                   onChange={(e) => setLabelKiri(e.target.value)}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
             )}
             <div>
-              <label htmlFor="jd-uraian" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="jd-uraian" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Uraian Konten
               </label>
               <RichTextEditor
@@ -1840,7 +1841,7 @@ export function ContentItemModal({
         {context.kind === 'free_table' && (
           <div className="space-y-4">
             <div>
-              <label htmlFor="ft-judul" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="ft-judul" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Judul / Keterangan Tabel (Opsional)
               </label>
               <input
@@ -1849,7 +1850,7 @@ export function ContentItemModal({
                 value={ftJudul}
                 onChange={(e) => setFtJudul(e.target.value)}
                 placeholder="Contoh: Matriks Jadwal Shift & Tanggung Jawab / Daftar Kode Ukuran"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
               />
             </div>
 
@@ -1859,18 +1860,18 @@ export function ContentItemModal({
               const totalPercent = resolvedWidths.reduce((acc, w) => acc + w, 0);
               const minPct = getMinFreeTableColPercent(ftColumns.length);
               return (
-                <div className="rounded-xl border border-neutral-200 bg-neutral-50/70 p-3.5 space-y-3">
+                <div className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-800/40 p-3.5 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-xs font-semibold text-neutral-900">
+                        <h3 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                           Header & Lebar Kolom ({ftColumns.length} Kolom)
                         </h3>
-                        <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded px-1.5 py-0.5">
+                        <span className="font-mono tabular-nums text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 rounded px-1.5 py-0.5">
                           Total: {totalPercent}%
                         </span>
                       </div>
-                      <p className="text-[11px] text-neutral-500 mt-0.5">
+                      <p className="text-[11px] text-neutral-500 dark:text-neutral-400 mt-0.5">
                         Ubah % pada satu kolom — kolom lain yang berstatus Otomatis akan dibagi rata hingga total tetap 100%.
                       </p>
                     </div>
@@ -1879,19 +1880,19 @@ export function ContentItemModal({
                         <button
                           type="button"
                           onClick={resetFtColWidthsEqual}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer"
                           title="Reset seluruh kolom menjadi pembagian rata"
                         >
-                          <RotateCcw className="w-3.5 h-3.5 text-neutral-500" aria-hidden="true" />
+                          <RotateCcw className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400" aria-hidden="true" />
                           <span>Bagi Rata Otomatis</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={addFtColumn}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 bg-white hover:bg-neutral-50 text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0 cursor-pointer"
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-neutral-300 dark:border-neutral-700 bg-white dark:bg-neutral-900 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 whitespace-nowrap shrink-0 cursor-pointer"
                       >
-                        <Plus className="w-3.5 h-3.5 text-[#EA580C]" aria-hidden="true" />
+                        <Plus className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
                         <span>Tambah Kolom</span>
                       </button>
                     </div>
@@ -1908,12 +1909,12 @@ export function ContentItemModal({
                       return (
                         <div
                           key={col.col_id}
-                          className={`bg-white border rounded-lg p-2 space-y-2 transition-colors ${
-                            isLocked ? 'border-[#FED7AA]' : 'border-neutral-200'
+                          className={`bg-white dark:bg-neutral-900 border rounded-lg p-2 space-y-2 transition-colors ${
+                            isLocked ? 'border-[#FED7AA] dark:border-orange-800/70' : 'border-neutral-200 dark:border-neutral-700'
                           }`}
                         >
                           <div className="flex items-center gap-1.5">
-                            <span className="font-mono text-[11px] font-semibold text-neutral-400 pl-1 shrink-0">
+                            <span className="font-mono text-[11px] font-semibold text-neutral-400 dark:text-neutral-500 pl-1 shrink-0">
                               #{colIdx + 1}
                             </span>
                             <input
@@ -1922,14 +1923,14 @@ export function ContentItemModal({
                               onChange={(e) => updateFtColTitle(col.col_id, e.target.value)}
                               placeholder={`Judul Kolom ${colIdx + 1}`}
                               aria-label={`Judul Kolom ${colIdx + 1}`}
-                              className="flex-1 min-w-0 px-2 py-1 text-xs border border-neutral-200 rounded focus:outline-none focus:border-[#EA580C]"
+                              className="flex-1 min-w-0 px-2 py-1 text-xs bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-200 dark:border-neutral-700 rounded focus:outline-none focus:border-[#EA580C]"
                             />
                             <button
                               type="button"
                               disabled={colIdx === 0}
                               onClick={() => moveFtColumn(colIdx, -1)}
                               title="Geser Kolom ke Kiri"
-                              className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
+                              className="p-1 text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 disabled:opacity-30 cursor-pointer"
                             >
                               <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -1938,7 +1939,7 @@ export function ContentItemModal({
                               disabled={colIdx === ftColumns.length - 1}
                               onClick={() => moveFtColumn(colIdx, 1)}
                               title="Geser Kolom ke Kanan"
-                              className="p-1 text-neutral-400 hover:text-neutral-700 disabled:opacity-30 cursor-pointer"
+                              className="p-1 text-neutral-400 dark:text-neutral-500 hover:text-neutral-700 dark:hover:text-neutral-200 disabled:opacity-30 cursor-pointer"
                             >
                               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
@@ -1947,19 +1948,19 @@ export function ContentItemModal({
                               disabled={ftColumns.length <= 1}
                               onClick={() => removeFtColumn(col.col_id)}
                               title="Hapus Kolom"
-                              className="p-1 text-neutral-400 hover:text-red-700 disabled:opacity-30 cursor-pointer"
+                              className="p-1 text-neutral-400 dark:text-neutral-500 hover:text-red-700 dark:hover:text-red-400 disabled:opacity-30 cursor-pointer"
                             >
                               <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100">
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100 dark:border-neutral-800">
                             <label
                               htmlFor={`ft-width-${col.col_id}`}
-                              className="flex items-center gap-1 text-[11px] text-neutral-600"
+                              className="flex items-center gap-1 text-[11px] text-neutral-600 dark:text-neutral-300"
                             >
                               <span>Lebar:</span>
-                              <div className="inline-flex items-center border border-neutral-200 rounded bg-neutral-50 focus-within:border-[#EA580C] focus-within:bg-white">
+                              <div className="inline-flex items-center border border-neutral-200 dark:border-neutral-700 rounded bg-neutral-50 dark:bg-neutral-950 focus-within:border-[#EA580C] focus-within:bg-white dark:focus-within:bg-neutral-900">
                                 <input
                                   id={`ft-width-${col.col_id}`}
                                   type="text"
@@ -1977,9 +1978,9 @@ export function ContentItemModal({
                                     }
                                   }}
                                   aria-label={`Lebar Persen Kolom ${colIdx + 1} (minimal ${minPct}%)`}
-                                  className="w-11 px-1.5 py-0.5 text-right font-mono tabular-nums text-xs font-semibold text-neutral-900 bg-transparent focus:outline-none disabled:opacity-60"
+                                  className="w-11 px-1.5 py-0.5 text-right font-mono tabular-nums text-xs font-semibold text-neutral-900 dark:text-neutral-100 bg-transparent focus:outline-none disabled:opacity-60"
                                 />
-                                <span className="pr-1.5 font-mono text-[11px] text-neutral-500">
+                                <span className="pr-1.5 font-mono text-[11px] text-neutral-500 dark:text-neutral-400">
                                   %
                                 </span>
                               </div>
@@ -1996,8 +1997,8 @@ export function ContentItemModal({
                                 }
                                 className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium border whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                                   isLocked
-                                    ? 'border-[#FED7AA] bg-[#FFF7ED] text-[#C2410C]'
-                                    : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:bg-neutral-100'
+                                    ? 'border-[#FED7AA] dark:border-orange-800/70 bg-[#FFF7ED] dark:bg-orange-950/50 text-[#C2410C] dark:text-orange-300'
+                                    : 'border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-700'
                                 }`}
                               >
                                 {isLocked ? (
@@ -2015,8 +2016,8 @@ export function ContentItemModal({
                             )}
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100">
-                            <span className="text-[11px] text-neutral-600 shrink-0">Warna:</span>
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100 dark:border-neutral-800">
+                            <span className="text-[11px] text-neutral-600 dark:text-neutral-300 shrink-0">Warna:</span>
                             <div className="relative" data-ft-color-popover="true">
                               {(() => {
                                 const activeTheme = getFreeTableColumnColorTheme(col.warna);
@@ -2035,32 +2036,32 @@ export function ContentItemModal({
                                       title="Pilih warna header & isi kolom"
                                       className={`inline-flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                                         isOpen
-                                          ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C]'
-                                          : 'border-neutral-200 bg-neutral-50 hover:bg-neutral-100 text-neutral-700'
+                                          ? 'border-[#EA580C] bg-[#FFF7ED] dark:bg-orange-950/50 text-[#C2410C] dark:text-orange-300'
+                                          : 'border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-700 text-neutral-700 dark:text-neutral-200'
                                       }`}
                                     >
                                       {activeTheme ? (
                                         <span
-                                          className="w-3.5 h-3.5 rounded-[3px] border border-neutral-300 shrink-0"
+                                          className="w-3.5 h-3.5 rounded-[3px] border border-neutral-300 dark:border-neutral-600 shrink-0"
                                           style={{
                                             background: `linear-gradient(to bottom, ${activeTheme.headerHex} 50%, ${activeTheme.cellHex} 50%)`,
                                           }}
                                           aria-hidden="true"
                                         />
                                       ) : (
-                                        <Palette className="w-3.5 h-3.5 text-neutral-500 shrink-0" aria-hidden="true" />
+                                        <Palette className="w-3.5 h-3.5 text-neutral-500 dark:text-neutral-400 shrink-0" aria-hidden="true" />
                                       )}
                                       <span>{activeTheme ? activeTheme.label : 'Normal'}</span>
-                                      <ChevronDown className="w-3 h-3 text-neutral-400 shrink-0" aria-hidden="true" />
+                                      <ChevronDown className="w-3 h-3 text-neutral-400 dark:text-neutral-500 shrink-0" aria-hidden="true" />
                                     </button>
 
                                     {isOpen && (
-                                      <div className="absolute right-0 top-full mt-1.5 z-30 w-48 p-2.5 bg-white rounded-xl border border-neutral-200 shadow-lg space-y-2">
+                                      <div className="absolute right-0 top-full mt-1.5 z-30 w-48 p-2.5 bg-white dark:bg-neutral-900 rounded-xl border border-neutral-200 dark:border-neutral-700 shadow-lg space-y-2">
                                         <div className="flex items-center justify-between gap-2">
-                                          <span className="text-[11px] font-semibold text-neutral-800">
+                                          <span className="text-[11px] font-semibold text-neutral-800 dark:text-neutral-100">
                                             Warna Kolom
                                           </span>
-                                          <span className="text-[10px] text-neutral-400">
+                                          <span className="text-[10px] text-neutral-400 dark:text-neutral-500">
                                             Header · Isi
                                           </span>
                                         </div>
@@ -2077,8 +2078,8 @@ export function ContentItemModal({
                                             aria-pressed={!col.warna}
                                             className={`h-7 rounded-md border flex items-center justify-center text-[10px] font-medium cursor-pointer transition-all ${
                                               !col.warna
-                                                ? 'border-[#EA580C] bg-[#FFF7ED] text-[#C2410C] ring-2 ring-[#EA580C]/30'
-                                                : 'border-neutral-200 bg-neutral-50 text-neutral-600 hover:border-neutral-400'
+                                                ? 'border-[#EA580C] bg-[#FFF7ED] dark:bg-orange-950/60 text-[#C2410C] dark:text-orange-300 ring-2 ring-[#EA580C]/30'
+                                                : 'border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 text-neutral-600 dark:text-neutral-300 hover:border-neutral-400 dark:hover:border-neutral-500'
                                             }`}
                                           >
                                             Off
@@ -2102,7 +2103,7 @@ export function ContentItemModal({
                                                 className={`h-7 rounded-md border flex items-center justify-center cursor-pointer transition-all ${
                                                   isSelected
                                                     ? 'border-[#EA580C] ring-2 ring-[#EA580C]/40'
-                                                    : 'border-neutral-300 hover:border-neutral-500'
+                                                    : 'border-neutral-300 dark:border-neutral-600 hover:border-neutral-500'
                                                 }`}
                                               >
                                                 {isSelected && (
@@ -2124,12 +2125,12 @@ export function ContentItemModal({
                             </div>
                           </div>
 
-                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100">
-                            <span className="text-[11px] text-neutral-600 shrink-0">Perataan:</span>
+                          <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-neutral-100 dark:border-neutral-800">
+                            <span className="text-[11px] text-neutral-600 dark:text-neutral-300 shrink-0">Perataan:</span>
                             <div
                               role="group"
                               aria-label={`Perataan judul Kolom ${colIdx + 1}`}
-                              className="inline-flex items-center p-0.5 rounded border border-neutral-200 bg-neutral-50 gap-0.5"
+                              className="inline-flex items-center p-0.5 rounded border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 gap-0.5"
                             >
                               {(
                                 [
@@ -2151,8 +2152,8 @@ export function ContentItemModal({
                                     aria-pressed={isSelected}
                                     className={`p-1 rounded transition-colors cursor-pointer ${
                                       isSelected
-                                        ? 'bg-white text-[#EA580C] shadow-xs border border-[#FED7AA]'
-                                        : 'text-neutral-500 hover:text-neutral-900 hover:bg-white/60 border border-transparent'
+                                        ? 'bg-white dark:bg-neutral-900 text-[#EA580C] dark:text-[#FB923C] shadow-xs border border-[#FED7AA] dark:border-orange-800/70'
+                                        : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-white/60 dark:hover:bg-neutral-700/60 border border-transparent'
                                     }`}
                                   >
                                     <Icon className="w-3.5 h-3.5" aria-hidden="true" />
@@ -2168,12 +2169,12 @@ export function ContentItemModal({
 
                   {/* Pratinjau Proporsi & Warna Kolom */}
                   <div className="space-y-1">
-                    <div className="flex items-center justify-between text-[11px] text-neutral-500">
+                    <div className="flex items-center justify-between text-[11px] text-neutral-500 dark:text-neutral-400">
                       <span>Pratinjau Proporsi & Warna Kolom</span>
                       <span className="font-mono tabular-nums">100% Lebar Tabel</span>
                     </div>
-                    <div className="rounded-lg overflow-hidden border border-neutral-200 bg-white">
-                      <div className="flex w-full divide-x divide-neutral-200 border-b border-neutral-200">
+                    <div className="rounded-lg overflow-hidden border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900">
+                      <div className="flex w-full divide-x divide-neutral-200 dark:divide-neutral-700 border-b border-neutral-200 dark:border-neutral-700">
                         {ftColumns.map((col, colIdx) => {
                           const pct = resolvedWidths[colIdx] ?? 0;
                           const isLocked = ftLockedColIds.has(col.col_id);
@@ -2190,12 +2191,12 @@ export function ContentItemModal({
                           return (
                             <div
                               key={`prev-head-${col.col_id}`}
-                              style={{
-                                width: `${pct}%`,
-                                backgroundColor: colorTheme ? colorTheme.headerHex : '#F5F5F5',
-                                color: colorTheme ? colorTheme.headerTextHex : '#262626',
-                              }}
-                              className="px-2 py-1.5 min-w-0 transition-all"
+                              style={{ width: `${pct}%` }}
+                              className={`px-2 py-1.5 min-w-0 transition-all ${
+                                colorTheme
+                                  ? colorTheme.twHeaderClass
+                                  : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-800 dark:text-neutral-100'
+                              }`}
                             >
                               <div
                                 className={`truncate text-[11px] font-semibold ${previewAlignClass}`}
@@ -2203,10 +2204,9 @@ export function ContentItemModal({
                                 {col.judul.trim() || `Kolom ${colIdx + 1}`}
                               </div>
                               <div
-                                className={`font-mono tabular-nums text-[10px] font-semibold opacity-80 ${previewAlignClass}`}
-                                style={{
-                                  color: !colorTheme && isLocked ? '#C2410C' : undefined,
-                                }}
+                                className={`font-mono tabular-nums text-[10px] font-semibold opacity-80 ${previewAlignClass} ${
+                                  !colorTheme && isLocked ? 'text-[#C2410C] dark:text-[#FB923C]' : ''
+                                }`}
                               >
                                 {pct}%
                               </div>
@@ -2214,18 +2214,19 @@ export function ContentItemModal({
                           );
                         })}
                       </div>
-                      <div className="flex w-full divide-x divide-neutral-200">
-                        {ftColumns.map((col, colIdx) => {
-                          const pct = resolvedWidths[colIdx] ?? 0;
+                      <div className="flex w-full divide-x divide-neutral-200 dark:divide-neutral-700">
+                        {ftColumns.map((col) => {
+                          const pct = resolvedWidths[ftColumns.indexOf(col)] ?? 0;
                           const colorTheme = getFreeTableColumnColorTheme(col.warna);
                           return (
                             <div
                               key={`prev-cell-${col.col_id}`}
-                              style={{
-                                width: `${pct}%`,
-                                backgroundColor: colorTheme ? colorTheme.cellHex : '#FFFFFF',
-                              }}
-                              className="px-2 py-1 min-w-0 text-[10px] text-neutral-500 truncate transition-all"
+                              style={{ width: `${pct}%` }}
+                              className={`px-2 py-1 min-w-0 text-[10px] truncate transition-all ${
+                                colorTheme
+                                  ? `${colorTheme.twCellClass} opacity-80`
+                                  : 'bg-white dark:bg-neutral-900 text-neutral-500 dark:text-neutral-400'
+                              }`}
                             >
                               Isi baris...
                             </div>
@@ -2241,13 +2242,13 @@ export function ContentItemModal({
             {/* Daftar Baris Data */}
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xs font-semibold text-neutral-900">
+                <h3 className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                   Isi Baris Tabel ({ftRows.length} Baris)
                 </h3>
                 <button
                   type="button"
                   onClick={addFtRow}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#FED7AA] bg-[#FFF7ED] hover:bg-[#FFEDD5] text-xs font-semibold text-[#C2410C] whitespace-nowrap shrink-0 cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[#FED7AA] dark:border-orange-800/70 bg-[#FFF7ED] dark:bg-orange-950/50 hover:bg-[#FFEDD5] dark:hover:bg-orange-950/80 text-xs font-semibold text-[#C2410C] dark:text-orange-300 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Tambah Baris</span>
@@ -2258,11 +2259,11 @@ export function ContentItemModal({
                 {ftRows.map((row, rowIdx) => (
                   <div
                     key={row.row_id}
-                    className="rounded-xl border border-neutral-200 bg-white overflow-hidden"
+                    className="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 overflow-hidden"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-neutral-50 border-b border-neutral-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 bg-neutral-50 dark:bg-neutral-800/70 border-b border-neutral-200 dark:border-neutral-800">
                       <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] font-semibold text-neutral-700">
+                        <span className="font-mono text-[11px] font-semibold text-neutral-700 dark:text-neutral-200">
                           Baris {rowIdx + 1}
                         </span>
                         <ColorMarkPopoverButton
@@ -2279,7 +2280,7 @@ export function ContentItemModal({
                           disabled={rowIdx === 0}
                           onClick={() => moveFtRow(rowIdx, -1)}
                           title="Geser Baris ke Atas"
-                          className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                          className="p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-neutral-700 text-neutral-500 dark:text-neutral-400 disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -2288,7 +2289,7 @@ export function ContentItemModal({
                           disabled={rowIdx === ftRows.length - 1}
                           onClick={() => moveFtRow(rowIdx, 1)}
                           title="Geser Baris ke Bawah"
-                          className="p-1 rounded hover:bg-neutral-200/70 text-neutral-500 disabled:opacity-30 cursor-pointer"
+                          className="p-1 rounded hover:bg-neutral-200/70 dark:hover:bg-neutral-700 text-neutral-500 dark:text-neutral-400 disabled:opacity-30 cursor-pointer"
                         >
                           <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -2297,7 +2298,7 @@ export function ContentItemModal({
                           disabled={ftRows.length <= 1}
                           onClick={() => removeFtRow(row.row_id)}
                           title="Hapus Baris"
-                          className="p-1 rounded hover:bg-red-50 text-neutral-400 hover:text-red-700 disabled:opacity-30 cursor-pointer"
+                          className="p-1 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-neutral-400 dark:text-neutral-500 hover:text-red-700 dark:hover:text-red-400 disabled:opacity-30 cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                         </button>
@@ -2313,7 +2314,7 @@ export function ContentItemModal({
                         <div key={`${row.row_id}-${col.col_id}`}>
                           <label
                             htmlFor={`ft-${row.row_id}-${col.col_id}`}
-                            className="block font-semibold text-neutral-700 mb-1"
+                            className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1"
                           >
                             {col.judul.trim() || `Kolom ${cIdx + 1}`}
                           </label>
@@ -2337,7 +2338,7 @@ export function ContentItemModal({
         {context.kind === 'sop' && (
           <>
             <div>
-              <label htmlFor="sop-intisari" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="sop-intisari" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Tugas Intisari
               </label>
               <input
@@ -2345,11 +2346,11 @@ export function ContentItemModal({
                 type="text"
                 value={tugasIntisari}
                 onChange={(e) => setTugasIntisari(e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
               />
             </div>
             <div>
-              <label htmlFor="sop-uraian" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="sop-uraian" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Uraian Tugas
               </label>
               <RichTextEditor
@@ -2361,7 +2362,7 @@ export function ContentItemModal({
               />
             </div>
             <div>
-              <label htmlFor="sop-output" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="sop-output" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Output / Standar Hasil
               </label>
               <RichTextEditor
@@ -2374,7 +2375,7 @@ export function ContentItemModal({
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label htmlFor="sop-periode" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sop-periode" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Periode / Situasi
                 </label>
                 <input
@@ -2383,11 +2384,11 @@ export function ContentItemModal({
                   value={periodeSituasi}
                   onChange={(e) => setPeriodeSituasi(e.target.value)}
                   placeholder="Harian Pagi / Insidental"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
               <div>
-                <label htmlFor="sop-pic" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sop-pic" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   PIC
                 </label>
                 <input
@@ -2396,7 +2397,7 @@ export function ContentItemModal({
                   value={pic}
                   onChange={(e) => setPic(e.target.value)}
                   placeholder="Contoh: SPV & JS / Kasir"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
             </div>
@@ -2406,21 +2407,21 @@ export function ContentItemModal({
         {context.kind === 'faq' && (
           <>
             <div>
-              <label htmlFor="faq-sifat" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="faq-sifat" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Sifat Aturan
               </label>
               <select
                 id="faq-sifat"
                 value={sifat}
                 onChange={(e) => setSifat(e.target.value as SifatFAQ)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+                className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
               >
                 <option value="Wajib">Wajib</option>
                 <option value="Situasional">Situasional</option>
               </select>
             </div>
             <div>
-              <label htmlFor="faq-q" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="faq-q" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Kondisi / Pertanyaan Pelanggan (Q)
               </label>
               <RichTextEditor
@@ -2432,7 +2433,7 @@ export function ContentItemModal({
               />
             </div>
             <div>
-              <label htmlFor="faq-a" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="faq-a" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Standar Jawaban &amp; Tindakan (A) — Gunakan prefix [SKRIP]: &ldquo;...&rdquo; untuk kotak salin skrip
               </label>
               <RichTextEditor
@@ -2444,7 +2445,7 @@ export function ContentItemModal({
               />
             </div>
             <div>
-              <label htmlFor="faq-note" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="faq-note" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Catatan / Pengecualian (Misal: batas H+7, pose gestur)
               </label>
               <RichTextEditor
@@ -2462,7 +2463,7 @@ export function ContentItemModal({
           <>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label htmlFor="sil-bulan" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sil-bulan" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Bulan
                 </label>
                 <input
@@ -2471,11 +2472,11 @@ export function ContentItemModal({
                   value={silBulan}
                   onChange={(e) => setSilBulan(e.target.value)}
                   placeholder="B1"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
                 />
               </div>
               <div>
-                <label htmlFor="sil-minggu" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sil-minggu" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Minggu
                 </label>
                 <input
@@ -2484,11 +2485,11 @@ export function ContentItemModal({
                   value={silMinggu}
                   onChange={(e) => setSilMinggu(e.target.value)}
                   placeholder="M1 / M1 - M4"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
                 />
               </div>
               <div>
-                <label htmlFor="sil-durasi" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sil-durasi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Durasi Batas
                 </label>
                 <input
@@ -2497,14 +2498,14 @@ export function ContentItemModal({
                   value={silDurasi}
                   onChange={(e) => setSilDurasi(e.target.value)}
                   placeholder="Maks. minggu ke-4"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="sil-ku" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sil-ku" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Kegiatan Utama
                 </label>
                 <input
@@ -2513,11 +2514,11 @@ export function ContentItemModal({
                   value={silKegiatanUtama}
                   onChange={(e) => setSilKegiatanUtama(e.target.value)}
                   placeholder="KU1 - Kerapihan & Kebersihan"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
               <div>
-                <label htmlFor="sil-sub" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="sil-sub" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Sub Kegiatan Utama
                 </label>
                 <input
@@ -2526,13 +2527,13 @@ export function ContentItemModal({
                   value={silSubKegiatan}
                   onChange={(e) => setSilSubKegiatan(e.target.value)}
                   placeholder="KU1.1 - Kerapihan dan Kebersihan Pribadi"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="sil-ops" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="sil-ops" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Kegiatan Operasional
               </label>
               <RichTextEditor
@@ -2545,7 +2546,7 @@ export function ContentItemModal({
             </div>
 
             <div>
-              <label htmlFor="sil-indikator" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="sil-indikator" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Indikator Capaian / Aspek Penilaian
               </label>
               <RichTextEditor
@@ -2558,7 +2559,7 @@ export function ContentItemModal({
             </div>
 
             <div>
-              <label htmlFor="sil-penyesuaian" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="sil-penyesuaian" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Catatan Penyesuaian / Digitalisasi (Opsional)
               </label>
               <RichTextEditor
@@ -2575,7 +2576,7 @@ export function ContentItemModal({
         {context.kind === 'roleplay' && (
           <>
             <div>
-              <label htmlFor="rp-tahap" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="rp-tahap" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Tahap / Skenario Role Play
               </label>
               <input
@@ -2584,13 +2585,13 @@ export function ContentItemModal({
                 value={rpTahap}
                 onChange={(e) => setRpTahap(e.target.value)}
                 placeholder="Contoh: Tahap 1 — Menyambut Pelanggan & Menggali Kebutuhan"
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
               />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
-                <label htmlFor="rp-label-a" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="rp-label-a" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Nama Kolom Peran A
                 </label>
                 <input
@@ -2599,11 +2600,11 @@ export function ContentItemModal({
                   value={rpLabelA}
                   onChange={(e) => setRpLabelA(e.target.value)}
                   placeholder="Peran A (SA / Staf)"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
               <div>
-                <label htmlFor="rp-label-b" className="block font-semibold text-neutral-700 mb-1">
+                <label htmlFor="rp-label-b" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                   Nama Kolom Peran B
                 </label>
                 <input
@@ -2612,13 +2613,13 @@ export function ContentItemModal({
                   value={rpLabelB}
                   onChange={(e) => setRpLabelB(e.target.value)}
                   placeholder="Peran B (Customer / Observer)"
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+                  className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
                 />
               </div>
             </div>
 
             <div>
-              <label htmlFor="rp-aksi-a" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="rp-aksi-a" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Tugas, Dialog &amp; Gestur {rpLabelA || 'Peran A'}
               </label>
               <RichTextEditor
@@ -2631,7 +2632,7 @@ export function ContentItemModal({
             </div>
 
             <div>
-              <label htmlFor="rp-aksi-b" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="rp-aksi-b" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Respon &amp; Skenario {rpLabelB || 'Peran B'}
               </label>
               <RichTextEditor
@@ -2644,7 +2645,7 @@ export function ContentItemModal({
             </div>
 
             <div>
-              <label htmlFor="rp-evaluasi" className="block font-semibold text-neutral-700 mb-1">
+              <label htmlFor="rp-evaluasi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
                 Poin Evaluasi / Standar Lulus (Opsional)
               </label>
               <RichTextEditor
@@ -2673,18 +2674,18 @@ export function ContentItemModal({
             onChange={(e) => setIsUpdated(e.target.checked)}
             className="w-4 h-4 accent-[#EA580C]"
           />
-          <span className="font-semibold text-[#C2410C]">
+          <span className="font-semibold text-[#C2410C] dark:text-[#FB923C]">
             Tandai Baru / Diperbarui (is_updated = TRUE)
           </span>
         </label>
 
-        {error && <p className="text-red-700 font-medium">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-400 font-medium">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -2744,14 +2745,14 @@ export function LogChangeModal({
       <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="log-jenis" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="log-jenis" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Jenis Perubahan
             </label>
             <select
               id="log-jenis"
               value={jenisPerubahan}
               onChange={(e) => setJenisPerubahan(e.target.value as JenisPerubahan)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white"
+              className="w-full px-3 py-2 border border-neutral-300 dark:border-neutral-700 rounded-lg bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100"
             >
               <option value="Revisi Aturan">Revisi Aturan</option>
               <option value="Penambahan Poin">Penambahan Poin</option>
@@ -2760,7 +2761,7 @@ export function LogChangeModal({
             </select>
           </div>
           <div>
-            <label htmlFor="log-versi" className="block font-semibold text-neutral-700 mb-1">
+            <label htmlFor="log-versi" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
               Versi Revisi Terbaru
             </label>
             <input
@@ -2768,13 +2769,13 @@ export function LogChangeModal({
               type="text"
               value={versiRevisi}
               onChange={(e) => setVersiRevisi(e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-lg font-mono"
+              className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg font-mono"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="log-ringkasan" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="log-ringkasan" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Catatan Log Perubahan
           </label>
           <textarea
@@ -2784,12 +2785,12 @@ export function LogChangeModal({
             value={ringkasan}
             onChange={(e) => setRingkasan(e.target.value)}
             placeholder="Jelaskan secara singkat aturan atau struktur yang baru diperbarui..."
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg"
           />
         </div>
 
         <div>
-          <label htmlFor="log-oleh" className="block font-semibold text-neutral-700 mb-1">
+          <label htmlFor="log-oleh" className="block font-semibold text-neutral-700 dark:text-neutral-200 mb-1">
             Diupdate Oleh
           </label>
           <input
@@ -2797,17 +2798,17 @@ export function LogChangeModal({
             type="text"
             value={diupdateOleh}
             onChange={(e) => setDiupdateOleh(e.target.value)}
-            className="w-full px-3 py-2 border border-neutral-300 rounded-lg"
+            className="w-full px-3 py-2 bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 border border-neutral-300 dark:border-neutral-700 rounded-lg"
           />
         </div>
 
-        {error && <p className="text-red-700 font-medium">{error}</p>}
+        {error && <p className="text-red-700 dark:text-red-400 font-medium">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+            className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -2837,13 +2838,13 @@ export function ConfirmDeleteModal({
 }) {
   return (
     <ModalFrame title={title} onClose={onClose}>
-      <div className="space-y-4 text-sm text-neutral-700">
+      <div className="space-y-4 text-sm text-neutral-700 dark:text-neutral-300">
         <p className="leading-relaxed">{message}</p>
         <div className="flex justify-end gap-2">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+            className="px-4 py-2 text-xs font-medium rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
           >
             Batal
           </button>
@@ -2925,10 +2926,10 @@ export function DocumentColorLegendModal({
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        <div className="p-3 rounded-lg bg-neutral-50 border border-neutral-200 text-neutral-600 leading-relaxed">
+        <div className="p-3 rounded-lg bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 text-neutral-600 dark:text-neutral-300 leading-relaxed">
           Tentukan arti setiap warna untuk dokumen ini dan atur apakah penanda warna tersebut ikut ditampilkan di{' '}
-          <strong className="text-neutral-900">Mode Lihat, Mode Review, &amp; PDF/Cetak A4</strong>{' '}
-          atau hanya sebagai catatan internal di <strong className="text-neutral-900">Mode Edit</strong>.
+          <strong className="text-neutral-900 dark:text-neutral-100">Mode Lihat, Mode Review, &amp; PDF/Cetak A4</strong>{' '}
+          atau hanya sebagai catatan internal di <strong className="text-neutral-900 dark:text-neutral-100">Mode Edit</strong>.
         </div>
 
         <div className="space-y-2">
@@ -2937,7 +2938,7 @@ export function DocumentColorLegendModal({
             return (
               <div
                 key={theme.key}
-                className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-2.5 rounded-xl border border-neutral-200 bg-white"
+                className="flex flex-col sm:flex-row sm:items-center gap-2.5 p-2.5 rounded-xl border border-neutral-200 dark:border-neutral-700 bg-white dark:bg-neutral-900"
               >
                 <div className="flex items-center gap-2 sm:w-32 shrink-0">
                   <span
@@ -2947,7 +2948,7 @@ export function DocumentColorLegendModal({
                       className={`w-2.5 h-2.5 rounded-full shrink-0 ${theme.twDotClass}`}
                       aria-hidden="true"
                     />
-                    <span className="text-neutral-900">{theme.defaultLabel}</span>
+                    <span className="text-neutral-900 dark:text-neutral-100">{theme.defaultLabel}</span>
                   </span>
                 </div>
 
@@ -2957,10 +2958,10 @@ export function DocumentColorLegendModal({
                   onChange={(e) => handleLabelChange(theme.key, e.target.value)}
                   placeholder={`Arti ${theme.defaultLabel} (misal: Critical Activity / Catatan Internal)`}
                   aria-label={`Keterangan legenda warna ${theme.defaultLabel}`}
-                  className="flex-1 min-w-0 px-3 py-1.5 text-xs border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
+                  className="flex-1 min-w-0 px-3 py-1.5 text-xs bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 border border-neutral-300 dark:border-neutral-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#EA580C]/20 focus:border-[#EA580C]"
                 />
 
-                <div className="inline-flex rounded-lg border border-neutral-200 bg-neutral-50 p-0.5 shrink-0 self-start sm:self-auto">
+                <div className="inline-flex rounded-lg border border-neutral-200 dark:border-neutral-700 bg-neutral-50 dark:bg-neutral-800 p-0.5 shrink-0 self-start sm:self-auto">
                   <button
                     type="button"
                     onClick={() => handleVisibilityChange(theme.key, true)}
@@ -2968,7 +2969,7 @@ export function DocumentColorLegendModal({
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       cur.tampil_publik
                         ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-neutral-900'
+                        : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100'
                     }`}
                   >
                     <Eye className="w-3 h-3" aria-hidden="true" />
@@ -2980,8 +2981,8 @@ export function DocumentColorLegendModal({
                     aria-pressed={!cur.tampil_publik}
                     className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       !cur.tampil_publik
-                        ? 'bg-neutral-800 text-white shadow-xs'
-                        : 'text-neutral-600 hover:text-neutral-900'
+                        ? 'bg-neutral-800 dark:bg-neutral-200 text-white dark:text-neutral-900 shadow-xs'
+                        : 'text-neutral-600 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-neutral-100'
                     }`}
                   >
                     <EyeOff className="w-3 h-3" aria-hidden="true" />
@@ -2993,11 +2994,11 @@ export function DocumentColorLegendModal({
           })}
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100">
+        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
           <button
             type="button"
             onClick={handleReset}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 hover:bg-neutral-50 text-xs font-medium text-neutral-600 cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 hover:bg-neutral-50 dark:hover:bg-neutral-800 text-xs font-medium text-neutral-600 dark:text-neutral-300 cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Reset Default</span>
@@ -3007,7 +3008,7 @@ export function DocumentColorLegendModal({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-lg border border-neutral-300 text-neutral-700 cursor-pointer"
+              className="px-4 py-2 rounded-lg border border-neutral-300 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 hover:bg-neutral-50 dark:hover:bg-neutral-800 cursor-pointer"
             >
               Batal
             </button>

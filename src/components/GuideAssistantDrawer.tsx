@@ -99,26 +99,27 @@ export function GuideAssistantDrawer({
 
   return (
     <div
+      data-no-tts="true"
       role="dialog"
       aria-modal="true"
       aria-label="Tanya Panduan (AI)"
-      className="fixed inset-0 z-50 flex justify-end bg-neutral-950/45 no-print"
+      className="fixed inset-0 z-50 flex justify-end bg-neutral-950/50 backdrop-blur-[1px] no-print"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg bg-white h-full border-l border-neutral-200 shadow-2xl flex flex-col"
+        className="w-full max-w-lg bg-white dark:bg-neutral-900 h-full border-l border-neutral-200 dark:border-neutral-800 shadow-2xl flex flex-col text-neutral-900 dark:text-neutral-100"
       >
         {/* Drawer Header */}
-        <div className="px-5 py-4 border-b border-neutral-200 flex items-start justify-between gap-3">
+        <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-0.5">
             <div className="flex items-center gap-2">
-              <Compass className="w-4 h-4 text-[#EA580C] shrink-0" aria-hidden="true" />
-              <h2 className="text-sm sm:text-base font-semibold text-neutral-900 truncate">
+              <Compass className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
+              <h2 className="text-sm sm:text-base font-semibold text-neutral-900 dark:text-neutral-100 truncate">
                 Tanya Panduan (AI)
               </h2>
             </div>
-            <p className="text-xs text-neutral-500 truncate">
+            <p className="text-xs text-neutral-500 dark:text-neutral-400 truncate">
               {doc.kode_dokumen} · {doc.judul_dokumen}
             </p>
           </div>
@@ -126,18 +127,18 @@ export function GuideAssistantDrawer({
             type="button"
             onClick={onClose}
             aria-label="Tutup panel Tanya Panduan"
-            className="p-1.5 rounded-lg text-neutral-500 hover:text-neutral-900 hover:bg-neutral-100 cursor-pointer shrink-0"
+            className="p-1.5 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
         {/* Scope Selector & Input Form */}
-        <div className="px-5 py-4 border-b border-neutral-200 bg-neutral-50/70 space-y-3">
+        <div className="px-5 py-4 border-b border-neutral-200 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-900/80 space-y-3">
           <div
             role="tablist"
             aria-label="Cakupan dokumen panduan"
-            className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 border border-neutral-200 rounded-lg"
+            className="grid grid-cols-2 gap-1 p-1 bg-neutral-100 dark:bg-neutral-800 border border-neutral-200 dark:border-neutral-700 rounded-lg"
           >
             <button
               type="button"
@@ -146,8 +147,8 @@ export function GuideAssistantDrawer({
               onClick={() => handleScopeChange('current_doc')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap text-center transition-colors cursor-pointer ${
                 scope === 'current_doc'
-                  ? 'bg-white text-[#EA580C] shadow-xs font-semibold'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                  ? 'bg-white dark:bg-neutral-900 text-[#EA580C] dark:text-[#FB923C] shadow-xs font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
               Dokumen Ini
@@ -159,8 +160,8 @@ export function GuideAssistantDrawer({
               onClick={() => handleScopeChange('all_published')}
               className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap text-center transition-colors cursor-pointer ${
                 scope === 'all_published'
-                  ? 'bg-white text-[#EA580C] shadow-xs font-semibold'
-                  : 'text-neutral-600 hover:text-neutral-900'
+                  ? 'bg-white dark:bg-neutral-900 text-[#EA580C] dark:text-[#FB923C] shadow-xs font-semibold'
+                  : 'text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-neutral-100'
               }`}
             >
               Semua Panduan Terbit
@@ -187,7 +188,7 @@ export function GuideAssistantDrawer({
                   ? 'Tanya isi dokumen ini...'
                   : 'Tanya dari semua dokumen terbit...'
               }
-              className="flex-1 min-w-0 px-3.5 py-2.5 bg-white border border-neutral-300 rounded-xl text-xs sm:text-sm text-neutral-900 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C]"
+              className="flex-1 min-w-0 px-3.5 py-2.5 bg-white dark:bg-neutral-950 border border-neutral-300 dark:border-neutral-700 rounded-xl text-xs sm:text-sm text-neutral-900 dark:text-neutral-100 placeholder:text-neutral-400 dark:placeholder:text-neutral-500 focus:outline-none focus:ring-2 focus:ring-[#EA580C]/25 focus:border-[#EA580C] dark:focus:border-[#FB923C]"
             />
             <button
               type="submit"
@@ -212,17 +213,17 @@ export function GuideAssistantDrawer({
             />
           ) : (
             <div className="space-y-4">
-              <div className="p-4 rounded-xl bg-neutral-50 border border-neutral-200 space-y-2">
-                <p className="text-xs font-semibold text-neutral-900">
+              <div className="p-4 rounded-xl bg-neutral-50 dark:bg-neutral-800/70 border border-neutral-200 dark:border-neutral-700 space-y-2">
+                <p className="text-xs font-semibold text-neutral-900 dark:text-neutral-100">
                   Cara Kerja Tanya Panduan
                 </p>
-                <p className="text-xs text-neutral-600 leading-relaxed">
+                <p className="text-xs text-neutral-600 dark:text-neutral-300 leading-relaxed">
                   Ketik pertanyaan Anda di atas untuk langsung menemukan bab terkait di portal, lalu klik{' '}
-                  <span className="font-semibold text-neutral-800">Salin Konteks &amp; Buka Gemini</span>{' '}
+                  <span className="font-semibold text-neutral-800 dark:text-neutral-100">Salin Konteks &amp; Buka Gemini</span>{' '}
                   agar Gemini pribadi Anda menjelaskannya dengan bahasa santai, jelas, dan terstruktur.
                 </p>
-                <p className="text-[11px] text-neutral-500 leading-relaxed pt-2 border-t border-neutral-200/80">
-                  <span className="font-semibold text-neutral-700">Tahap Uji Coba (Demo):</span>{' '}
+                <p className="text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed pt-2 border-t border-neutral-200/80 dark:border-neutral-700/80">
+                  <span className="font-semibold text-neutral-700 dark:text-neutral-200">Tahap Uji Coba (Demo):</span>{' '}
                   Fitur ini masih dalam pengembangan dan penyempurnaan berkala. Untuk kepastian acuan resmi, mohon tetap merujuk pada dokumen panduan asli di portal.
                 </p>
               </div>

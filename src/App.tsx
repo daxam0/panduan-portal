@@ -63,7 +63,6 @@ import type {
   TipeTampilan,
 } from './types/portal';
 import type { HighlightColorKey } from './utils/richText';
-import { createSampleSaSyllabusBundle } from './data/silabusSaTemplate';
 import {
   buildSectionTree,
   createId,
@@ -1107,25 +1106,6 @@ export default function App() {
     });
   };
 
-  const handleImportSampleSaSyllabus = () => {
-    const bundle = createSampleSaSyllabusBundle();
-    const nextDb: PortalDatabase = {
-      ...db,
-      Master_Dokumen: [...db.Master_Dokumen, bundle.doc],
-      Struktur_Bagian: [...db.Struktur_Bagian, ...bundle.sections],
-      Isi_Silabus: [...(db.Isi_Silabus || []), ...bundle.silabusItems],
-      Log_Perubahan: [bundle.log, ...db.Log_Perubahan],
-    };
-    commitDatabase(nextDb);
-    handleOpenDocument(
-      bundle.doc.doc_id,
-      undefined,
-      undefined,
-      true,
-      nextDb.Master_Dokumen
-    );
-  };
-
   const handleDeleteDocument = (doc: MasterDokumen) => {
     setConfirmDelete({
       title: 'Hapus Dokumen',
@@ -1644,7 +1624,7 @@ export default function App() {
         },
       }}
     >
-      <div className="min-h-screen flex flex-col bg-white text-neutral-900">
+      <div className="min-h-screen flex flex-col bg-white dark:bg-neutral-950 text-neutral-900 dark:text-neutral-100 transition-colors">
         <TopHeader
         activePage={activePage}
         onNavigate={(page) => {
@@ -1693,7 +1673,6 @@ export default function App() {
               handleOpenDocument(docId, secId, itemId)
             }
             onOpenNewDocModal={() => setDocModalState({ open: true })}
-            onImportSampleSaSyllabus={handleImportSampleSaSyllabus}
             onOpenOrgConfig={() => navigateToPage('org')}
             onOpenDuplicateModal={(doc) => setDupModalDoc(doc)}
             onDeleteDocument={handleDeleteDocument}
@@ -2101,8 +2080,8 @@ export default function App() {
       </div>
 
       {/* Quiet Minimalist Footer */}
-      <footer className="border-t border-neutral-200 bg-white mt-16 no-print">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-neutral-500">
+      <footer className="border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 mt-16 no-print transition-colors">
+        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-neutral-500 dark:text-neutral-400">
           <span>
             PT Sinar Bintang Buana — Portal Panduan Operasional
           </span>
