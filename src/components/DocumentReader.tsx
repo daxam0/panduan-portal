@@ -17,6 +17,8 @@ import {
   MessageSquare,
   Minimize2,
   Palette,
+  PanelLeftClose,
+  PanelLeftOpen,
   Printer,
   Send,
   X,
@@ -126,6 +128,8 @@ interface DocumentReaderProps {
   onMoveRolePlayItem: (roleplayId: string, direction: 'up' | 'down') => void;
 }
 
+const DESKTOP_TOC_STORAGE_KEY = 'portal_desktop_toc_visible';
+
 export function DocumentReader({
   doc,
   db,
@@ -183,6 +187,14 @@ export function DocumentReader({
   onMoveRolePlayItem,
 }: DocumentReaderProps) {
   const [mobileTocOpen, setMobileTocOpen] = useState(false);
+  const [desktopTocVisible, setDesktopTocVisible] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem(DESKTOP_TOC_STORAGE_KEY);
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [pdfExpanded, setPdfExpanded] = useState(true);
   const [pdfTall, setPdfTall] = useState(false);
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -308,6 +320,18 @@ export function DocumentReader({
     return () => clearTimeout(timer);
   }, [doc.doc_id, focusSectionId, focusItemId]);
 
+  const toggleDesktopToc = () => {
+    setDesktopTocVisible((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(DESKTOP_TOC_STORAGE_KEY, String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
+
   const jumpToSection = (sectionId: string) => {
     setMobileTocOpen(false);
     const el = document.getElementById(`section-${sectionId}`);
@@ -328,7 +352,11 @@ export function DocumentReader({
   return (
     <main className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-10 py-6 sm:py-8">
       {/* Top Action Bar — Strictly 1 line across Mobile, Tablet, and Desktop */}
-      <div className="flex items-center justify-between gap-1 sm:gap-2 mb-6 no-print flex-nowrap min-w-0">
+      <div
+        className={`flex items-center justify-between gap-1 sm:gap-2 no-print flex-nowrap min-w-0 ${
+          desktopTocVisible ? 'mb-6' : 'mb-6 lg:mb-3'
+        }`}
+      >
         <button
           type="button"
           onClick={onBack}
@@ -685,62 +713,112 @@ export function DocumentReader({
         </nav>
       )}
 
+      {/* Desktop Show-TOC Bar (when Daftar Isi is hidden) */}
+      {!desktopTocVisible && (
+        <div className="hidden lg:flex items-center justify-between gap-3 mb-3 no-print">
+          <button
+            type="button"
+            onClick={toggleDesktopToc}
+            aria-label={`Tampilkan Daftar Isi (${flatToc.length} bab)`}
+            title="Tampilkan Daftar Isi"
+            aria-expanded={false}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 hover:border-[#FED7AA] dark:hover:border-orange-800 text-xs font-medium text-neutral-700 dark:text-neutral-200 hover:text-[#C2410C] dark:hover:text-[#FB923C] whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+          >
+            <PanelLeftOpen
+              className="w-3.5 h-3.5 text-[#EA580C] dark:text-[#FB923C] shrink-0"
+              aria-hidden="true"
+            />
+            <span>Tampilkan Daftar Isi</span>
+            <span className="font-mono tabular-nums text-[11px] text-neutral-400 dark:text-neutral-500">
+              ({flatToc.length})
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Main 2-Column e-Book Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* Desktop Sticky TOC Sidebar */}
-        <aside className="hidden lg:block lg:col-span-3 sticky top-24 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-5 space-y-4 no-print">
-          <div className="flex items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-3">
-            <div className="flex items-center gap-2">
-              <BookMarked className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C]" aria-hidden="true" />
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-200">
-                Daftar Isi
-              </h2>
+        {desktopTocVisible && (
+          <aside className="hidden lg:block lg:col-span-3 sticky top-24 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-4 xl:p-5 space-y-4 no-print">
+            <div className="flex items-center justify-between gap-2 border-b border-neutral-200 dark:border-neutral-800 pb-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <BookMarked className="w-4 h-4 text-[#EA580C] dark:text-[#FB923C] shrink-0" aria-hidden="true" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-700 dark:text-neutral-200 whitespace-nowrap">
+                  Daftar Isi
+                </h2>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => onAddRootSection(doc.doc_id)}
+                    aria-label="Tambah Bab Baru"
+                    title="Tambah Bab Baru"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline cursor-pointer whitespace-nowrap"
+                  >
+                    <FolderPlus className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                    <span>
+                      Bab<span className="hidden xl:inline"> Baru</span>
+                    </span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={toggleDesktopToc}
+                  aria-label="Sembunyikan Daftar Isi"
+                  title="Sembunyikan Daftar Isi"
+                  aria-expanded={true}
+                  className={`inline-flex items-center gap-1 rounded-md text-xs font-medium text-neutral-500 dark:text-neutral-400 hover:text-[#EA580C] dark:hover:text-[#FB923C] hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 transition-colors cursor-pointer whitespace-nowrap ${
+                    isEditMode ? 'p-1' : 'p-1 xl:px-2 xl:py-1'
+                  }`}
+                >
+                  <PanelLeftClose className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                  {!isEditMode && (
+                    <span className="hidden xl:inline text-[11px]">Sembunyikan</span>
+                  )}
+                </button>
+              </div>
             </div>
-            {isEditMode && (
-              <button
-                type="button"
-                onClick={() => onAddRootSection(doc.doc_id)}
-                className="inline-flex items-center gap-1 text-xs font-semibold text-[#EA580C] dark:text-[#FB923C] hover:underline cursor-pointer"
-              >
-                <FolderPlus className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Bab Baru</span>
-              </button>
-            )}
-          </div>
 
-          {flatToc.length === 0 ? (
-            <p className="text-xs text-neutral-500 dark:text-neutral-400">
-              Dokumen belum memiliki bab.
-            </p>
-          ) : (
-            <nav aria-label="Daftar Isi Otomatis">
-              <ul className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
-                {flatToc.map(({ node, depth }) => (
-                  <li key={node.section_id}>
-                    <button
-                      type="button"
-                      onClick={() => jumpToSection(node.section_id)}
-                      style={{ paddingLeft: `${depth * 14 + 6}px` }}
-                      className={`w-full text-left py-1.5 pr-2 rounded-md text-xs transition-colors cursor-pointer hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 hover:text-[#C2410C] dark:hover:text-[#FB923C] ${
-                        depth === 0
-                          ? 'font-semibold text-neutral-900 dark:text-neutral-100'
-                          : 'font-normal text-neutral-600 dark:text-neutral-400'
-                      }`}
-                    >
-                      <span className="font-mono text-[#EA580C] dark:text-[#FB923C] mr-1.5 tabular-nums">
-                        {node.kode_label}.
-                      </span>
-                      <span>{node.judul_bagian}</span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )}
-        </aside>
+            {flatToc.length === 0 ? (
+              <p className="text-xs text-neutral-500 dark:text-neutral-400">
+                Dokumen belum memiliki bab.
+              </p>
+            ) : (
+              <nav aria-label="Daftar Isi Otomatis">
+                <ul className="space-y-1 max-h-[65vh] overflow-y-auto pr-1">
+                  {flatToc.map(({ node, depth }) => (
+                    <li key={node.section_id}>
+                      <button
+                        type="button"
+                        onClick={() => jumpToSection(node.section_id)}
+                        style={{ paddingLeft: `${depth * 14 + 6}px` }}
+                        className={`w-full text-left py-1.5 pr-2 rounded-md text-xs transition-colors cursor-pointer hover:bg-[#FFF7ED] dark:hover:bg-orange-950/40 hover:text-[#C2410C] dark:hover:text-[#FB923C] ${
+                          depth === 0
+                            ? 'font-semibold text-neutral-900 dark:text-neutral-100'
+                            : 'font-normal text-neutral-600 dark:text-neutral-400'
+                        }`}
+                      >
+                        <span className="font-mono text-[#EA580C] dark:text-[#FB923C] mr-1.5 tabular-nums">
+                          {node.kode_label}.
+                        </span>
+                        <span>{node.judul_bagian}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+          </aside>
+        )}
 
         {/* e-Book Document Canvas */}
-        <article className="lg:col-span-9 bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 sm:p-8 lg:p-10 space-y-8">
+        <article
+          className={`${
+            desktopTocVisible ? 'lg:col-span-9' : 'lg:col-span-12'
+          } bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 rounded-xl p-6 sm:p-8 lg:p-10 space-y-8`}
+        >
           {/* Document Cover / Metadata Header */}
           <header className="space-y-5 border-b border-neutral-200 dark:border-neutral-800 pb-6">
             {(isEditMode || isReviewMode) && !isDocumentPublished(doc) && (
