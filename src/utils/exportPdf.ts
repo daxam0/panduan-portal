@@ -590,6 +590,7 @@ function drawPdfColorTag(
 
 interface PreparedRichCell {
   blocks: RichRenderBlock[];
+  lines?: WrappedRichLine[];
   textColor: [number, number, number];
   colorTag?: ResolvedItemColor;
 }
@@ -609,7 +610,14 @@ function createRichAutoTableHooks(
     didDrawCell: (data: CellHookData) => {
       if (data.section !== 'body') return;
       const cellSpec = bodyCellsGrid[data.row.index]?.[data.column.index];
-      if (!cellSpec || (cellSpec.blocks.length === 0 && !cellSpec.colorTag)) return;
+      if (
+        !cellSpec ||
+        (cellSpec.blocks.length === 0 &&
+          (!cellSpec.lines || cellSpec.lines.length === 0) &&
+          !cellSpec.colorTag)
+      ) {
+        return;
+      }
 
       const styles = data.cell.styles;
       const fontSize = styles.fontSize || 8.5;
@@ -627,13 +635,15 @@ function createRichAutoTableHooks(
         textY += tagDim.heightMm + 1.1;
       }
 
-      if (cellSpec.blocks.length === 0) return;
-
-      const lines = buildWrappedRichLines(pdf, cellSpec.blocks, maxW, fontSize, {
-        paraGapMm: 1.1,
-        listItemGapMm: 0.85,
-        compactTable: true,
-      });
+      const lines =
+        cellSpec.lines ??
+        (cellSpec.blocks.length > 0
+          ? buildWrappedRichLines(pdf, cellSpec.blocks, maxW, fontSize, {
+              paraGapMm: 1.1,
+              listItemGapMm: 0.85,
+              compactTable: true,
+            })
+          : []);
 
       for (const line of lines) {
         paintWrappedRichLine(
@@ -647,6 +657,342 @@ function createRichAutoTableHooks(
         textY += lineHeightMm + line.gapAfterMm;
       }
     },
+  };
+}
+
+function estimateAutoTableHeadHeight(
+  pdf: jsPDF,
+  labels: string[],
+  colWidths: number[],
+  headFontSize: number,
+  cellPad: number
+): number {
+  pdf.setFont('helvetica', 'bold');
+  pdf.setFontSize(headFontSize);
+  const lineHeightMm =
+    (headFontSize / pdf.internal.scaleFactor) * pdf.getLineHeightFactor();
+  let maxLines = 1;
+  labels.forEach((label, idx) => {
+    const netW = Math.max(8, (colWidths[idx] ?? 24) - cellPad * 2);
+    const wrapped = pdf.splitTextToSize(pdfSafeText(label || ''), netW) as string[];
+    if (wrapped.length > maxLines) {
+      maxLines = wrapped.length;
+    }
+  });
+  return maxLines * lineHeightMm + cellPad * 2 + 1.5;
+}
+
+interface LogicalPlainCell {
+  kind: 'plain';
+  content: string;
+  styles: Record<string, unknown>;
+}
+
+interface LogicalRichCell {
+  kind: 'rich';
+  prep: { spec: PreparedRichCell | null; minHeight: number };
+  styles: Record<string, unknown>;
+}
+
+type LogicalTableCell = LogicalPlainCell | LogicalRichCell;
+
+function sliceWrappedRichLinesForBudget(
+  lines: WrappedRichLine[],
+  lineHeightMm: number,
+  firstChunkTagExtraMm: number,
+  firstChunkBudgetMm: number,
+  continuationBudgetMm: number,
+  cellPad: number
+): WrappedRichLine[][] {
+  if (lines.length === 0) return [[]];
+  const chunks: WrappedRichLine[][] = [];
+  let current: WrappedRichLine[] = [];
+  let usedH = cellPad * 2 + 0.5 + firstChunkTagExtraMm;
+
+  for (const line of lines) {
+    const neededMm = lineHeightMm + line.gapAfterMm;
+    const activeBudget = chunks.length === 0 ? firstChunkBudgetMm : continuationBudgetMm;
+    if (current.length > 0 && usedH + neededMm > activeBudget) {
+      chunks.push(current);
+      current = [line];
+      usedH = cellPad * 2 + 0.5 + neededMm;
+    } else {
+      current.push(line);
+      usedH += neededMm;
+    }
+  }
+  if (current.length > 0) {
+    chunks.push(current);
+  }
+  return chunks;
+}
+
+function slicePlainLinesForBudget(
+  lines: string[],
+  lineHeightMm: number,
+  firstChunkBudgetMm: number,
+  continuationBudgetMm: number,
+  cellPad: number
+): string[][] {
+  if (lines.length === 0) return [['']];
+  const chunks: string[] = [];
+  const out: string[][] = [];
+  let current = chunks;
+  let usedH = cellPad * 2 + 0.5;
+
+  for (const line of lines) {
+    const activeBudget = out.length === 0 ? firstChunkBudgetMm : continuationBudgetMm;
+    if (current.length > 0 && usedH + lineHeightMm > activeBudget) {
+      out.push(current);
+      current = [line];
+      usedH = cellPad * 2 + 0.5 + lineHeightMm;
+    } else {
+      current.push(line);
+      usedH += lineHeightMm;
+    }
+  }
+  if (current.length > 0) {
+    out.push(current);
+  }
+  return out;
+}
+
+function paginateLogicalTableRows(params: {
+  pdf: jsPDF;
+  logicalRows: LogicalTableCell[][];
+  colWidths: number[];
+  cellPad: number;
+  fontSize: number;
+  maxRowHeightMm: number;
+  firstRowMaxHeightMm?: number;
+}): {
+  bodyRows: Array<Array<{ content: string; styles: Record<string, unknown> }>>;
+  bodyCellsGrid: Array<Array<PreparedRichCell | null>>;
+  firstRowHeightMm: number;
+  isFirstRowSliced: boolean;
+} {
+  const {
+    pdf,
+    logicalRows,
+    colWidths,
+    cellPad,
+    fontSize,
+    maxRowHeightMm,
+    firstRowMaxHeightMm,
+  } = params;
+  const lineHeightMm =
+    (fontSize / pdf.internal.scaleFactor) * pdf.getLineHeightFactor();
+  const safeBudget = Math.max(24, maxRowHeightMm);
+
+  const bodyRows: Array<Array<{ content: string; styles: Record<string, unknown> }>> = [];
+  const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
+  const emittedRowHeights: number[] = [];
+  let isFirstRowSliced = false;
+
+  for (let rowIdx = 0; rowIdx < logicalRows.length; rowIdx += 1) {
+    const logicalRow = logicalRows[rowIdx];
+    const rowFirstBudget =
+      rowIdx === 0 && firstRowMaxHeightMm !== undefined
+        ? Math.max(24, firstRowMaxHeightMm)
+        : safeBudget;
+    const colHeights = logicalRow.map((cell, cIdx) => {
+      if (cell.kind === 'rich') {
+        return cell.prep.minHeight;
+      }
+      const txt = cell.content || '';
+      if (!txt) return cellPad * 2 + lineHeightMm;
+      const styleFlag =
+        cell.styles.fontStyle === 'bold'
+          ? 'bold'
+          : cell.styles.fontStyle === 'italic'
+            ? 'italic'
+            : 'normal';
+      pdf.setFont('helvetica', styleFlag);
+      pdf.setFontSize(fontSize);
+      const netW = Math.max(8, (colWidths[cIdx] ?? 24) - cellPad * 2);
+      const wrapped = pdf.splitTextToSize(txt, netW) as string[];
+      return wrapped.length * lineHeightMm + cellPad * 2 + 0.5;
+    });
+
+    const naturalRowH = colHeights.reduce((m, h) => Math.max(m, h), 0);
+
+    if (naturalRowH <= rowFirstBudget) {
+      const rowOut: Array<{ content: string; styles: Record<string, unknown> }> = [];
+      const gridOut: Array<PreparedRichCell | null> = [];
+      logicalRow.forEach((cell) => {
+        if (cell.kind === 'rich') {
+          gridOut.push(cell.prep.spec);
+          rowOut.push({
+            content: cell.prep.spec ? '' : '-',
+            styles: {
+              ...cell.styles,
+              ...(cell.prep.minHeight > 0 ? { minCellHeight: cell.prep.minHeight } : {}),
+            },
+          });
+        } else {
+          gridOut.push(null);
+          rowOut.push({
+            content: cell.content,
+            styles: cell.styles,
+          });
+        }
+      });
+      bodyRows.push(rowOut);
+      bodyCellsGrid.push(gridOut);
+      emittedRowHeights.push(naturalRowH);
+      continue;
+    }
+
+    // Oversized row (> 1 full page or exceeds first-row page budget): slice cleanly at line boundaries
+    if (rowIdx === 0) {
+      isFirstRowSliced = true;
+    }
+    type ColumnSlices =
+      | {
+          kind: 'rich';
+          chunks: WrappedRichLine[][];
+          tagExtraMm: number;
+          spec: PreparedRichCell | null;
+          styles: Record<string, unknown>;
+        }
+      | {
+          kind: 'plain';
+          chunks: string[][];
+          styles: Record<string, unknown>;
+        };
+
+    const perColSlices: ColumnSlices[] = logicalRow.map((cell, cIdx) => {
+      if (cell.kind === 'rich') {
+        const spec = cell.prep.spec;
+        if (!spec) {
+          return {
+            kind: 'rich',
+            chunks: [[]],
+            tagExtraMm: 0,
+            spec: null,
+            styles: cell.styles,
+          };
+        }
+        const netW = Math.max(12, (colWidths[cIdx] ?? 24) - cellPad * 2);
+        const tagExtraMm = spec.colorTag
+          ? measurePdfColorTag(pdf, spec.colorTag, netW).heightMm + 1.1
+          : 0;
+        const lines = spec.lines ?? [];
+        const chunks = sliceWrappedRichLinesForBudget(
+          lines,
+          lineHeightMm,
+          tagExtraMm,
+          rowFirstBudget,
+          safeBudget,
+          cellPad
+        );
+        return {
+          kind: 'rich',
+          chunks,
+          tagExtraMm,
+          spec,
+          styles: cell.styles,
+        };
+      }
+
+      const txt = cell.content || '';
+      if (!txt) {
+        return {
+          kind: 'plain',
+          chunks: [['']],
+          styles: cell.styles,
+        };
+      }
+      const styleFlag =
+        cell.styles.fontStyle === 'bold'
+          ? 'bold'
+          : cell.styles.fontStyle === 'italic'
+            ? 'italic'
+            : 'normal';
+      pdf.setFont('helvetica', styleFlag);
+      pdf.setFontSize(fontSize);
+      const netW = Math.max(8, (colWidths[cIdx] ?? 24) - cellPad * 2);
+      const wrapped = pdf.splitTextToSize(txt, netW) as string[];
+      return {
+        kind: 'plain',
+        chunks: slicePlainLinesForBudget(
+          wrapped,
+          lineHeightMm,
+          rowFirstBudget,
+          safeBudget,
+          cellPad
+        ),
+        styles: cell.styles,
+      };
+    });
+
+    const totalChunks = perColSlices.reduce(
+      (max, col) => Math.max(max, col.chunks.length),
+      1
+    );
+
+    for (let chunkIdx = 0; chunkIdx < totalChunks; chunkIdx += 1) {
+      const subRowOut: Array<{ content: string; styles: Record<string, unknown> }> = [];
+      const subGridOut: Array<PreparedRichCell | null> = [];
+      let subRowMaxH = cellPad * 2 + lineHeightMm;
+
+      perColSlices.forEach((colSlice) => {
+        if (colSlice.kind === 'rich') {
+          const chunkLines = colSlice.chunks[chunkIdx] || [];
+          const hasTag = chunkIdx === 0 && Boolean(colSlice.spec?.colorTag);
+          if (!colSlice.spec || (chunkLines.length === 0 && !hasTag)) {
+            subGridOut.push(null);
+            subRowOut.push({
+              content: chunkIdx === 0 && !colSlice.spec ? '-' : '',
+              styles: { ...colSlice.styles },
+            });
+            return;
+          }
+          const contentH = measureWrappedLinesHeight(chunkLines, lineHeightMm);
+          const chunkH =
+            (hasTag ? colSlice.tagExtraMm : 0) + contentH + cellPad * 2 + 0.5;
+          subRowMaxH = Math.max(subRowMaxH, chunkH);
+          subGridOut.push({
+            blocks: colSlice.spec.blocks,
+            lines: chunkLines,
+            textColor: colSlice.spec.textColor,
+            ...(hasTag && colSlice.spec.colorTag
+              ? { colorTag: colSlice.spec.colorTag }
+              : {}),
+          });
+          subRowOut.push({
+            content: '',
+            styles: {
+              ...colSlice.styles,
+              minCellHeight: chunkH,
+            },
+          });
+        } else {
+          const chunkPlainLines = colSlice.chunks[chunkIdx];
+          const textOut = chunkPlainLines ? chunkPlainLines.join('\n') : '';
+          if (chunkPlainLines && chunkPlainLines.length > 0 && textOut.trim().length > 0) {
+            const plainH = chunkPlainLines.length * lineHeightMm + cellPad * 2 + 0.5;
+            subRowMaxH = Math.max(subRowMaxH, plainH);
+          }
+          subGridOut.push(null);
+          subRowOut.push({
+            content: textOut,
+            styles: { ...colSlice.styles },
+          });
+        }
+      });
+
+      bodyRows.push(subRowOut);
+      bodyCellsGrid.push(subGridOut);
+      emittedRowHeights.push(subRowMaxH);
+    }
+  }
+
+  return {
+    bodyRows,
+    bodyCellsGrid,
+    firstRowHeightMm: emittedRowHeights[0] ?? 0,
+    isFirstRowSliced,
   };
 }
 
@@ -767,7 +1113,12 @@ export function buildDocumentPdf(
     });
     const contentH = measureWrappedLinesHeight(lines, lineHeightMm);
     return {
-      spec: { blocks: cleanBlocks, textColor, ...(colorTag ? { colorTag } : {}) },
+      spec: {
+        blocks: cleanBlocks,
+        lines,
+        textColor,
+        ...(colorTag ? { colorTag } : {}),
+      },
       minHeight: tagExtraH + contentH + cellPadding * 2 + 0.5,
     };
   };
@@ -1010,15 +1361,6 @@ export function buildDocumentPdf(
     const secX = MARGIN_LEFT + indentMm;
     const secW = contentWidth - indentMm;
 
-    // Prevent orphan heading at bottom of page (keep >= 26mm below heading)
-    ensureSpace(26);
-
-    if (depth === 0 && cursorY > MARGIN_TOP + 2) {
-      pdf.setDrawColor(229, 229, 229);
-      pdf.line(MARGIN_LEFT, cursorY, pageWidth - MARGIN_RIGHT, cursorY);
-      cursorY += 4;
-    }
-
     const codeLabel = pdfSafeText(`${sec.kode_label}.`);
     const titleLabel = pdfSafeText(sec.judul_bagian);
     const titleSize = depth === 0 ? 12.5 : depth === 1 ? 11 : 10;
@@ -1026,40 +1368,21 @@ export function buildDocumentPdf(
     pdf.setFont('helvetica', 'bold');
     pdf.setFontSize(titleSize);
     const codeW = pdf.getTextWidth(`${codeLabel}  `);
-
-    pdf.setTextColor(234, 88, 12);
-    pdf.text(codeLabel, secX, cursorY, { baseline: 'top' });
-
-    pdf.setTextColor(23, 23, 23);
     const headingWrapped = pdf.splitTextToSize(
       titleLabel,
       Math.max(40, secW - codeW)
     ) as string[];
-    headingWrapped.forEach((line, idx) => {
-      if (idx > 0 && cursorY + 5.2 > maxBodyBottom) {
-        startNewPage();
-        pdf.setFont('helvetica', 'bold');
-        pdf.setFontSize(titleSize);
-        pdf.setTextColor(23, 23, 23);
-      }
-      pdf.text(line, idx === 0 ? secX + codeW : secX, cursorY, {
-        baseline: 'top',
-      });
-      cursorY += depth === 0 ? 5.8 : 5;
-    });
-    cursorY += 2.5;
+    const headingLineStep = depth === 0 ? 5.8 : 5;
+    const headingHeightMm = headingWrapped.length * headingLineStep + 2.5;
 
-    if (sec.deskripsi_bab && !isRichTextEmpty(sec.deskripsi_bab)) {
-      const descBlocks = normalizePdfRenderBlocks(
-        richHtmlToRenderBlocks(sec.deskripsi_bab)
-      );
-      if (descBlocks.length > 0) {
-        drawRichBlocks(descBlocks, secX, secW, 9.2, 4.3, {
-          color: [64, 64, 64],
-        });
-        cursorY += 2.5;
-      }
-    }
+    const descBlocks =
+      sec.deskripsi_bab && !isRichTextEmpty(sec.deskripsi_bab)
+        ? normalizePdfRenderBlocks(richHtmlToRenderBlocks(sec.deskripsi_bab))
+        : [];
+    const descHeightMm =
+      descBlocks.length > 0
+        ? measureRichBlocksHeight(descBlocks, secW, 9.2, 4.3) + 2.5
+        : 0;
 
     const jobdeskItems = db.Isi_Jobdesk.filter(
       (i) => i.section_id === sec.section_id
@@ -1089,6 +1412,748 @@ export function buildDocumentPdf(
       .filter((r) => r.section_id === sec.section_id)
       .sort((a, b) => a.urutan - b.urutan);
 
+    interface PreparedSectionTable {
+      title?: string;
+      fontSize: number;
+      headFontSize: number;
+      cellPad: number;
+      colWidths: number[];
+      bodyTextColor: [number, number, number];
+      head: Array<Array<string | { content: string; styles: Record<string, unknown> }>>;
+      headHeightMm: number;
+      bodyRows: Array<Array<{ content: string; styles: Record<string, unknown> }>>;
+      bodyCellsGrid: Array<Array<PreparedRichCell | null>>;
+      firstRowHeightMm: number;
+      isFirstRowSliced: boolean;
+      repaginateWithFirstRowBudget: (firstBudgetMm: number) => void;
+    }
+
+    const preparePairTable = (): PreparedSectionTable | null => {
+      if (pairItems.length === 0) return null;
+      const fontSize = 9;
+      const headFontSize = 8.5;
+      const cellPad = 2.8;
+      const colWidths = [secW * 0.28, secW * 0.72];
+      const headLabels = ['Atribut / Aspek', 'Keterangan / Spesifikasi'];
+      const headHeightMm = estimateAutoTableHeadHeight(
+        pdf,
+        headLabels,
+        colWidths,
+        headFontSize,
+        cellPad
+      );
+      const logicalRows: LogicalTableCell[][] = pairItems.map((item, idx) => {
+        const resolvedColor = resolvePublicColor(item.warna);
+        const rightPrep = prepareTableCell(
+          richHtmlToRenderBlocks(item.uraian_konten),
+          colWidths[1],
+          cellPad,
+          fontSize,
+          [23, 23, 23],
+          resolvedColor || undefined
+        );
+        const leftFill: [number, number, number] = resolvedColor
+          ? resolvedColor.theme.softBgRgb
+          : item.is_updated
+            ? [255, 247, 237]
+            : [250, 250, 250];
+        const rightFill: [number, number, number] = resolvedColor
+          ? resolvedColor.theme.softBgRgb
+          : item.is_updated
+            ? [255, 247, 237]
+            : [255, 255, 255];
+
+        return [
+          {
+            kind: 'plain',
+            content: pdfSafeText(item.label_kiri || `Atribut ${idx + 1}`),
+            styles: {
+              fontStyle: 'bold',
+              fillColor: leftFill,
+              textColor: [64, 64, 64],
+            },
+          },
+          {
+            kind: 'rich',
+            prep: rightPrep,
+            styles: {
+              fillColor: rightFill,
+            },
+          },
+        ];
+      });
+      const maxRowH = usablePageHeight - headHeightMm - 4;
+      const paginated = paginateLogicalTableRows({
+        pdf,
+        logicalRows,
+        colWidths,
+        cellPad,
+        fontSize,
+        maxRowHeightMm: maxRowH,
+      });
+      const tableObj: PreparedSectionTable = {
+        fontSize,
+        headFontSize,
+        cellPad,
+        colWidths,
+        bodyTextColor: [23, 23, 23],
+        head: [headLabels],
+        headHeightMm,
+        ...paginated,
+        repaginateWithFirstRowBudget: (firstBudgetMm: number) => {
+          const next = paginateLogicalTableRows({
+            pdf,
+            logicalRows,
+            colWidths,
+            cellPad,
+            fontSize,
+            maxRowHeightMm: maxRowH,
+            firstRowMaxHeightMm: firstBudgetMm,
+          });
+          tableObj.bodyRows = next.bodyRows;
+          tableObj.bodyCellsGrid = next.bodyCellsGrid;
+          tableObj.firstRowHeightMm = next.firstRowHeightMm;
+          tableObj.isFirstRowSliced = next.isFirstRowSliced;
+        },
+      };
+      return tableObj;
+    };
+
+    const prepareFreeTables = (): PreparedSectionTable[] => {
+      const prepared: PreparedSectionTable[] = [];
+      freeTables.forEach((ft) => {
+        const cols = ft.kolom_headers || [];
+        if (cols.length === 0) return;
+
+        const colCount = cols.length;
+        const fontSize = colCount >= 5 ? 7.5 : 8.5;
+        const headFontSize = colCount >= 5 ? 7.2 : 8;
+        const cellPad = colCount >= 5 ? 1.8 : 2.5;
+        const colWidthsPct = resolveFreeTableColumnWidths(cols);
+        const colWidths = colWidthsPct.map((pct) => (secW * pct) / 100);
+        const headLabels = cols.map((c, idx) => pdfSafeText(c.judul || `Kolom ${idx + 1}`));
+        const headHeightMm = estimateAutoTableHeadHeight(
+          pdf,
+          headLabels,
+          colWidths,
+          headFontSize,
+          cellPad
+        );
+
+        const logicalRows: LogicalTableCell[][] = (ft.baris_data || []).map((row) => {
+          const resolvedRowColor = resolvePublicColor(row.warna);
+          return cols.map((col, colIdx) => {
+            const rawCell = row.cells?.[col.col_id] || '';
+            const colorTheme = getFreeTableColumnColorTheme(col.warna);
+            const rawBlocks = richHtmlToRenderBlocks(rawCell);
+            const cellTag = colIdx === 0 && resolvedRowColor ? resolvedRowColor : undefined;
+            const prep = prepareTableCell(
+              rawBlocks.length > 0
+                ? rawBlocks
+                : cellTag
+                  ? [
+                      {
+                        kind: 'paragraph',
+                        indentLevel: 0,
+                        align: 'left',
+                        runs: [{ text: '-', style: {} }],
+                      },
+                    ]
+                  : [],
+              colWidths[colIdx],
+              cellPad,
+              fontSize,
+              [38, 38, 38],
+              cellTag
+            );
+            const fillRgb: [number, number, number] = resolvedRowColor
+              ? resolvedRowColor.theme.softBgRgb
+              : colorTheme
+                ? colorTheme.cellRgb
+                : ft.is_updated
+                  ? [255, 247, 237]
+                  : [255, 255, 255];
+            return {
+              kind: 'rich',
+              prep,
+              styles: {
+                fillColor: fillRgb,
+              },
+            };
+          });
+        });
+
+        const headCells = cols.map((c, idx) => {
+          const colorTheme = getFreeTableColumnColorTheme(c.warna);
+          const headerAlign = resolveFreeTableHeaderAlign(c.header_align);
+          const label = headLabels[idx];
+          if (!colorTheme && headerAlign === 'left') {
+            return label;
+          }
+          return {
+            content: label,
+            styles: {
+              halign: headerAlign,
+              ...(colorTheme
+                ? {
+                    fillColor: colorTheme.headerRgb,
+                    textColor: colorTheme.headerTextRgb,
+                  }
+                : {}),
+            },
+          };
+        });
+
+        const maxRowH = usablePageHeight - headHeightMm - 4;
+        const paginated = paginateLogicalTableRows({
+          pdf,
+          logicalRows,
+          colWidths,
+          cellPad,
+          fontSize,
+          maxRowHeightMm: maxRowH,
+        });
+
+        const tableObj: PreparedSectionTable = {
+          title: ft.judul_tabel?.trim() || undefined,
+          fontSize,
+          headFontSize,
+          cellPad,
+          colWidths,
+          bodyTextColor: [38, 38, 38],
+          head: [headCells],
+          headHeightMm,
+          ...paginated,
+          repaginateWithFirstRowBudget: (firstBudgetMm: number) => {
+            const next = paginateLogicalTableRows({
+              pdf,
+              logicalRows,
+              colWidths,
+              cellPad,
+              fontSize,
+              maxRowHeightMm: maxRowH,
+              firstRowMaxHeightMm: firstBudgetMm,
+            });
+            tableObj.bodyRows = next.bodyRows;
+            tableObj.bodyCellsGrid = next.bodyCellsGrid;
+            tableObj.firstRowHeightMm = next.firstRowHeightMm;
+            tableObj.isFirstRowSliced = next.isFirstRowSliced;
+          },
+        };
+        prepared.push(tableObj);
+      });
+      return prepared;
+    };
+
+    const prepareSopTable = (): PreparedSectionTable | null => {
+      if (sopSteps.length === 0) return null;
+      const fontSize = 8.5;
+      const headFontSize = 8;
+      const cellPad = 2.5;
+      const colWidths = [
+        secW * 0.05,
+        secW * 0.17,
+        secW * 0.31,
+        secW * 0.22,
+        secW * 0.14,
+        secW * 0.11,
+      ];
+      const headLabels = [
+        'No',
+        'Tugas Intisari',
+        'Uraian Tugas',
+        'Output / Standar Hasil',
+        'Periode / Situasi',
+        'PIC',
+      ];
+      const headHeightMm = estimateAutoTableHeadHeight(
+        pdf,
+        headLabels,
+        colWidths,
+        headFontSize,
+        cellPad
+      );
+
+      const logicalRows: LogicalTableCell[][] = sopSteps.map((step, idx) => {
+        const resolvedColor = resolvePublicColor(step.warna);
+        const tugasPrep = resolvedColor
+          ? prepareTableCell(
+              [
+                {
+                  kind: 'paragraph',
+                  indentLevel: 0,
+                  align: 'left',
+                  runs: [
+                    {
+                      text: pdfSafeText(step.tugas_intisari) || '-',
+                      style: { bold: true },
+                    },
+                  ],
+                },
+              ],
+              colWidths[1],
+              cellPad,
+              fontSize,
+              [23, 23, 23],
+              resolvedColor
+            )
+          : null;
+        const uraianPrep = prepareTableCell(
+          richHtmlToRenderBlocks(step.uraian_tugas),
+          colWidths[2],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const outputPrep = prepareTableCell(
+          richHtmlToRenderBlocks(step.output_standar_hasil),
+          colWidths[3],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const rowFillStyle = resolvedColor
+          ? { fillColor: resolvedColor.theme.softBgRgb }
+          : {};
+
+        return [
+          {
+            kind: 'plain',
+            content: String(idx + 1),
+            styles: {
+              fontStyle: 'bold',
+              halign: 'center',
+              textColor: [115, 115, 115],
+              ...rowFillStyle,
+            },
+          },
+          tugasPrep
+            ? {
+                kind: 'rich',
+                prep: tugasPrep,
+                styles: {
+                  fillColor: resolvedColor!.theme.softBgRgb,
+                },
+              }
+            : {
+                kind: 'plain',
+                content: pdfSafeText(step.tugas_intisari),
+                styles: {
+                  fontStyle: 'bold',
+                  fillColor: [255, 247, 237],
+                  textColor: [23, 23, 23],
+                },
+              },
+          {
+            kind: 'rich',
+            prep: uraianPrep,
+            styles: { ...rowFillStyle },
+          },
+          {
+            kind: 'rich',
+            prep: outputPrep,
+            styles: {
+              fillColor: resolvedColor ? resolvedColor.theme.softBgRgb : [244, 244, 245],
+            },
+          },
+          {
+            kind: 'plain',
+            content: pdfSafeText(step.periode_situasi || '-'),
+            styles: { ...rowFillStyle },
+          },
+          {
+            kind: 'plain',
+            content: pdfSafeText(step.pic || '-'),
+            styles: {
+              fontStyle: 'bold',
+              fillColor: resolvedColor ? resolvedColor.theme.softBgRgb : [255, 240, 236],
+              textColor: [220, 38, 38],
+            },
+          },
+        ];
+      });
+
+      const maxRowH = usablePageHeight - headHeightMm - 4;
+      const paginated = paginateLogicalTableRows({
+        pdf,
+        logicalRows,
+        colWidths,
+        cellPad,
+        fontSize,
+        maxRowHeightMm: maxRowH,
+      });
+
+      const tableObj: PreparedSectionTable = {
+        fontSize,
+        headFontSize,
+        cellPad,
+        colWidths,
+        bodyTextColor: [38, 38, 38],
+        head: [headLabels],
+        headHeightMm,
+        ...paginated,
+        repaginateWithFirstRowBudget: (firstBudgetMm: number) => {
+          const next = paginateLogicalTableRows({
+            pdf,
+            logicalRows,
+            colWidths,
+            cellPad,
+            fontSize,
+            maxRowHeightMm: maxRowH,
+            firstRowMaxHeightMm: firstBudgetMm,
+          });
+          tableObj.bodyRows = next.bodyRows;
+          tableObj.bodyCellsGrid = next.bodyCellsGrid;
+          tableObj.firstRowHeightMm = next.firstRowHeightMm;
+          tableObj.isFirstRowSliced = next.isFirstRowSliced;
+        },
+      };
+      return tableObj;
+    };
+
+    const prepareSilabusTable = (): PreparedSectionTable | null => {
+      if (silabusItems.length === 0) return null;
+      const isPortrait = orientation === 'portrait';
+      const fontSize = isPortrait ? 7.2 : 8;
+      const headFontSize = isPortrait ? 6.8 : 7.5;
+      const cellPad = isPortrait ? 1.8 : 2.2;
+      const colWidths = [
+        secW * 0.06,
+        secW * 0.08,
+        secW * 0.13,
+        secW * 0.14,
+        secW * 0.24,
+        secW * 0.09,
+        secW * 0.26,
+      ];
+      const headLabels = [
+        'Bulan',
+        'Minggu',
+        'Kegiatan Utama',
+        'Sub Kegiatan Utama',
+        'Kegiatan Operasional',
+        'Durasi',
+        'Indikator Capaian & Penyesuaian',
+      ];
+      const headHeightMm = estimateAutoTableHeadHeight(
+        pdf,
+        headLabels,
+        colWidths,
+        headFontSize,
+        cellPad
+      );
+
+      const logicalRows: LogicalTableCell[][] = silabusItems.map((sil) => {
+        const resolvedColor = resolvePublicColor(sil.warna);
+        const kegPrep = resolvedColor
+          ? prepareTableCell(
+              [
+                {
+                  kind: 'paragraph',
+                  indentLevel: 0,
+                  align: 'left',
+                  runs: [
+                    {
+                      text: pdfSafeText(sil.kegiatan_utama || '-'),
+                      style: { bold: true },
+                    },
+                  ],
+                },
+              ],
+              colWidths[2],
+              cellPad,
+              fontSize,
+              [38, 38, 38],
+              resolvedColor
+            )
+          : null;
+        const opsBlocks = richHtmlToRenderBlocks(sil.kegiatan_operasional);
+        const indBlocks = richHtmlToRenderBlocks(sil.indikator_capaian);
+        const noteBlocks = normalizePdfRenderBlocks(
+          richHtmlToRenderBlocks(sil.catatan_penyesuaian)
+        );
+        const combinedIndBlocks: RichRenderBlock[] = [...indBlocks];
+        if (noteBlocks.length > 0) {
+          combinedIndBlocks.push({
+            kind: 'paragraph',
+            indentLevel: 0,
+            align: noteBlocks[0].align,
+            runs: [
+              { text: '[Penyesuaian]: ', style: { bold: true } },
+              ...noteBlocks[0].runs,
+            ],
+          });
+          for (let i = 1; i < noteBlocks.length; i += 1) {
+            combinedIndBlocks.push(noteBlocks[i]);
+          }
+        }
+
+        const opsPrep = prepareTableCell(
+          opsBlocks,
+          colWidths[4],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const indPrep = prepareTableCell(
+          combinedIndBlocks,
+          colWidths[6],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const rowOverrideFill = resolvedColor ? resolvedColor.theme.softBgRgb : undefined;
+
+        return [
+          {
+            kind: 'plain',
+            content: pdfSafeText(sil.bulan || '-'),
+            styles: {
+              fontStyle: 'bold',
+              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
+            },
+          },
+          {
+            kind: 'plain',
+            content: pdfSafeText(sil.minggu || '-'),
+            styles: {
+              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
+            },
+          },
+          kegPrep
+            ? {
+                kind: 'rich',
+                prep: kegPrep,
+                styles: { fillColor: rowOverrideFill! },
+              }
+            : {
+                kind: 'plain',
+                content: pdfSafeText(sil.kegiatan_utama || '-'),
+                styles: {
+                  fontStyle: 'bold',
+                  fillColor: [255, 247, 237],
+                },
+              },
+          {
+            kind: 'plain',
+            content: pdfSafeText(sil.sub_kegiatan_utama || '-'),
+            styles: {
+              fontStyle: 'bold',
+              fillColor: rowOverrideFill || [240, 249, 255],
+            },
+          },
+          {
+            kind: 'rich',
+            prep: opsPrep,
+            styles: {
+              fillColor: rowOverrideFill || [254, 252, 232],
+            },
+          },
+          {
+            kind: 'plain',
+            content: pdfSafeText(sil.durasi || '-'),
+            styles: {
+              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
+            },
+          },
+          {
+            kind: 'rich',
+            prep: indPrep,
+            styles: {
+              fillColor: rowOverrideFill || [240, 253, 244],
+            },
+          },
+        ];
+      });
+
+      const maxRowH = usablePageHeight - headHeightMm - 4;
+      const paginated = paginateLogicalTableRows({
+        pdf,
+        logicalRows,
+        colWidths,
+        cellPad,
+        fontSize,
+        maxRowHeightMm: maxRowH,
+      });
+
+      const tableObj: PreparedSectionTable = {
+        fontSize,
+        headFontSize,
+        cellPad,
+        colWidths,
+        bodyTextColor: [38, 38, 38],
+        head: [headLabels],
+        headHeightMm,
+        ...paginated,
+        repaginateWithFirstRowBudget: (firstBudgetMm: number) => {
+          const next = paginateLogicalTableRows({
+            pdf,
+            logicalRows,
+            colWidths,
+            cellPad,
+            fontSize,
+            maxRowHeightMm: maxRowH,
+            firstRowMaxHeightMm: firstBudgetMm,
+          });
+          tableObj.bodyRows = next.bodyRows;
+          tableObj.bodyCellsGrid = next.bodyCellsGrid;
+          tableObj.firstRowHeightMm = next.firstRowHeightMm;
+          tableObj.isFirstRowSliced = next.isFirstRowSliced;
+        },
+      };
+      return tableObj;
+    };
+
+    const prepareRolePlayTable = (): PreparedSectionTable | null => {
+      if (rolePlayItems.length === 0) return null;
+      const roleALabel = rolePlayItems[0]?.label_peran_a || 'Peran A';
+      const roleBLabel = rolePlayItems[0]?.label_peran_b || 'Peran B';
+      const fontSize = 8.5;
+      const headFontSize = 8;
+      const cellPad = 2.5;
+      const colWidths = [secW * 0.2, secW * 0.28, secW * 0.28, secW * 0.24];
+      const headLabels = [
+        'Tahap / Skenario',
+        pdfSafeText(roleALabel),
+        pdfSafeText(roleBLabel),
+        'Poin Evaluasi',
+      ];
+      const headHeightMm = estimateAutoTableHeadHeight(
+        pdf,
+        headLabels,
+        colWidths,
+        headFontSize,
+        cellPad
+      );
+
+      const logicalRows: LogicalTableCell[][] = rolePlayItems.map((rp, idx) => {
+        const resolvedColor = resolvePublicColor(rp.warna);
+        const tahapPrep = resolvedColor
+          ? prepareTableCell(
+              [
+                {
+                  kind: 'paragraph',
+                  indentLevel: 0,
+                  align: 'left',
+                  runs: [{ text: `Tahap ${idx + 1}`, style: { bold: true } }],
+                },
+                ...(rp.skenario_tahap
+                  ? [
+                      {
+                        kind: 'paragraph' as const,
+                        indentLevel: 0,
+                        align: 'left' as const,
+                        runs: [
+                          {
+                            text: pdfSafeText(rp.skenario_tahap),
+                            style: { bold: true },
+                          },
+                        ],
+                      },
+                    ]
+                  : []),
+              ],
+              colWidths[0],
+              cellPad,
+              fontSize,
+              [23, 23, 23],
+              resolvedColor
+            )
+          : null;
+        const prepA = prepareTableCell(
+          richHtmlToRenderBlocks(rp.aksi_peran_a),
+          colWidths[1],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const prepB = prepareTableCell(
+          richHtmlToRenderBlocks(rp.aksi_peran_b),
+          colWidths[2],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const prepEval = prepareTableCell(
+          richHtmlToRenderBlocks(rp.catatan_evaluasi),
+          colWidths[3],
+          cellPad,
+          fontSize,
+          [38, 38, 38]
+        );
+        const rowOverrideFill = resolvedColor ? resolvedColor.theme.softBgRgb : undefined;
+
+        return [
+          tahapPrep
+            ? {
+                kind: 'rich',
+                prep: tahapPrep,
+                styles: { fillColor: rowOverrideFill! },
+              }
+            : {
+                kind: 'plain',
+                content: pdfSafeText(`Tahap ${idx + 1}\n${rp.skenario_tahap}`),
+                styles: {
+                  fontStyle: 'bold',
+                  textColor: [23, 23, 23],
+                },
+              },
+          {
+            kind: 'rich',
+            prep: prepA,
+            styles: { fillColor: rowOverrideFill || [255, 247, 237] },
+          },
+          {
+            kind: 'rich',
+            prep: prepB,
+            styles: { fillColor: rowOverrideFill || [240, 249, 255] },
+          },
+          {
+            kind: 'rich',
+            prep: prepEval,
+            styles: { fillColor: rowOverrideFill || [240, 253, 244] },
+          },
+        ];
+      });
+
+      const maxRowH = usablePageHeight - headHeightMm - 4;
+      const paginated = paginateLogicalTableRows({
+        pdf,
+        logicalRows,
+        colWidths,
+        cellPad,
+        fontSize,
+        maxRowHeightMm: maxRowH,
+      });
+
+      const tableObj: PreparedSectionTable = {
+        fontSize,
+        headFontSize,
+        cellPad,
+        colWidths,
+        bodyTextColor: [38, 38, 38],
+        head: [headLabels],
+        headHeightMm,
+        ...paginated,
+        repaginateWithFirstRowBudget: (firstBudgetMm: number) => {
+          const next = paginateLogicalTableRows({
+            pdf,
+            logicalRows,
+            colWidths,
+            cellPad,
+            fontSize,
+            maxRowHeightMm: maxRowH,
+            firstRowMaxHeightMm: firstBudgetMm,
+          });
+          tableObj.bodyRows = next.bodyRows;
+          tableObj.bodyCellsGrid = next.bodyCellsGrid;
+          tableObj.firstRowHeightMm = next.firstRowHeightMm;
+          tableObj.isFirstRowSliced = next.isFirstRowSliced;
+        },
+      };
+      return tableObj;
+    };
+
     const ALL_CONTENT_TYPES: TipeTampilan[] = [
       'list_poin',
       'tabel_pasangan',
@@ -1103,6 +2168,186 @@ export function buildDocumentPdf(
       sec.tipe_tampilan,
       ...ALL_CONTENT_TYPES.filter((t) => t !== sec.tipe_tampilan),
     ];
+
+    const preparedPairTable = preparePairTable();
+    const preparedFreeTables = prepareFreeTables();
+    const preparedSopTable = prepareSopTable();
+    const preparedSilabusTable = prepareSilabusTable();
+    const preparedRolePlayTable = prepareRolePlayTable();
+
+    let firstLeadingTable: PreparedSectionTable | null = null;
+    for (const ct of orderedTypes) {
+      if (ct === 'list_poin' && listItems.length > 0) break;
+      if (ct === 'paragraf_bebas' && paragraphItems.length > 0) break;
+      if (ct === 'daftar_faq' && faqItems.length > 0) break;
+      if (ct === 'tabel_pasangan' && preparedPairTable) {
+        firstLeadingTable = preparedPairTable;
+        break;
+      }
+      if (ct === 'tabel_bebas' && preparedFreeTables.length > 0) {
+        firstLeadingTable = preparedFreeTables[0];
+        break;
+      }
+      if (ct === 'tabel_sop' && preparedSopTable) {
+        firstLeadingTable = preparedSopTable;
+        break;
+      }
+      if (ct === 'tabel_silabus' && preparedSilabusTable) {
+        firstLeadingTable = preparedSilabusTable;
+        break;
+      }
+      if (ct === 'tabel_roleplay' && preparedRolePlayTable) {
+        firstLeadingTable = preparedRolePlayTable;
+        break;
+      }
+    }
+
+    if (firstLeadingTable) {
+      const titleH = firstLeadingTable.title ? 4.8 : 0;
+      const keepDescMm =
+        descHeightMm <= usablePageHeight * 0.45 ? descHeightMm : Math.min(descHeightMm, 18);
+      const overheadOnFreshPage =
+        headingHeightMm + keepDescMm + titleH + firstLeadingTable.headHeightMm + 4;
+      const freshFirstRowBudget = Math.max(28, usablePageHeight - overheadOnFreshPage);
+      const isLeadingRowOversized =
+        firstLeadingTable.isFirstRowSliced ||
+        firstLeadingTable.firstRowHeightMm > freshFirstRowBudget;
+
+      if (isLeadingRowOversized) {
+        const dividerH = depth === 0 ? 4 : 0;
+        const currentFirstRowBudget =
+          maxBodyBottom -
+          (cursorY +
+            dividerH +
+            headingHeightMm +
+            keepDescMm +
+            titleH +
+            firstLeadingTable.headHeightMm +
+            3);
+        if (cursorY > MARGIN_TOP + 2 && currentFirstRowBudget < 32) {
+          startNewPage();
+          firstLeadingTable.repaginateWithFirstRowBudget(freshFirstRowBudget);
+        } else {
+          firstLeadingTable.repaginateWithFirstRowBudget(
+            Math.min(freshFirstRowBudget, Math.max(28, currentFirstRowBudget))
+          );
+        }
+      } else {
+        // Normal Row 1: if it won't fit with heading + header on current page, move entire section + table to next page
+        const preflightNeedMm =
+          (depth === 0 ? 4 : 0) +
+          headingHeightMm +
+          keepDescMm +
+          titleH +
+          firstLeadingTable.headHeightMm +
+          firstLeadingTable.firstRowHeightMm +
+          3;
+        if (cursorY > MARGIN_TOP + 2 && cursorY + preflightNeedMm > maxBodyBottom) {
+          startNewPage();
+        } else {
+          ensureSpace(26);
+        }
+        if (firstLeadingTable.firstRowHeightMm > freshFirstRowBudget) {
+          firstLeadingTable.repaginateWithFirstRowBudget(freshFirstRowBudget);
+        }
+      }
+    } else {
+      ensureSpace(26);
+    }
+
+    if (depth === 0 && cursorY > MARGIN_TOP + 2) {
+      pdf.setDrawColor(229, 229, 229);
+      pdf.line(MARGIN_LEFT, cursorY, pageWidth - MARGIN_RIGHT, cursorY);
+      cursorY += 4;
+    }
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setFontSize(titleSize);
+    pdf.setTextColor(234, 88, 12);
+    pdf.text(codeLabel, secX, cursorY, { baseline: 'top' });
+
+    pdf.setTextColor(23, 23, 23);
+    headingWrapped.forEach((line, idx) => {
+      if (idx > 0 && cursorY + 5.2 > maxBodyBottom) {
+        startNewPage();
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(titleSize);
+        pdf.setTextColor(23, 23, 23);
+      }
+      pdf.text(line, idx === 0 ? secX + codeW : secX, cursorY, {
+        baseline: 'top',
+      });
+      cursorY += headingLineStep;
+    });
+    cursorY += 2.5;
+
+    if (descBlocks.length > 0) {
+      drawRichBlocks(descBlocks, secX, secW, 9.2, 4.3, {
+        color: [64, 64, 64],
+      });
+      cursorY += 2.5;
+    }
+
+    const drawPreparedTable = (table: PreparedSectionTable) => {
+      const titleH = table.title ? 4.8 : 0;
+      const neededForStart = titleH + table.headHeightMm + table.firstRowHeightMm + 3;
+      if (cursorY > MARGIN_TOP + 2 && cursorY + neededForStart > maxBodyBottom) {
+        startNewPage();
+      }
+
+      if (table.title) {
+        ensureSpace(14);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9.5);
+        pdf.setTextColor(23, 23, 23);
+        pdf.text(pdfSafeText(table.title), secX, cursorY, {
+          baseline: 'top',
+        });
+        cursorY += 4.8;
+      }
+
+      const columnStyles: Record<number, { cellWidth: number }> = {};
+      table.colWidths.forEach((w, idx) => {
+        columnStyles[idx] = { cellWidth: w };
+      });
+
+      const richHooks = createRichAutoTableHooks(pdf, table.bodyCellsGrid);
+
+      autoTable(pdf, {
+        startY: cursorY,
+        margin: {
+          top: MARGIN_TOP,
+          right: MARGIN_RIGHT,
+          bottom: MARGIN_BOTTOM,
+          left: secX,
+        },
+        tableWidth: secW,
+        rowPageBreak: 'avoid',
+        showHead: 'everyPage',
+        theme: 'grid',
+        styles: {
+          font: 'helvetica',
+          fontSize: table.fontSize,
+          cellPadding: table.cellPad,
+          textColor: table.bodyTextColor,
+          lineColor: [229, 229, 229],
+          lineWidth: 0.2,
+          valign: 'top',
+          overflow: 'linebreak',
+        },
+        headStyles: {
+          fillColor: [245, 245, 245],
+          textColor: [64, 64, 64],
+          fontStyle: 'bold',
+          fontSize: table.headFontSize,
+        },
+        head: table.head,
+        body: table.bodyRows,
+        columnStyles,
+        ...richHooks,
+      });
+      cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
+    };
 
     for (const contentType of orderedTypes) {
       // 1. LIST POIN
@@ -1183,230 +2428,16 @@ export function buildDocumentPdf(
       }
 
       // 2. TABEL PASANGAN (2 Kolom)
-      if (contentType === 'tabel_pasangan' && pairItems.length > 0) {
-        const fontSize = 9;
-        const cellPad = 2.8;
-        const col0W = secW * 0.28;
-        const col1W = secW * 0.72;
-        const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
-
-        const bodyRows = pairItems.map((item, idx) => {
-          const resolvedColor = resolvePublicColor(item.warna);
-          const rightPrep = prepareTableCell(
-            richHtmlToRenderBlocks(item.uraian_konten),
-            col1W,
-            cellPad,
-            fontSize,
-            [23, 23, 23],
-            resolvedColor || undefined
-          );
-          bodyCellsGrid.push([null, rightPrep.spec]);
-          const leftFill: [number, number, number] = resolvedColor
-            ? resolvedColor.theme.softBgRgb
-            : item.is_updated
-              ? [255, 247, 237]
-              : [250, 250, 250];
-          const rightFill: [number, number, number] = resolvedColor
-            ? resolvedColor.theme.softBgRgb
-            : item.is_updated
-              ? [255, 247, 237]
-              : [255, 255, 255];
-
-          return [
-            {
-              content: pdfSafeText(item.label_kiri || `Atribut ${idx + 1}`),
-              styles: {
-                fontStyle: 'bold' as const,
-                fillColor: leftFill,
-                textColor: [64, 64, 64] as [number, number, number],
-              },
-            },
-            {
-              content: rightPrep.spec ? '' : '-',
-              styles: {
-                minCellHeight: rightPrep.minHeight,
-                fillColor: rightFill,
-              },
-            },
-          ];
-        });
-
-        const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
-
-        autoTable(pdf, {
-          startY: cursorY,
-          margin: {
-            top: MARGIN_TOP,
-            right: MARGIN_RIGHT,
-            bottom: MARGIN_BOTTOM,
-            left: secX,
-          },
-          tableWidth: secW,
-          rowPageBreak: 'avoid',
-          showHead: 'everyPage',
-          theme: 'grid',
-          styles: {
-            font: 'helvetica',
-            fontSize,
-            cellPadding: cellPad,
-            textColor: [23, 23, 23],
-            lineColor: [229, 229, 229],
-            lineWidth: 0.2,
-            valign: 'top',
-            overflow: 'linebreak',
-          },
-          headStyles: {
-            fillColor: [245, 245, 245],
-            textColor: [64, 64, 64],
-            fontStyle: 'bold',
-            fontSize: 8.5,
-          },
-          head: [['Atribut / Aspek', 'Keterangan / Spesifikasi']],
-          body: bodyRows,
-          columnStyles: {
-            0: { cellWidth: col0W },
-            1: { cellWidth: col1W },
-          },
-          ...richHooks,
-        });
-        cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
+      if (contentType === 'tabel_pasangan' && preparedPairTable) {
+        drawPreparedTable(preparedPairTable);
       }
 
-    // 2b. FREE TABLE (Kolom & Header Bebas)
-    if (contentType === 'tabel_bebas' && freeTables.length > 0) {
-      freeTables.forEach((ft) => {
-        const cols = ft.kolom_headers || [];
-        if (cols.length === 0) return;
-
-        if (ft.judul_tabel && ft.judul_tabel.trim()) {
-          ensureSpace(14);
-          pdf.setFont('helvetica', 'bold');
-          pdf.setFontSize(9.5);
-          pdf.setTextColor(23, 23, 23);
-          pdf.text(pdfSafeText(ft.judul_tabel.trim()), secX, cursorY, {
-            baseline: 'top',
-          });
-          cursorY += 4.8;
-        }
-
-        const colCount = cols.length;
-        const fontSize = colCount >= 5 ? 7.5 : 8.5;
-        const cellPad = colCount >= 5 ? 1.8 : 2.5;
-        const colWidthsPct = resolveFreeTableColumnWidths(cols);
-        const colWidthsMm = colWidthsPct.map((pct) => (secW * pct) / 100);
-        const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
-
-        const bodyRows = (ft.baris_data || []).map((row) => {
-          const resolvedRowColor = resolvePublicColor(row.warna);
-          const rowSpecs: Array<PreparedRichCell | null> = [];
-          const rowCells = cols.map((col, colIdx) => {
-            const rawCell = row.cells?.[col.col_id] || '';
-            const colorTheme = getFreeTableColumnColorTheme(col.warna);
-            const rawBlocks = richHtmlToRenderBlocks(rawCell);
-            const cellTag = colIdx === 0 && resolvedRowColor ? resolvedRowColor : undefined;
-            const prep = prepareTableCell(
-              rawBlocks.length > 0
-                ? rawBlocks
-                : cellTag
-                  ? [
-                      {
-                        kind: 'paragraph',
-                        indentLevel: 0,
-                        align: 'left',
-                        runs: [{ text: '-', style: {} }],
-                      },
-                    ]
-                  : [],
-              colWidthsMm[colIdx],
-              cellPad,
-              fontSize,
-              [38, 38, 38],
-              cellTag
-            );
-            rowSpecs.push(prep.spec);
-            const fillRgb: [number, number, number] = resolvedRowColor
-              ? resolvedRowColor.theme.softBgRgb
-              : colorTheme
-                ? colorTheme.cellRgb
-                : ft.is_updated
-                  ? [255, 247, 237]
-                  : [255, 255, 255];
-            return {
-              content: prep.spec ? '' : '-',
-              styles: {
-                minCellHeight: prep.minHeight,
-                fillColor: fillRgb,
-              },
-            };
-          });
-          bodyCellsGrid.push(rowSpecs);
-          return rowCells;
+      // 2b. FREE TABLE (Kolom & Header Bebas)
+      if (contentType === 'tabel_bebas' && preparedFreeTables.length > 0) {
+        preparedFreeTables.forEach((ftTable) => {
+          drawPreparedTable(ftTable);
         });
-
-        const headCells = cols.map((c, idx) => {
-          const colorTheme = getFreeTableColumnColorTheme(c.warna);
-          const headerAlign = resolveFreeTableHeaderAlign(c.header_align);
-          const label = pdfSafeText(c.judul || `Kolom ${idx + 1}`);
-          if (!colorTheme && headerAlign === 'left') {
-            return label;
-          }
-          return {
-            content: label,
-            styles: {
-              halign: headerAlign,
-              ...(colorTheme
-                ? {
-                    fillColor: colorTheme.headerRgb,
-                    textColor: colorTheme.headerTextRgb,
-                  }
-                : {}),
-            },
-          };
-        });
-
-        const columnStyles: Record<number, { cellWidth: number }> = {};
-        cols.forEach((_c, idx) => {
-          columnStyles[idx] = { cellWidth: colWidthsMm[idx] };
-        });
-
-        const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
-
-        autoTable(pdf, {
-          startY: cursorY,
-          margin: {
-            top: MARGIN_TOP,
-            right: MARGIN_RIGHT,
-            bottom: MARGIN_BOTTOM,
-            left: secX,
-          },
-          tableWidth: secW,
-          rowPageBreak: 'avoid',
-          showHead: 'everyPage',
-          theme: 'grid',
-          styles: {
-            font: 'helvetica',
-            fontSize,
-            cellPadding: cellPad,
-            textColor: [38, 38, 38],
-            lineColor: [229, 229, 229],
-            lineWidth: 0.2,
-            valign: 'top',
-            overflow: 'linebreak',
-          },
-          headStyles: {
-            fillColor: [245, 245, 245],
-            textColor: [64, 64, 64],
-            fontStyle: 'bold',
-            fontSize: colCount >= 5 ? 7.2 : 8,
-          },
-          head: [headCells],
-          body: bodyRows,
-          columnStyles,
-          ...richHooks,
-        });
-        cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-      });
-    }
+      }
 
     // 3. PARAGRAF BEBAS
     if (contentType === 'paragraf_bebas' && paragraphItems.length > 0) {
@@ -1497,185 +2528,10 @@ export function buildDocumentPdf(
       });
     }
 
-    // 4. TABEL SOP
-    if (contentType === 'tabel_sop' && sopSteps.length > 0) {
-      const fontSize = 8.5;
-      const cellPad = 2.5;
-      const colWidths = [
-        secW * 0.05,
-        secW * 0.17,
-        secW * 0.31,
-        secW * 0.22,
-        secW * 0.14,
-        secW * 0.11,
-      ];
-      const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
-
-      const bodyRows = sopSteps.map((step, idx) => {
-        const resolvedColor = resolvePublicColor(step.warna);
-        const tugasPrep = resolvedColor
-          ? prepareTableCell(
-              [
-                {
-                  kind: 'paragraph',
-                  indentLevel: 0,
-                  align: 'left',
-                  runs: [
-                    {
-                      text: pdfSafeText(step.tugas_intisari) || '-',
-                      style: { bold: true },
-                    },
-                  ],
-                },
-              ],
-              colWidths[1],
-              cellPad,
-              fontSize,
-              [23, 23, 23],
-              resolvedColor
-            )
-          : null;
-        const uraianPrep = prepareTableCell(
-          richHtmlToRenderBlocks(step.uraian_tugas),
-          colWidths[2],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-        const outputPrep = prepareTableCell(
-          richHtmlToRenderBlocks(step.output_standar_hasil),
-          colWidths[3],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-        bodyCellsGrid.push([
-          null,
-          tugasPrep ? tugasPrep.spec : null,
-          uraianPrep.spec,
-          outputPrep.spec,
-          null,
-          null,
-        ]);
-
-        const rowFillStyle = resolvedColor
-          ? { fillColor: resolvedColor.theme.softBgRgb }
-          : {};
-
-        return [
-          {
-            content: String(idx + 1),
-            styles: {
-              fontStyle: 'bold' as const,
-              halign: 'center' as const,
-              textColor: [115, 115, 115] as [number, number, number],
-              ...rowFillStyle,
-            },
-          },
-          tugasPrep
-            ? {
-                content: '',
-                styles: {
-                  minCellHeight: tugasPrep.minHeight,
-                  fillColor: resolvedColor!.theme.softBgRgb,
-                },
-              }
-            : {
-                content: pdfSafeText(step.tugas_intisari),
-                styles: {
-                  fontStyle: 'bold' as const,
-                  fillColor: [255, 247, 237] as [number, number, number],
-                  textColor: [23, 23, 23] as [number, number, number],
-                },
-              },
-          {
-            content: uraianPrep.spec ? '' : '-',
-            styles: {
-              minCellHeight: uraianPrep.minHeight,
-              ...rowFillStyle,
-            },
-          },
-          {
-            content: outputPrep.spec ? '' : '-',
-            styles: {
-              minCellHeight: outputPrep.minHeight,
-              fillColor: (resolvedColor
-                ? resolvedColor.theme.softBgRgb
-                : [244, 244, 245]) as [number, number, number],
-            },
-          },
-          {
-            content: pdfSafeText(step.periode_situasi || '-'),
-            styles: {
-              ...rowFillStyle,
-            },
-          },
-          {
-            content: pdfSafeText(step.pic || '-'),
-            styles: {
-              fontStyle: 'bold' as const,
-              fillColor: (resolvedColor
-                ? resolvedColor.theme.softBgRgb
-                : [255, 240, 236]) as [number, number, number],
-              textColor: [220, 38, 38] as [number, number, number],
-            },
-          },
-        ];
-      });
-
-      const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
-
-      autoTable(pdf, {
-        startY: cursorY,
-        margin: {
-          top: MARGIN_TOP,
-          right: MARGIN_RIGHT,
-          bottom: MARGIN_BOTTOM,
-          left: secX,
-        },
-        tableWidth: secW,
-        rowPageBreak: 'avoid',
-        showHead: 'everyPage',
-        theme: 'grid',
-        styles: {
-          font: 'helvetica',
-          fontSize,
-          cellPadding: cellPad,
-          textColor: [38, 38, 38],
-          lineColor: [229, 229, 229],
-          lineWidth: 0.2,
-          valign: 'top',
-          overflow: 'linebreak',
-        },
-        headStyles: {
-          fillColor: [245, 245, 245],
-          textColor: [64, 64, 64],
-          fontStyle: 'bold',
-          fontSize: 8,
-        },
-        head: [
-          [
-            'No',
-            'Tugas Intisari',
-            'Uraian Tugas',
-            'Output / Standar Hasil',
-            'Periode / Situasi',
-            'PIC',
-          ],
-        ],
-        body: bodyRows,
-        columnStyles: {
-          0: { cellWidth: colWidths[0] },
-          1: { cellWidth: colWidths[1] },
-          2: { cellWidth: colWidths[2] },
-          3: { cellWidth: colWidths[3] },
-          4: { cellWidth: colWidths[4] },
-          5: { cellWidth: colWidths[5] },
-        },
-        ...richHooks,
-      });
-      cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-    }
+      // 4. TABEL SOP
+      if (contentType === 'tabel_sop' && preparedSopTable) {
+        drawPreparedTable(preparedSopTable);
+      }
 
     // 5. DAFTAR FAQ (Kartu Wajib Orange Tipis / Situasional Abu Tipis)
     if (contentType === 'daftar_faq' && faqItems.length > 0) {
@@ -1906,374 +2762,15 @@ export function buildDocumentPdf(
       });
     }
 
-    // 6. TABEL SILABUS (Landscape A4 atau Portrait A4 adaptif)
-    if (contentType === 'tabel_silabus' && silabusItems.length > 0) {
-      const isPortrait = orientation === 'portrait';
-      const fontSize = isPortrait ? 7.2 : 8;
-      const cellPad = isPortrait ? 1.8 : 2.2;
-      const colWidths = [
-        secW * 0.06,
-        secW * 0.08,
-        secW * 0.13,
-        secW * 0.14,
-        secW * 0.24,
-        secW * 0.09,
-        secW * 0.26,
-      ];
-      const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
+      // 6. TABEL SILABUS (Landscape A4 atau Portrait A4 adaptif)
+      if (contentType === 'tabel_silabus' && preparedSilabusTable) {
+        drawPreparedTable(preparedSilabusTable);
+      }
 
-      const bodyRows = silabusItems.map((sil) => {
-        const resolvedColor = resolvePublicColor(sil.warna);
-        const kegPrep = resolvedColor
-          ? prepareTableCell(
-              [
-                {
-                  kind: 'paragraph',
-                  indentLevel: 0,
-                  align: 'left',
-                  runs: [
-                    {
-                      text: pdfSafeText(sil.kegiatan_utama || '-'),
-                      style: { bold: true },
-                    },
-                  ],
-                },
-              ],
-              colWidths[2],
-              cellPad,
-              fontSize,
-              [38, 38, 38],
-              resolvedColor
-            )
-          : null;
-        const opsBlocks = richHtmlToRenderBlocks(sil.kegiatan_operasional);
-        const indBlocks = richHtmlToRenderBlocks(sil.indikator_capaian);
-        const noteBlocks = normalizePdfRenderBlocks(
-          richHtmlToRenderBlocks(sil.catatan_penyesuaian)
-        );
-        const combinedIndBlocks: RichRenderBlock[] = [...indBlocks];
-        if (noteBlocks.length > 0) {
-          combinedIndBlocks.push({
-            kind: 'paragraph',
-            indentLevel: 0,
-            align: noteBlocks[0].align,
-            runs: [
-              { text: '[Penyesuaian]: ', style: { bold: true } },
-              ...noteBlocks[0].runs,
-            ],
-          });
-          for (let i = 1; i < noteBlocks.length; i += 1) {
-            combinedIndBlocks.push(noteBlocks[i]);
-          }
-        }
-
-        const opsPrep = prepareTableCell(
-          opsBlocks,
-          colWidths[4],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-        const indPrep = prepareTableCell(
-          combinedIndBlocks,
-          colWidths[6],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-
-        bodyCellsGrid.push([
-          null,
-          null,
-          kegPrep ? kegPrep.spec : null,
-          null,
-          opsPrep.spec,
-          null,
-          indPrep.spec,
-        ]);
-
-        const rowOverrideFill = resolvedColor ? resolvedColor.theme.softBgRgb : undefined;
-
-        return [
-          {
-            content: pdfSafeText(sil.bulan || '-'),
-            styles: {
-              fontStyle: 'bold' as const,
-              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
-            },
-          },
-          {
-            content: pdfSafeText(sil.minggu || '-'),
-            styles: {
-              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
-            },
-          },
-          kegPrep
-            ? {
-                content: '',
-                styles: {
-                  minCellHeight: kegPrep.minHeight,
-                  fillColor: rowOverrideFill!,
-                },
-              }
-            : {
-                content: pdfSafeText(sil.kegiatan_utama || '-'),
-                styles: {
-                  fontStyle: 'bold' as const,
-                  fillColor: [255, 247, 237] as [number, number, number],
-                },
-              },
-          {
-            content: pdfSafeText(sil.sub_kegiatan_utama || '-'),
-            styles: {
-              fontStyle: 'bold' as const,
-              fillColor: (rowOverrideFill || [240, 249, 255]) as [number, number, number],
-            },
-          },
-          {
-            content: opsPrep.spec ? '' : '-',
-            styles: {
-              minCellHeight: opsPrep.minHeight,
-              fillColor: (rowOverrideFill || [254, 252, 232]) as [number, number, number],
-            },
-          },
-          {
-            content: pdfSafeText(sil.durasi || '-'),
-            styles: {
-              ...(rowOverrideFill ? { fillColor: rowOverrideFill } : {}),
-            },
-          },
-          {
-            content: indPrep.spec ? '' : '-',
-            styles: {
-              minCellHeight: indPrep.minHeight,
-              fillColor: (rowOverrideFill || [240, 253, 244]) as [number, number, number],
-            },
-          },
-        ];
-      });
-
-      const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
-
-      autoTable(pdf, {
-        startY: cursorY,
-        margin: {
-          top: MARGIN_TOP,
-          right: MARGIN_RIGHT,
-          bottom: MARGIN_BOTTOM,
-          left: secX,
-        },
-        tableWidth: secW,
-        rowPageBreak: 'avoid',
-        showHead: 'everyPage',
-        theme: 'grid',
-        styles: {
-          font: 'helvetica',
-          fontSize,
-          cellPadding: cellPad,
-          textColor: [38, 38, 38],
-          lineColor: [229, 229, 229],
-          lineWidth: 0.2,
-          valign: 'top',
-          overflow: 'linebreak',
-        },
-        headStyles: {
-          fillColor: [245, 245, 245],
-          textColor: [64, 64, 64],
-          fontStyle: 'bold',
-          fontSize: isPortrait ? 6.8 : 7.5,
-        },
-        head: [
-          [
-            'Bulan',
-            'Minggu',
-            'Kegiatan Utama',
-            'Sub Kegiatan Utama',
-            'Kegiatan Operasional',
-            'Durasi',
-            'Indikator Capaian & Penyesuaian',
-          ],
-        ],
-        body: bodyRows,
-        columnStyles: {
-          0: { cellWidth: colWidths[0] },
-          1: { cellWidth: colWidths[1] },
-          2: { cellWidth: colWidths[2] },
-          3: { cellWidth: colWidths[3] },
-          4: { cellWidth: colWidths[4] },
-          5: { cellWidth: colWidths[5] },
-          6: { cellWidth: colWidths[6] },
-        },
-        ...richHooks,
-      });
-      cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-    }
-
-    // 7. TABEL ROLE PLAY
-    if (contentType === 'tabel_roleplay' && rolePlayItems.length > 0) {
-      const roleALabel = rolePlayItems[0]?.label_peran_a || 'Peran A';
-      const roleBLabel = rolePlayItems[0]?.label_peran_b || 'Peran B';
-      const fontSize = 8.5;
-      const cellPad = 2.5;
-      const colWidths = [secW * 0.2, secW * 0.28, secW * 0.28, secW * 0.24];
-      const bodyCellsGrid: Array<Array<PreparedRichCell | null>> = [];
-
-      const bodyRows = rolePlayItems.map((rp, idx) => {
-        const resolvedColor = resolvePublicColor(rp.warna);
-        const tahapPrep = resolvedColor
-          ? prepareTableCell(
-              [
-                {
-                  kind: 'paragraph',
-                  indentLevel: 0,
-                  align: 'left',
-                  runs: [
-                    { text: `Tahap ${idx + 1}`, style: { bold: true } },
-                  ],
-                },
-                ...(rp.skenario_tahap
-                  ? [
-                      {
-                        kind: 'paragraph' as const,
-                        indentLevel: 0,
-                        align: 'left' as const,
-                        runs: [
-                          {
-                            text: pdfSafeText(rp.skenario_tahap),
-                            style: { bold: true },
-                          },
-                        ],
-                      },
-                    ]
-                  : []),
-              ],
-              colWidths[0],
-              cellPad,
-              fontSize,
-              [23, 23, 23],
-              resolvedColor
-            )
-          : null;
-        const prepA = prepareTableCell(
-          richHtmlToRenderBlocks(rp.aksi_peran_a),
-          colWidths[1],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-        const prepB = prepareTableCell(
-          richHtmlToRenderBlocks(rp.aksi_peran_b),
-          colWidths[2],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-        const prepEval = prepareTableCell(
-          richHtmlToRenderBlocks(rp.catatan_evaluasi),
-          colWidths[3],
-          cellPad,
-          fontSize,
-          [38, 38, 38]
-        );
-
-        bodyCellsGrid.push([
-          tahapPrep ? tahapPrep.spec : null,
-          prepA.spec,
-          prepB.spec,
-          prepEval.spec,
-        ]);
-
-        const rowOverrideFill = resolvedColor ? resolvedColor.theme.softBgRgb : undefined;
-
-        return [
-          tahapPrep
-            ? {
-                content: '',
-                styles: {
-                  minCellHeight: tahapPrep.minHeight,
-                  fillColor: rowOverrideFill!,
-                },
-              }
-            : {
-                content: pdfSafeText(`Tahap ${idx + 1}\n${rp.skenario_tahap}`),
-                styles: {
-                  fontStyle: 'bold' as const,
-                  textColor: [23, 23, 23] as [number, number, number],
-                },
-              },
-          {
-            content: prepA.spec ? '' : '-',
-            styles: {
-              minCellHeight: prepA.minHeight,
-              fillColor: (rowOverrideFill || [255, 247, 237]) as [number, number, number],
-            },
-          },
-          {
-            content: prepB.spec ? '' : '-',
-            styles: {
-              minCellHeight: prepB.minHeight,
-              fillColor: (rowOverrideFill || [240, 249, 255]) as [number, number, number],
-            },
-          },
-          {
-            content: prepEval.spec ? '' : '-',
-            styles: {
-              minCellHeight: prepEval.minHeight,
-              fillColor: (rowOverrideFill || [240, 253, 244]) as [number, number, number],
-            },
-          },
-        ];
-      });
-
-      const richHooks = createRichAutoTableHooks(pdf, bodyCellsGrid);
-
-      autoTable(pdf, {
-        startY: cursorY,
-        margin: {
-          top: MARGIN_TOP,
-          right: MARGIN_RIGHT,
-          bottom: MARGIN_BOTTOM,
-          left: secX,
-        },
-        tableWidth: secW,
-        rowPageBreak: 'avoid',
-        showHead: 'everyPage',
-        theme: 'grid',
-        styles: {
-          font: 'helvetica',
-          fontSize,
-          cellPadding: cellPad,
-          textColor: [38, 38, 38],
-          lineColor: [229, 229, 229],
-          lineWidth: 0.2,
-          valign: 'top',
-          overflow: 'linebreak',
-        },
-        headStyles: {
-          fillColor: [245, 245, 245],
-          textColor: [64, 64, 64],
-          fontStyle: 'bold',
-          fontSize: 8,
-        },
-        head: [
-          [
-            'Tahap / Skenario',
-            pdfSafeText(roleALabel),
-            pdfSafeText(roleBLabel),
-            'Poin Evaluasi',
-          ],
-        ],
-        body: bodyRows,
-        columnStyles: {
-          0: { cellWidth: colWidths[0] },
-          1: { cellWidth: colWidths[1] },
-          2: { cellWidth: colWidths[2] },
-          3: { cellWidth: colWidths[3] },
-        },
-        ...richHooks,
-      });
-      cursorY = getLastAutoTableFinalY(pdf, cursorY) + 5;
-    }
+      // 7. TABEL ROLE PLAY
+      if (contentType === 'tabel_roleplay' && preparedRolePlayTable) {
+        drawPreparedTable(preparedRolePlayTable);
+      }
     }
   };
 

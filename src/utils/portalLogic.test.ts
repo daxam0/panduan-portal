@@ -2809,6 +2809,212 @@ test('pickRandomizedGuideQuestions returns 3 visible + 2 more from combined bank
   assert.equal(docScoped.all.length, 5);
 });
 
+test('buildDocumentPdf moves section heading + table together to page 2 when first row does not fit remaining page 1 height', () => {
+  const doc: MasterDokumen = {
+    doc_id: 'doc-pdf-orphan',
+    tipe_template: 'e-Book Bebas',
+    kategori_menu: 'Silabus Orientasi',
+    judul_dokumen: 'Silabus (Pembelajaran) - Orientasi GUD',
+    kode_dokumen: '0XX/SIL/O/SBB-ORI/02-NEW',
+    bagian: 'Toko',
+    jabatan_terkait: 'Gudang',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-08',
+    tanggal_berlaku: '2026-12-08',
+    dibuat_oleh: 'Human Capital',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'BARU',
+    catatan_pembuka:
+      '<p><strong>Gudang (Orientasi) - Durasi (3 hari)</strong></p>' +
+      '<p><strong>Peserta:</strong> Laki-Laki</p>' +
+      '<p><strong>Skema Rotasi 3 Hari:</strong></p>' +
+      '<ul><li>Laki-Laki : H1 (GUD) H2 (SA) Hari 3 (GUD)</li></ul>' +
+      '<p><strong>Kompetensi Operasional</strong></p>' +
+      '<ol>' +
+      '<li>K1 : Kedisiplinan &amp; <em>Grooming</em></li>' +
+      '<li>K2 : Kebersihan Area &amp; Pemahaman Penataan <em>FIFO</em></li>' +
+      '<li>K3 : Pemahaman &amp; Kecepatan <em>Dropping (Softwork)</em></li>' +
+      '<li>K4 : Pemahaman QC</li>' +
+      '<li>K5 : Pemahaman Alur <em>Counter</em> &amp; <em>Customer</em></li>' +
+      '</ol>',
+    alur_singkat: '',
+    is_published: true,
+  };
+
+  const tallRowList = Array.from(
+    { length: 22 },
+    (_, i) => `<li>Aktivitas orientasi gudang langkah nomor ${i + 1} secara detail di area toko.</li>`
+  ).join('');
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-ori-a',
+        doc_id: 'doc-pdf-orphan',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Panduan Orientasi',
+        tipe_tampilan: 'tabel_bebas',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ft-ori-1',
+        doc_id: 'doc-pdf-orphan',
+        section_id: 'sec-ori-a',
+        urutan: 1,
+        judul_tabel: '',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Hari', lebar_persen: 10 },
+          { col_id: 'c2', judul: 'P/L', lebar_persen: 10 },
+          { col_id: 'c3', judul: 'Kegiatan Operasional', lebar_persen: 45 },
+          { col_id: 'c4', judul: 'Tahapan Belajar', lebar_persen: 35 },
+        ],
+        baris_data: [
+          {
+            row_id: 'r1',
+            cells: {
+              c1: '<p><strong>Hari 1</strong></p>',
+              c2: '<p>Laki-Laki</p>',
+              c3: `<ol>${tallRowList}</ol>`,
+              c4: '<p>Pendampingan langsung oleh PIC Gudang dan Leader.</p>',
+            },
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  const { pdf } = buildDocumentPdf(doc, db, 'landscape');
+  assert.equal(pdf.getNumberOfPages(), 2);
+
+  const page1Stream = Array.isArray(pdf.internal.pages[1])
+    ? pdf.internal.pages[1].join('\n')
+    : '';
+  const page2Stream = Array.isArray(pdf.internal.pages[2])
+    ? pdf.internal.pages[2].join('\n')
+    : '';
+
+  // Heading and table header must NOT be stranded alone at the bottom of Page 1
+  assert.equal(page1Stream.includes('Panduan Orientasi'), false);
+  assert.equal(page1Stream.includes('Kegiatan Operasional'), false);
+
+  // Heading, table header, and first row must stay together on Page 2
+  assert.equal(page2Stream.includes('Panduan Orientasi'), true);
+  assert.equal(page2Stream.includes('Kegiatan Operasional'), true);
+  assert.equal(page2Stream.includes('(Hari) Tj'), true);
+  assert.equal(page2Stream.includes('(1) Tj'), true);
+});
+
+test('buildDocumentPdf slices oversized (>1 full page) table rows across pages at line boundaries with repeated headers', () => {
+  const doc: MasterDokumen = {
+    doc_id: 'doc-pdf-oversized',
+    tipe_template: 'e-Book Bebas',
+    kategori_menu: 'Panduan Umum',
+    judul_dokumen: 'Panduan Teknis Baris Panjang',
+    kode_dokumen: 'PND/LONG/01',
+    bagian: 'Toko',
+    jabatan_terkait: 'Semua',
+    divisi: 'Operasional Toko',
+    versi_revisi: 'Rev. 1',
+    tanggal_revisi: '2026-12-08',
+    tanggal_berlaku: '2026-12-08',
+    dibuat_oleh: 'Human Capital',
+    disetujui_oleh: 'Direksi',
+    status_badge: 'Normal',
+    catatan_pembuka: '',
+    alur_singkat: '',
+    is_published: true,
+  };
+
+  const fortyItems = Array.from(
+    { length: 42 },
+    (_, i) =>
+      `<li>Prosedur panjang ke-${i + 1}: pastikan pencatatan stok fisik dan dokumen serah terima lengkap.</li>`
+  ).join('');
+
+  const db: PortalDatabase = {
+    Master_Dokumen: [doc],
+    Struktur_Bagian: [
+      {
+        section_id: 'sec-long-a',
+        doc_id: 'doc-pdf-oversized',
+        parent_section_id: '',
+        kode_label: 'A',
+        judul_bagian: 'Checklist Lengkap',
+        tipe_tampilan: 'tabel_bebas',
+        urutan: 1,
+      },
+    ],
+    Isi_Jobdesk: [],
+    Isi_Tabel_Bebas: [
+      {
+        tabel_id: 'ft-long-1',
+        doc_id: 'doc-pdf-oversized',
+        section_id: 'sec-long-a',
+        urutan: 1,
+        judul_tabel: '',
+        kolom_headers: [
+          { col_id: 'c1', judul: 'Tahap', lebar_persen: 15 },
+          { col_id: 'c2', judul: 'Rincian Langkah', lebar_persen: 85 },
+        ],
+        baris_data: [
+          {
+            row_id: 'r-giant',
+            cells: {
+              c1: '<p><strong>Super Panjang</strong></p>',
+              c2: `<ol>${fortyItems}</ol>`,
+            },
+          },
+        ],
+        is_updated: false,
+      },
+    ],
+    Isi_SOP: [],
+    Isi_Panduan_FAQ: [],
+    Isi_Silabus: [],
+    Isi_RolePlay: [],
+    Log_Perubahan: [],
+    Konfigurasi_Organisasi: DEFAULT_ORGANISASI,
+    Konfigurasi_Kategori: DEFAULT_KATEGORI,
+    Komentar_Review: [],
+  };
+
+  const { pdf } = buildDocumentPdf(doc, db, 'landscape');
+  assert.equal(pdf.getNumberOfPages() >= 2, true);
+
+  const page1Stream = Array.isArray(pdf.internal.pages[1])
+    ? pdf.internal.pages[1].join('\n')
+    : '';
+  const page2Stream = Array.isArray(pdf.internal.pages[2])
+    ? pdf.internal.pages[2].join('\n')
+    : '';
+  const lastPageRaw = pdf.internal.pages[pdf.getNumberOfPages()];
+  const lastPageStream = Array.isArray(lastPageRaw) ? lastPageRaw.join('\n') : '';
+
+  assert.equal(page1Stream.includes('Checklist Lengkap'), true);
+  assert.equal(page1Stream.includes('Rincian Langkah'), true);
+  assert.equal(page1Stream.includes('(Super) Tj'), true);
+  assert.equal(page1Stream.includes('(ke-1:) Tj'), true);
+
+  // Continuation page repeats table header and carries remaining lines cleanly
+  assert.equal(page2Stream.includes('Rincian Langkah'), true);
+  assert.equal(lastPageStream.includes('(ke-42:) Tj'), true);
+});
+
 
 
 
